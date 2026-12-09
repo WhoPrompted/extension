@@ -1,4 +1,4 @@
-// Capture stage: one spool file per Claude Code edit. No subprocess, never reads the edited file, no await.
+// Capture stage: one spool file per Claude Code edit. No subprocess, no await; reads the edited file once (ADR 0005).
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -27,14 +27,15 @@ function findRepo(file: string): { root: string; gitDir: string } | undefined {
   }
 }
 
-// Lines Claude Code wrote, numbered as in the file right after the edit.
-function ranges(tool: string, input: any, res: any): Range[] {
-  const out: { start: number; end: number; lines: string[] }[] = [];
+// Line numbers Claude Code wrote, as in the file right after the edit. Text comes from the file, not the patch:
+// structuredPatch turns leading tabs into spaces, so hashing it would never match the real lines.
+function ranges(tool: string, input: any, res: any): { start: number; end: number }[] {
+  const out: { start: number; end: number }[] = [];
   if (tool === 'Write' && res.type === 'create') {
     // structuredPatch is empty for a create (Step 0, 2026-12-09): the whole file is the edit.
-    const lines = String(input.content ?? '').split('\n');
+    const lines = String(res.content ?? input.content ?? '').split('\n');
     if (lines[lines.length - 1] === '') lines.pop();
-    if (lines.length) out.push({ start: 1, end: lines.length, lines });
+    if (lines.length) out.push({ start: 1, end: lines.length });
   } else {
     for (const hunk of (res.structuredPatch ?? []) as Hunk[]) {
       let n = hunk.newStart;
@@ -42,15 +43,31 @@ function ranges(tool: string, input: any, res: any): Range[] {
       for (const line of hunk.lines) {
         if (line[0] === ' ') n++;
         else if (line[0] === '+') {
-          if (cur && cur.end === n - 1) (cur.end = n), cur.lines.push(line.slice(1));
-          else out.push((cur = { start: n, end: n, lines: [line.slice(1)] }));
+          if (cur && cur.end === n - 1) cur.end = n;
+          else out.push((cur = { start: n, end: n }));
           n++;
         }
         // '-' lines do not exist in the new file; '\' is "no newline at end of file"
       }
     }
   }
-  return out.map((r) => ({ start_line: r.start, end_line: r.end, content_hash: hash(r.lines) }));
+  return out;
+}
+
+// Hash the file's real lines. If the file can't be read or no longer has those lines (a parallel edit moved them),
+// content_hash is left out: no hash is better than one that can never verify. The range itself is still recorded.
+function withHashes(file: string, r: { start: number; end: number }[]): Range[] {
+  let lines: string[] | undefined;
+  try {
+    lines = readFileSync(file, 'utf8').split('\n');
+  } catch {
+    // unreadable: hashes omitted
+  }
+  return r.map(({ start, end }) => ({
+    start_line: start,
+    end_line: end,
+    ...(lines && end <= lines.length ? { content_hash: hash(lines.slice(start - 1, end)) } : {}),
+  }));
 }
 
 export function capture(ev: any): void {
@@ -60,7 +77,7 @@ export function capture(ev: any): void {
   if (typeof file !== 'string' || !res || typeof res !== 'object') return;
   const repo = findRepo(file);
   if (!repo) return; // outside any repository: out of scope
-  const r = ranges(ev.tool_name, ev.tool_input ?? {}, res);
+  const r = withHashes(file, ranges(ev.tool_name, ev.tool_input ?? {}, res));
   if (!r.length) return; // delete-only edit, no-op, or empty patch: nothing to attribute
   const rec: Pending = {
     id: randomUUID(),

@@ -2,7 +2,7 @@
 export interface Range {
   start_line: number;
   end_line: number;
-  content_hash: string;
+  content_hash?: string; // omitted when the edited file could not be read
 }
 
 // Local spool record. tool_use_id, transcript_path and agent_id are local-only: share strips them.
