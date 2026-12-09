@@ -4,4 +4,5 @@ One file per decision: `NNNN-kebab-title.md`. Write them with the `adr` skill. A
 
 | # | Title | Status |
 |---|---|---|
-| [0001](0001-name-and-vision.md) | Name and vision | pending |
+| [0001](0001-name-and-vision.md) | Name and vision | accepted |
+| [0002](0002-stack.md) | Stack: TypeScript VS Code extension + Node capture hook | accepted |

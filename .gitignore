@@ -27,3 +27,6 @@ Thumbs.db
 # Claude Code local state (project settings and agents ARE committed)
 .claude/settings.local.json
 .claude/scheduled_tasks.lock
+
+# packaged extension
+*.vsix

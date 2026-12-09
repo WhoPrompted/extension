@@ -14,25 +14,20 @@ description: Prepare, ship and verify this project's release (dev -> main). Use 
 - Resolve every tool/action version live while wiring the workflow. Never from memory.
 - This is a **public** project: publish only to public registries/hosting you control, with narrowly scoped credentials, checksums or signatures for downloadable binaries, and provenance where the registry supports it.
 
-## Procedure: NOT YET FILLED IN
+## Procedure: DRAFT (not yet shipped; replace with what actually worked on the first release)
 
-The stack is chosen at `/bootstrap`. The first time you ship, replace this section with the exact steps that **worked**, including:
+Stack: VS Code extension, manifest = `package.json` (`version`). No git tag is required by the Marketplace; tag `v<version>` anyway
+only if the release workflow needs it.
 
-1. How to bump the version and write the changelog.
-2. The check command(s) that must pass (`node .claude/hooks/run-checks.mjs release`).
-3. How the `dev` -> `main` promotion PR is opened and what the release workflow does after merge.
-4. How to verify from a clean install/deployment.
-5. **Recovery:** how to revert, yank/deprecate, or roll back a bad release.
-
-Only commands that were actually run belong here.
-
-## Skeleton to adapt
-
-```text
-1. Declare patch|minor|major; update <manifest> and CHANGELOG.md.
-2. node .claude/hooks/run-checks.mjs release
-3. Open the dev -> main promotion PR; the human merges it.
-4. Verify the automatic publish/deploy. Tag only if the ecosystem requires it.
-5. Verify from a clean install or deployment check: <stack-specific verification>.
-6. Move shipped issues to stage:released; set the phase back to build.
-```
+1. Declare patch|minor|major: `npm version <bump> --no-git-tag-version`; add the `CHANGELOG.md` entry.
+2. `node .claude/hooks/run-checks.mjs release`
+3. `npm run package` builds `whoprompted-<version>.vsix` (verified at bootstrap, 2026-12-09: 8 files, ~5 KB).
+4. Open the dev -> main promotion PR (merge commit); the human merges it.
+5. Publish (not yet run, credentials not set up):
+   - Marketplace: `npx vsce publish --no-dependencies --packagePath whoprompted-<version>.vsix` with `VSCE_PAT`
+     (publisher `WhoPrompted` must exist first).
+   - Open VSX: `npx ovsx publish whoprompted-<version>.vsix -p $OVSX_PAT`.
+6. Verify from a clean install: `code --install-extension whoprompted-<version>.vsix`, run "WhoPrompted: Show status".
+7. Recovery: publish a fixed patch version to both registries and revert the bad change on `main` via PR.
+   Unpublish/deprecate options on each registry are unverified: check them before relying on them.
+8. Move shipped issues to stage:released; set the phase back to build.

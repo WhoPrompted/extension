@@ -1,17 +1,16 @@
-# {{TITLE}}
+# WhoPrompted
 
-{{VISION}}
-
-> **New from the `template-oss-tool` template?** Open this repo in Claude Code and run `/bootstrap`. It sets the name, licence, GitHub
-> plumbing, and the stack. Delete this block when it is done.
+See which AI agent, model and session wrote each line of code, on hover in VS Code: GitLens, but for agents.
 
 ## Install
 
-_TODO after the stack is chosen: the one familiar command users run to get it._
+Not published yet. It will ship on the VS Code Marketplace and Open VSX.
+
+From source: `npm ci && npm run package`, then `code --install-extension whoprompted-<version>.vsix`.
 
 ## Usage
 
-_TODO: the smallest end-to-end example and its expected output._
+Not built yet. Today the extension only registers "WhoPrompted: Show status". See [`docs/product.md`](docs/product.md) for what is coming.
 
 ## Contributing
 
