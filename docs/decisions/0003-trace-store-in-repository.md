@@ -1,6 +1,6 @@
 # 0003. Share trace records through the repository as write-once files added at commit time
 
-- Status: accepted
+- Status: accepted; the capture read and hash rules are amended by [ADR 0005](0005-capture-hashes-the-edited-file.md)
 - Date: 2026-12-09
 - Issue: #2
 
@@ -22,8 +22,8 @@ Two stages, both in `dist/hook.js`:
 
 1. **Capture.** The Claude Code PostToolUse hook for `Edit|Write`:
    - Writes one record per edit as its own file in a local spool, `<git-dir>/whoprompted/pending/`, using write-to-temp then rename.
-   - Reads only the event, plus the one-line `.git` file in worktrees and submodules.
-   - Starts no process and never reads the edited file.
+   - Reads only the event, plus the one-line `.git` file in worktrees and submodules. (Amended by ADR 0005: it also reads the edited file once, to hash its real lines.)
+   - Starts no process.
 2. **Share.** `hook.js share`, run from the clone's git `pre-commit` hook:
    - Takes the pending records whose file is staged in this commit and completes each one (model: ADR 0004).
    - Writes them as lines of one new, uniquely named `.agent-trace/<utc-time>-<random>.jsonl`, then stages it with `git add -f`.
@@ -46,7 +46,7 @@ Packs are never edited after commit. Readers use the committed packs plus the lo
 - `tool` is `{name: "claude-code", version}`.
 - `contributor` is `{type: "ai", model_id: "anthropic/<id>"}`, with `model_id` omitted when unknown.
 - `metadata["io.github.whoprompted"].session_id` holds the session.
-- Each range has `content_hash` set to `"sha256:<hex>"`: a hash of its lines joined by `\n`, with any trailing `\r` removed.
+- Each range has `content_hash` set to `"sha256:<hex>"`: a hash of its lines joined by `\n`, with any trailing `\r` removed. (ADR 0005: the lines come from the edited file, not the event's patch, which turns tabs into spaces.)
 - A record never contains source text or an absolute path. The spool may hold local-only fields (`tool_use_id`, `transcript_path`); the share step strips them.
 
 ## Alternatives considered
@@ -71,7 +71,7 @@ Packs are never edited after commit. Readers use the committed packs plus the lo
   - Every repository needs the two lines above. Onboarding (#4) automates this.
   - If hooks are skipped (`--no-verify`, some GUIs), records wait in the spool. Teammates without WhoPrompted are unaffected.
 - **Amends `docs/architecture.md`:**
-  - The capture hook may hash the lines it already holds. It still spawns no process.
+  - The capture hook may hash the lines it already holds. It still spawns no process. (Amended by ADR 0005: it reads the edited file once.)
   - Git work moves to the share step, at commit time and outside the 50 ms budget.
 - **Watch**
   - Commits with a pathspec or `--only` (some IDEs) use a temporary index.

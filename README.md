@@ -50,7 +50,7 @@ of replacing it. Keep `|| true`; do not use `exit 0`, which would hide a failure
 
 **How it works.** Each edit becomes a record in `<git-dir>/whoprompted/pending/`. When you commit, records for files in that commit are
 written to one new `.agent-trace/<time>-<random>.jsonl` and added to the commit, so they travel with it through push, pull, squash and merge.
-Edits you never commit stay local. Records hold a hash of each range, never source text, prompts or machine paths. `find` and `ls -a` can
+Edits you never commit stay local. Records hold a hash of each range (taken from the file as saved, right after the edit), never source text, prompts or machine paths. `find` and `ls -a` can
 still list the pack files; content searches and `git status` do not.
 
 **Turn it off.** Remove the Claude Code hook entry (stops new records) and the git hook lines (stops sharing). Delete `<git-dir>/whoprompted/`
