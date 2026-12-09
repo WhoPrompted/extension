@@ -6,3 +6,6 @@ One file per decision: `NNNN-kebab-title.md`. Write them with the `adr` skill. A
 |---|---|---|
 | [0001](0001-name-and-vision.md) | Name and vision | accepted |
 | [0002](0002-stack.md) | Stack: TypeScript VS Code extension + Node capture hook | accepted |
+| [0003](0003-trace-store-in-repository.md) | Share trace records through the repository as write-once files added at commit time | accepted |
+| [0004](0004-claude-code-model-from-transcript.md) | Take each Claude Code edit's model from the session transcript, else unknown | accepted |
+| [0005](0005-capture-hashes-the-edited-file.md) | Capture hashes the edited file's real lines; the patch gives line numbers only (amends 0003) | accepted |
