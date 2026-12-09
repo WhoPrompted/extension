@@ -43,7 +43,7 @@ the open [Agent Trace](https://github.com/cursor/agent-trace) spec.
 
 ## Open decisions (from the problem statement)
 - Trace store location: committed `.agent-trace/`, git notes, or a gitignored local folder; must stay out of agents' file searches.
-- Hook runtime: Node script, shell script, or small compiled binary.
+- Hook runtime: decided in ADR 0002 (Node script), pending Windows and no-Node spikes.
 - Model source for Copilot, Devin, Amp, Cline, Kiro (needs hands-on tests).
 - Shell-command edits (`sed`, scripts) bypass edit hooks: accept the gap or diff the tree at `Stop`.
 - Which agents support "open session" from the hover.
