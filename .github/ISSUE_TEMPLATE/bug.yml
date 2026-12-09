@@ -1,0 +1,25 @@
+name: Bug report
+description: Something does not work as documented.
+labels: ["type:bug", "stage:idea"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you got. Include exact error text.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: The smallest steps or snippet that reproduce it.
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Version and environment
+      placeholder: "version, OS, runtime"
+    validations:
+      required: false

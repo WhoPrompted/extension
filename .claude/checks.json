@@ -1,0 +1,24 @@
+{
+  "_comment": "Commands per phase. Empty string = not configured yet (skipped with a notice). Filled by the architect at bootstrap once the stack is chosen. Only commands that were actually run belong here.",
+  "secretScan": true,
+  "build": {
+    "compile": "",
+    "typecheck": ""
+  },
+  "harden": {
+    "compile": "",
+    "typecheck": "",
+    "lint": "",
+    "format": "",
+    "test": "",
+    "coverage": ""
+  },
+  "release": {
+    "compile": "",
+    "typecheck": "",
+    "lint": "",
+    "format": "",
+    "test": "",
+    "audit": ""
+  }
+}

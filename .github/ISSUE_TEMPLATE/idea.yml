@@ -1,0 +1,24 @@
+name: Idea / enhancement / feature
+description: Propose something to build. It starts at stage:idea; nothing is planned until the owner approves it (/plan).
+labels: ["stage:idea"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea
+      description: What do you want, and who is it for?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why now
+      description: The problem or opportunity. No solution language needed.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Rough scope and open questions
+    validations:
+      required: false
