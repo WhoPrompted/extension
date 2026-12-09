@@ -2,7 +2,7 @@ name: ci
 
 # Phase-aware: runs exactly what `.claude/checks.json` configures for the phase in `.claude/phase`
 # (build = compile + typecheck + secret scan; harden/release add tests, lint, etc.).
-# Action versions below were resolved live when the template was generated (actions/checkout v7.0.1).
+# Action versions below were resolved live when the template was generated (actions/checkout v7.0.1, actions/setup-node v7.2.0 on 2026-12-09).
 # Re-resolve them (`gh api repos/<owner>/<repo>/releases/latest --jq .tag_name`) when you touch this file.
 on:
   pull_request:
@@ -23,5 +23,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - name: Run phase checks
         run: node .claude/hooks/run-checks.mjs

@@ -1,4 +1,4 @@
-# AGENTS.md — {{TITLE}}
+# AGENTS.md — WhoPrompted
 
 Operating contract for every human and agent in this repository (`template-oss-tool`: a product repo; its website lives in a separate repo).
 Claude Code reads this through `CLAUDE.md`; other tools read it directly.

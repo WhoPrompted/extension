@@ -1,0 +1,49 @@
+{
+  "name": "whoprompted",
+  "displayName": "WhoPrompted",
+  "description": "See which AI agent, model and session wrote each line of code. GitLens, but for agents.",
+  "version": "0.0.1",
+  "publisher": "WhoPrompted",
+  "license": "MIT",
+  "icon": "images/icon-256.png",
+  "galleryBanner": {
+    "color": "#0B0B0F",
+    "theme": "dark"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/WhoPrompted/extension.git"
+  },
+  "engines": {
+    "vscode": "^1.108.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "whoprompted.hello",
+        "title": "WhoPrompted: Show status"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "package": "vsce package --no-dependencies",
+    "vscode:prepublish": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "@types/vscode": "1.108.0",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "ovsx": "1.4.0",
+    "typescript": "6.0.3"
+  }
+}

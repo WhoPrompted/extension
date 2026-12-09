@@ -3,8 +3,8 @@
 > Owned by the `release-train-engineer`. Updated as work lands. The GitHub `stage:` labels are the source of truth; this is the readable summary.
 
 - **Phase:** build
-- **Stack:** not started
-- **Bootstrapped:** no
+- **Stack:** TypeScript VS Code extension + Node hook ([ADR 0002](decisions/0002-stack.md))
+- **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
 _none_
@@ -16,7 +16,7 @@ _empty_
 _none_
 
 ## Handoff
-Run `/bootstrap`, then `/idea <the first thing to build>`.
+Bootstrap PR open into `dev`. Merge it, then run `/plan <#>` on the idea issues to approve them (G1).
 
 ## Last hardening report
 _none yet_

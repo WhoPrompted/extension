@@ -1,4 +1,4 @@
-# Contributing to {{TITLE}}
+# Contributing to WhoPrompted
 
 Thanks for helping. This project is MIT-licensed with **no CLA**: by contributing you agree your work is released under the same licence.
 
