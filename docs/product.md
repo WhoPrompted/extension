@@ -5,7 +5,7 @@
 
 ## What it is
 A VS Code extension that shows, on hover, the AI agent, model and session that wrote each line of code, the way GitLens shows
-commit and author. Agent hooks write one record per edit to a local trace store; the extension reads it.
+commit and author. Agent hooks write one record per edit; the records travel with the commits through the repository (see below), and the extension reads them.
 
 ## Who it is for
 Developers who write much of their code with several AI coding agents (Claude Code, Codex CLI, opencode, pi, Copilot and others),
@@ -39,13 +39,21 @@ Factory Droid. P2: Devin, Amp, Cline, Kiro.
 ## How people get it
 VS Code Marketplace (Microsoft) and Open VSX (Cursor, VSCodium, Windsurf). VS Code (or a fork) must be opened once for onboarding;
 after that, hooks capture edits from terminal agent sessions with VS Code closed (it stays installed). Hooks are installed by the extension's onboarding into each agent's own config. Record format:
-the open [Agent Trace](https://github.com/cursor/agent-trace) spec.
+the open [Agent Trace](https://agent-trace.dev) spec (v1 JSON Schema, version written as `"0.1"`).
+
+## Trace records
+Decided in [ADR 0003](decisions/0003-trace-store-in-repository.md) and [ADR 0004](decisions/0004-claude-code-model-from-transcript.md).
+- Records are shared through the repository: write-once `.agent-trace/*.jsonl` packs added at commit time, so another machine that pulls sees them. The folder is gitignored, so it stays out of `git status` and content searches; a one-time git `pre-commit` hook per clone adds the packs.
+- Records of edits that are never committed stay on that machine.
+- A record names the model that made that edit (read from the session transcript at commit time), or "unknown". It never guesses.
+- Lines a person changes in Claude Code's proposed diff before accepting it are credited to Claude Code: the change is Claude's, the person only adjusted it.
+- Records hold a hash of each range, never source text, prompts or absolute paths.
 
 ## Open decisions (from the problem statement)
-- Trace store location: committed `.agent-trace/`, git notes, or a gitignored local folder; must stay out of agents' file searches.
+- Trace store location: decided, in the repository ([ADR 0003](decisions/0003-trace-store-in-repository.md)).
 - Hook runtime: decided in ADR 0002 (Node script), pending Windows and no-Node spikes.
 - Model source for Copilot, Devin, Amp, Cline, Kiro (needs hands-on tests).
-- Shell-command edits (`sed`, scripts) bypass edit hooks: accept the gap or diff the tree at `Stop`.
+- Shell-command edits (`sed`, scripts, formatters) bypass edit hooks and are not recorded yet: accept the gap or diff the tree at `Stop`. Still open.
 - Which agents support "open session" from the hover.
 - Marketplace name availability for "WhoPrompted" still to check.
 
