@@ -1,3 +1,5 @@
+![WhoPrompted](images/readme-banner.png)
+
 # WhoPrompted
 
 See which AI agent, model and session wrote each line of code, on hover in VS Code: GitLens, but for agents.

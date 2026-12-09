@@ -5,6 +5,11 @@
   "version": "0.0.1",
   "publisher": "WhoPrompted",
   "license": "MIT",
+  "icon": "images/icon-256.png",
+  "galleryBanner": {
+    "color": "#0B0B0F",
+    "theme": "dark"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/WhoPrompted/extension.git"
