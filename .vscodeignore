@@ -1,0 +1,9 @@
+**
+!dist/extension.js
+!dist/hook.js
+!dist/uninstall.js
+!package.json
+!images/icon-256.png
+!README.md
+!LICENSE
+!CHANGELOG.md

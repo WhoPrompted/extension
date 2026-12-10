@@ -1,21 +1,94 @@
-# {{TITLE}}
+![WhoPrompted](images/readme-banner.png)
 
-{{VISION}}
+# WhoPrompted
 
-> **New from the `template-oss-tool` template?** Open this repo in Claude Code and run `/bootstrap`. It sets the name, licence, GitHub
-> plumbing, and the stack. Delete this block when it is done.
+See which AI agent, model and session wrote each line of code, on hover in VS Code: GitLens, but for agents.
 
 ## Install
 
-_TODO after the stack is chosen: the one familiar command users run to get it._
+**Requires Node.js 18 or newer** on the machine where your agent runs: the capture hooks are a Node script. Without it WhoPrompted shows a message and sets up no hooks. Setup is automatic on macOS and Linux; on Windows the extension shows the manual steps below (automatic setup is planned).
+
+Install **WhoPrompted** (`PrakashSewani.whoprompted`) from the Extensions view in VS Code, from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=PrakashSewani.whoprompted), or from [Open VSX](https://open-vsx.org/extension/PrakashSewani/whoprompted) for VSCodium, Cursor and Windsurf (now Devin Desktop). Only VS Code is tested by the maintainer; the forks are best-effort.
+
+**Known limits**
+- Edits made by shell commands (`sed`, scripts, formatters) are not recorded: agents run those without an edit hook.
+- Windows setup is manual for now (automatic setup is planned, #7).
+- v1 supports Claude Code only. Other agents are not recorded.
+- Code written before you set up capture shows no agent.
+
+From source: `npm ci && npm run package`, then `code --install-extension whoprompted-<version>.vsix`.
 
 ## Usage
 
-_TODO: the smallest end-to-end example and its expected output._
+Open a file in a git repository that holds Agent Trace records (committed in `.agent-trace/`, or captured on this machine and not yet committed).
+Hover a line an agent wrote to see the agent, model, session ID and when. On a Claude Code line, **Open session** resumes that session in a VS Code terminal (it needs the `claude` command-line tool; the Claude Code editor extension alone is not enough, and Windows is not supported yet). If the conversation is not on your machine (a teammate recorded it, or Claude Code removed it after its cleanup period), you get one message saying so and can copy the ID instead. Lines from other agents show a **Copy session ID** link. The line your
+cursor is on also gets a faint end-of-line note; turn it off with the setting `whoprompted.annotation.enabled`. Attribution follows
+the line's content, so it survives lines inserted above, moved or copied blocks (both copies show the agent), re-indenting, undo and a restart, and it shows
+on a teammate's clone after commit and pull. A line you change shows nothing; crediting it to you is planned (#15). A line also shows nothing if its record has no per-line hashes
+and the range no longer matches as a whole (records from other tools, or whose file could not be read), or if the buffer has unsaved changes to it. A line you type that
+is identical to an agent's line (ignoring whitespace) shows the agent, as a copy would. Blank and punctuation-only lines such as `}` follow only the lines next to them, so a range made only of such lines shows no agent.
+
+### Set up capture (Claude Code)
+
+On first start (and any time via the Command Palette: **WhoPrompted: Manage agent hooks**) the extension finds your agents, asks whether capture should run
+for all projects or this repository only, and offers to set up sharing for the current repository. It shows every change as a diff first, and writes
+nothing until you click Apply. The one exception is the extension's own copy of `hook.js` and its `version` file in `~/.whoprompted/` (macOS and Linux), which it keeps current on every start; no setting, hook or repository file is touched before Apply. Files it changes are backed up to `~/.whoprompted/backups/` before (with an `index.json` log), and writes are atomic. It never edits a settings file
+that git tracks, a husky/lefthook/pre-commit-framework file, or anything it cannot parse; in those cases it shows manual steps instead. Hooks run from a copy of
+`hook.js` in `~/.whoprompted/`, which the extension keeps current, so updating the extension never breaks them. Only Claude Code is supported so far.
+
+### Check, remove or restore hooks
+
+**WhoPrompted: Manage agent hooks** shows what is installed (all projects, this repository, this clone's git hook), flags a hook that cannot run (for example the Node.js it points to was removed), and offers **Remove** and **Restore from a backup**. Both show a diff first and write nothing until you click Apply. Remove takes out only what WhoPrompted added; the committed `.gitignore` and `.gitattributes` lines stay. Restore puts a backed-up file back exactly (restoring a clone's git config also reverts any remotes or upstreams changed since; Remove is the narrower way). Restore refuses a file that is, or sits under, a symlink, and says so. On Windows the view reads the Claude Code settings files only and Remove shows manual steps.
+
+**Uninstalling the extension** removes the hooks WhoPrompted set up, in every clone it recorded, and deletes `~/.whoprompted/hook.js`, so hooks you added by hand stop running too. VS Code does this when the editor next starts, and only once no other editor on your machine still has WhoPrompted; until then the hooks keep running. Backups and `.agent-trace/` records are kept. Nothing is cleaned on Windows. Without a message, it skips any file that is, or sits under, a symlink: a repository reached through a symlinked folder (for example `~/code` linked to `/Volumes/x`), or one under `/tmp` on macOS. Remove those hooks by hand (see Manual setup).
+
+### Manual setup (Windows, or if you prefer to do it by hand)
+
+Capture records which lines Claude Code wrote, with its model and session, as [Agent Trace](https://agent-trace.dev) records. It prints nothing,
+adds nothing to the agent's context and makes no network calls. Two parts: a Claude Code hook that records each edit, and a git hook that
+shares the records with your commits. Both use `hook.js`; below, `/abs/path/to/hook.js` is its absolute path: `~/.whoprompted/hook.js` on macOS and Linux once the extension has run, or `dist/hook.js` after `npm ci && npm run build`. **On Windows** nothing is copied to `~/.whoprompted/`: use the `dist/hook.js` inside the installed extension's folder (the "Set up" steps the extension shows name the exact path). That path changes when the extension updates, so update the hook entries after each update.
+
+**1. Claude Code hook (per user).** Add to `~/.claude/settings.json` or the repo's `.claude/settings.local.json`. Do not put it in committed
+project settings: teammates without WhoPrompted would get a failing hook.
+
+```json
+{ "hooks": { "PostToolUse": [ { "matcher": "Edit|Write", "hooks": [ { "type": "command", "command": "node /abs/path/to/hook.js" } ] } ] } }
+```
+
+**2. Git hook (per clone).** Add to `.git/hooks/pre-commit` and make it executable. It does nothing and exits 0 if `hook.js` or Node is missing.
+
+```sh
+#!/bin/sh
+HOOK=/abs/path/to/hook.js
+[ -f "$HOOK" ] && command -v node >/dev/null 2>&1 && node "$HOOK" share || true
+```
+
+If the clone already has a pre-commit hook (husky, lefthook, the pre-commit framework, `core.hooksPath`), add the last two lines to it instead
+of replacing it. Keep `|| true`; do not use `exit 0`, which would hide a failure of the hooks before it. If the hook is skipped
+(`--no-verify`, some Git GUIs), records stay on your machine and are shared with the next commit that runs it.
+
+**3. Two lines per repository.** The packs live in `.agent-trace/`, which is gitignored on purpose so it stays out of `git status` and content searches.
+
+```
+# .gitignore
+/.agent-trace/
+# .gitattributes
+.agent-trace/** -diff linguist-generated=true
+```
+
+**How it works.** Each edit becomes a record in `<git-dir>/whoprompted/pending/`. When you commit, records for files in that commit are
+written to one new `.agent-trace/<time>-<random>.jsonl` and added to the commit, so they travel with it through push, pull, squash and merge.
+Edits you never commit stay local. Records hold a hash of each range (taken from the file as saved, right after the edit), never source text, prompts or machine paths. `find` and `ls -a` can
+still list the pack files; content searches and `git status` do not.
+
+**Turn it off.** Run **WhoPrompted: Manage agent hooks** and choose **Remove** (macOS and Linux; it shows a diff first), or do it by hand: remove the Claude Code hook entry (stops new records) and the git hook lines (stops sharing). Delete `<git-dir>/whoprompted/`
+to drop records not yet committed.
+
+Not captured yet: changes made by shell commands (`sed`, formatters), notebooks, and agents other than Claude Code.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Security issues: [SECURITY.md](SECURITY.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Security issues: [SECURITY.md](SECURITY.md). How the extension treats untrusted repositories: [docs/security.md](docs/security.md).
 
 ## License
 

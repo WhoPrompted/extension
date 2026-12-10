@@ -1,0 +1,132 @@
+// End to end against the real built artefacts: dist/hook.js (capture + share) installed by the real onboarding code into a temp HOME and a temp repository.
+import './setup';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { test } from 'node:test';
+import { applyChanges, hookLine, HOOK_HOME, planClaude, planSharing, repoInfo, syncHook } from '../src/extension/install';
+import { event, git, node, put, repo, resetHome, tmp, tryGit, withOldGit } from './helpers';
+
+const ROOT = resolve(__dirname, '..');
+const HOOK = join(ROOT, 'dist', 'hook.js');
+assert.ok(existsSync(HOOK), 'dist/hook.js is missing: run `npm run build` first (npm test does)');
+
+const pending = (root: string) => (existsSync(join(root, '.git', 'whoprompted', 'pending')) ? readdirSync(join(root, '.git', 'whoprompted', 'pending')) : []);
+const packFiles = (root: string) => (existsSync(join(root, '.agent-trace')) ? readdirSync(join(root, '.agent-trace')) : []);
+
+test('hook.js capture: edit event on stdin writes one spool record, prints nothing, exits 0 (#2 AC1, AC9)', () => {
+  const root = repo();
+  put(join(root, 'a.ts'), 'one\ntwo\n');
+  const input = JSON.stringify(event({ tool: 'Edit', file: join(root, 'a.ts'), patch: [{ newStart: 2, lines: [' one', '+two'] }] }));
+  const r = node(HOOK, [], { cwd: root, input });
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout, '');
+  assert.equal(r.stderr, '');
+  assert.equal(pending(root).length, 1);
+});
+
+test('hook.js never fails or prints on garbage input, empty input, or an unwritable spool (#2 AC9)', () => {
+  const root = repo();
+  for (const input of [
+    '',
+    '{',
+    'null',
+    '[]',
+    '{"hook_event_name":"PostToolUse"}',
+    JSON.stringify({ ...event({ tool: 'Edit', file: join(root, 'x') }), tool_response: { filePath: join(root, 'x'), structuredPatch: 'oops' } }),
+  ]) {
+    const r = node(HOOK, [], { cwd: root, input });
+    assert.equal(r.status, 0, input);
+    assert.equal(r.stdout + r.stderr, '', input);
+  }
+  assert.equal(pending(root).length, 0);
+  // the git dir cannot be written: .git/whoprompted is a file
+  put(join(root, '.git', 'whoprompted'), 'not a folder');
+  put(join(root, 'w.ts'), 'w\n');
+  const r = node(HOOK, [], { cwd: root, input: JSON.stringify(event({ tool: 'Write', file: join(root, 'w.ts'), create: true, content: 'w\n' })) });
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout + r.stderr, '');
+});
+
+test('hook.js share outside a repository exits 0 silently (#2 AC9)', () => {
+  const r = node(HOOK, ['share'], { cwd: tmp('plain') });
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout + r.stderr, '');
+});
+
+async function flow() {
+  resetHome();
+  const root = repo();
+  // 1. the real onboarding path: stable copy of hook.js, then plan + apply for Claude (user scope) and sharing
+  await syncHook(ROOT, '0.0.1');
+  assert.equal(readFileSync(join(HOOK_HOME, 'hook.js'), 'utf8'), readFileSync(HOOK, 'utf8'));
+  const info = await repoInfo(root);
+  assert.ok(info);
+  const plans = [await planClaude(process.execPath, 'user'), await planSharing(process.execPath, info)];
+  assert.deepEqual(
+    plans.flatMap((p) => p.manual),
+    [],
+  );
+  const applied = await applyChanges(plans.flatMap((p) => p.changes));
+  assert.deepEqual(applied.failed, []);
+  git(root, 'add', '-A');
+  git(root, 'commit', '-q', '-m', 'sharing setup');
+
+  // 2. Claude Code runs the command from settings.json for each edit
+  const settings = JSON.parse(readFileSync(join(process.env.HOME!, '.claude', 'settings.json'), 'utf8'));
+  const command: string = settings.hooks.PostToolUse[0].hooks[0].command;
+  assert.equal(command, hookLine(process.execPath, false));
+  const file = join(root, 'feature.ts');
+  put(file, 'export const answer = 42;\n');
+  const sh = spawnSync('sh', ['-c', command], { cwd: root, input: JSON.stringify(event({ tool: 'Write', file, create: true, content: 'export const answer = 42;\n' })), encoding: 'utf8' });
+  assert.equal(sh.status, 0);
+  assert.equal(sh.stdout + sh.stderr, '');
+  assert.equal(pending(root).length, 1);
+  assert.deepEqual(packFiles(root), []); // nothing shared before a commit
+
+  // 3. the commit runs the share step (git config hook or pre-commit script) and includes the pack
+  git(root, 'add', 'feature.ts');
+  git(root, 'commit', '-q', '-m', 'feature');
+  const files = git(root, 'show', '--name-only', '--format=', 'HEAD').split('\n');
+  assert.ok(files.includes('feature.ts'));
+  const pack = files.find((f) => f.startsWith('.agent-trace/') && f.endsWith('.jsonl'));
+  assert.ok(pack, `the commit must include a pack, got ${files}`);
+  assert.equal(git(root, 'status', '--porcelain', '--', '.agent-trace'), ''); // gitignored: never in `git status` (#2 AC12)
+
+  // 4. another machine that clones gets the record
+  const clone = join(tmp('clone'), 'c');
+  git(tmp('x'), 'clone', '-q', root, clone);
+  const rec = JSON.parse(readFileSync(join(clone, pack), 'utf8').trim());
+  assert.equal(rec.files[0].path, 'feature.ts');
+  assert.deepEqual(
+    rec.files[0].conversations[0].ranges.map((r: any) => [r.start_line, r.end_line]),
+    [[1, 1]],
+  );
+
+  // 5. running setup again changes nothing and adds no duplicates (#4 AC11)
+  const again = [await planClaude(process.execPath, 'user'), await planSharing(process.execPath, info)];
+  assert.equal(again[0].changes.length, 0);
+  assert.equal(again[1].changes.length, 0);
+  return root;
+}
+
+test('onboarding writes the hooks, the installed Claude command captures, and git commit ships the record to a clone (#2 AC6, #4 AC12)', async () => {
+  const root = await flow();
+  // git 2.54 or newer gets the config hook, older git the pre-commit script: either way the commit above shipped the pack
+  assert.ok(tryGit(root, 'config', '--local', '--get', 'hook.whoprompted.command') || existsSync(join(root, '.git', 'hooks', 'pre-commit')));
+});
+
+test('same flow with a git older than 2.54: the pre-commit script form (what CI runs on older runners) (#4 AC9)', async () => {
+  const root = await withOldGit(flow);
+  assert.ok(readFileSync(join(root, '.git', 'hooks', 'pre-commit'), 'utf8').includes('# >>> whoprompted'));
+});
+
+test('the hook line is inert when hook.js or node is gone: exit 0, no output (ADR 0007 guard)', () => {
+  const ghost = join(tmp('none'), 'hook.js');
+  for (const line of [hookLine(process.execPath, true, ghost), hookLine(join(tmp('none'), 'node'), true, HOOK)]) {
+    const r = spawnSync('sh', ['-c', line], { encoding: 'utf8', input: '{}' });
+    assert.equal(r.status, 0);
+    assert.equal(r.stdout + r.stderr, '');
+  }
+});

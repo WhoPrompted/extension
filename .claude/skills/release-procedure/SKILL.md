@@ -14,25 +14,30 @@ description: Prepare, ship and verify this project's release (dev -> main). Use 
 - Resolve every tool/action version live while wiring the workflow. Never from memory.
 - This is a **public** project: publish only to public registries/hosting you control, with narrowly scoped credentials, checksums or signatures for downloadable binaries, and provenance where the registry supports it.
 
-## Procedure: NOT YET FILLED IN
+## Prerequisites (human, once, before the first release; ADR 0009)
 
-The stack is chosen at `/bootstrap`. The first time you ship, replace this section with the exact steps that **worked**, including:
+Never paste a token into an issue, a PR, a commit or a chat; it goes only into the secret form.
 
-1. How to bump the version and write the changelog.
-2. The check command(s) that must pass (`node .claude/hooks/run-checks.mjs release`).
-3. How the `dev` -> `main` promotion PR is opened and what the release workflow does after merge.
-4. How to verify from a clean install/deployment.
-5. **Recovery:** how to revert, yank/deprecate, or roll back a bad release.
+- **P1. Open VSX namespace.** Create an Open VSX access token (open-vsx.org, signed in with GitHub, Settings, Access Tokens). Then
+  `npx ovsx create-namespace PrakashSewani -p <token>` (the string must match the publisher exactly, case included) and
+  `npx ovsx verify-pat PrakashSewani -p <token>`. For the verified badge, request a claim by opening an issue on `EclipseFdn/open-vsx.org`.
+  The namespace exists (created 2026-12-10). It stays unverified until the claim `EclipseFdn/open-vsx.org#17039` is granted.
+- **P2. Marketplace token.** An Azure DevOps PAT for the existing publisher `PrakashSewani` (scope: Marketplace, Manage; organization: all accessible).
+- **P3. Repository secrets.** In `WhoPrompted/extension` (Settings, Secrets and variables, Actions) add `VSCE_PAT` and `OVSX_PAT`.
+  Repository secrets are not shared with ClassSpy; add them here.
 
-Only commands that were actually run belong here.
+## Procedure: DRAFT (workflow built in #8, not yet run on a real release; replace with what actually worked)
 
-## Skeleton to adapt
+Stack: VS Code extension, manifest = `package.json` (`version`). Identity `PrakashSewani.whoprompted` on both stores. The tag `v<version>` is required: the publish workflow is triggered by the GitHub release and fails unless the tag equals `v<package.json version>` and its commit is on `main`.
 
-```text
-1. Declare patch|minor|major; update <manifest> and CHANGELOG.md.
-2. node .claude/hooks/run-checks.mjs release
-3. Open the dev -> main promotion PR; the human merges it.
-4. Verify the automatic publish/deploy. Tag only if the ecosystem requires it.
-5. Verify from a clean install or deployment check: <stack-specific verification>.
-6. Move shipped issues to stage:released; set the phase back to build.
-```
+1. Declare patch|minor|major: `npm version <bump> --no-git-tag-version`; add the `CHANGELOG.md` entry.
+2. `node .claude/hooks/run-checks.mjs release`
+3. `npm run package` builds `whoprompted-<version>.vsix` (do not commit it). Optional dry run: Actions, "publish", Run workflow (`workflow_dispatch` only packages and uploads the artifact).
+4. Open the dev -> main promotion PR (merge commit); the human merges it.
+5. Create the GitHub release `v<version>` on the merged `main` commit (human, or `gh release create v<version> --target main`). Publishing the release starts `.github/workflows/publish.yml`:
+   one job builds the `.vsix`, then `marketplace` and `openvsx` publish that same file. Check both jobs are green. If one fails, re-run only that job (`--skip-duplicate` makes it safe).
+6. Verify from a clean install: first **uninstall any local `WhoPrompted.whoprompted` build** (it is a different extension that registers the same commands),
+   then install `PrakashSewani.whoprompted` from the Marketplace (and the `.vsix` from Open VSX for a fork), and run "WhoPrompted: Manage agent hooks".
+7. Recovery: publish a fixed patch version to both registries and revert the bad change on `main` via PR.
+   Unpublish/deprecate options on each registry are unverified: check them before relying on them.
+8. Move shipped issues to stage:released; set the phase back to build.

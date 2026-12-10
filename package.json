@@ -1,0 +1,75 @@
+{
+  "name": "whoprompted",
+  "displayName": "WhoPrompted",
+  "description": "See which AI agent, model and session wrote each line of code. GitLens, but for agents.",
+  "version": "1.0.0",
+  "publisher": "PrakashSewani",
+  "license": "MIT",
+  "icon": "images/icon-256.png",
+  "galleryBanner": {
+    "color": "#0B0B0F",
+    "theme": "dark"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/WhoPrompted/extension.git"
+  },
+  "engines": {
+    "vscode": "^1.108.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "WhoPrompted writes agent and git hook settings and runs git; it stays off in Restricted Mode."
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "whoprompted.manageHooks",
+        "title": "WhoPrompted: Manage agent hooks"
+      }
+    ],
+    "configuration": {
+      "title": "WhoPrompted",
+      "properties": {
+        "whoprompted.annotation.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show a faint end-of-line note on the cursor line when an AI agent wrote it. Hover is unaffected."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node scripts/test.mjs",
+    "coverage": "npm run build && node scripts/test.mjs --coverage",
+    "lint": "eslint src test scripts eslint.config.mjs",
+    "format": "prettier --write src test scripts eslint.config.mjs",
+    "format:check": "prettier --check src test scripts eslint.config.mjs",
+    "package": "vsce package --no-dependencies",
+    "vscode:prepublish": "npm run build",
+    "vscode:uninstall": "node ./dist/uninstall.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.7",
+    "@types/vscode": "1.108.0",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "eslint": "10.16.0",
+    "ovsx": "1.4.0",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0"
+  }
+}

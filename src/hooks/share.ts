@@ -1,0 +1,92 @@
+// Share stage (ADR 0003, 0004): run from the clone's git pre-commit hook. Turns spool records whose file is staged
+// into one new write-once .agent-trace/<time>-<rand>.jsonl pack and stages it. Runs git, so it lives outside capture's 50 ms.
+import { spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { find } from '../extension/node';
+import { META_KEY, PACK_DIR, type Pending } from './spool';
+import { resolveTurn } from './transcript';
+
+// Windows resolves a bare program name from the current folder (the repo root in a hook) before PATH (#36), so there git
+// is run only by an absolute path found in absolute PATH entries. No git found: share does nothing.
+export const gitPath = (win = process.platform === 'win32') => (win ? find('git') : 'git');
+let GIT = 'git';
+const git = (args: string[]) => spawnSync(GIT, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+
+function toRecord(p: Pending) {
+  const t = resolveTurn(p);
+  const known = t.model && !t.model.startsWith('<'); // "<synthetic>" is not a real model
+  return {
+    version: '0.1', // the v1 schema wants major.minor; the spec's own "0.1.0" examples fail it
+    id: p.id,
+    timestamp: p.timestamp,
+    tool: { name: 'claude-code', version: known && t.version ? t.version : 'unknown' },
+    files: [
+      {
+        path: p.file,
+        conversations: [{ contributor: { type: 'ai', ...(known ? { model_id: `anthropic/${t.model}` } : {}) }, ranges: p.ranges }],
+      },
+    ],
+    metadata: { [META_KEY]: { session_id: p.session_id, ...(p.line_hashes ? { line_hashes: p.line_hashes } : {}) } },
+  };
+}
+
+export function share(): void {
+  const bin = gitPath();
+  if (!bin) return;
+  GIT = bin;
+  const top = git(['rev-parse', '--show-toplevel', '--absolute-git-dir']);
+  if (top.status !== 0) return;
+  const [root, gitDir] = top.stdout.trim().split('\n');
+  const spool = join(realpathSync(gitDir), 'whoprompted');
+  const pending = join(spool, 'pending');
+  const inflight = join(spool, 'inflight');
+
+  // Records in an earlier pack are deleted only once a commit holds that pack. If the pack is neither committed
+  // nor staged (aborted commit, reset, clean), the records go back to the spool.
+  if (existsSync(inflight)) {
+    for (const name of readdirSync(inflight)) {
+      const rel = `${PACK_DIR}/${name}.jsonl`;
+      const dir = join(inflight, name);
+      if (git(['cat-file', '-e', `HEAD:${rel}`]).status === 0) rmSync(dir, { recursive: true, force: true });
+      else if (git(['ls-files', '--cached', '--', rel]).stdout.trim())
+        continue; // staged, its commit is still to come
+      else {
+        mkdirSync(pending, { recursive: true });
+        for (const f of readdirSync(dir)) renameSync(join(dir, f), join(pending, f));
+        rmSync(dir, { recursive: true, force: true });
+        rmSync(join(root, rel), { force: true });
+      }
+    }
+  }
+
+  if (!existsSync(pending)) return;
+  const staged = new Set(git(['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMRT']).stdout.split('\0'));
+  const mine: { name: string; rec: Pending }[] = [];
+  for (const name of readdirSync(pending)) {
+    if (!name.endsWith('.json') || name.startsWith('.')) continue;
+    try {
+      const rec: Pending = JSON.parse(readFileSync(join(pending, name), 'utf8'));
+      if (staged.has(rec.file)) mine.push({ name, rec });
+    } catch {
+      // malformed record: leave it alone
+    }
+  }
+  if (!mine.length) return;
+
+  const pack = new Date().toISOString().replace(/[-:]|\.\d+/g, '') + '-' + randomBytes(4).toString('hex');
+  const rel = `${PACK_DIR}/${pack}.jsonl`;
+  mkdirSync(join(root, PACK_DIR), { recursive: true });
+  writeFileSync(join(root, rel), mine.map((m) => JSON.stringify(toRecord(m.rec))).join('\n') + '\n', { flag: 'wx' });
+  // -f: the folder is gitignored on purpose (keeps it out of git status).
+  if (git(['add', '-f', '--', rel]).status !== 0) return rmSync(join(root, rel), { force: true });
+  mkdirSync(join(inflight, pack), { recursive: true });
+  for (const m of mine) {
+    try {
+      renameSync(join(pending, m.name), join(inflight, pack, m.name));
+    } catch {
+      // another share run took it first; the duplicate is harmless (readers drop duplicate ids)
+    }
+  }
+}

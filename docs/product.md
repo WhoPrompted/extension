@@ -1,25 +1,69 @@
-# Product: {{TITLE}}
+# Product: WhoPrompted
 
 > Filled during `/bootstrap`. Plans are checked against this file; the product-owner reads it first.
+> Source: the "WhoPrompted: problem statement" and "Agent attribution: harness capability matrix" docs (9 Dec 2026).
 
 ## What it is
-{{VISION}}
+A VS Code extension that shows, on hover, the AI agent, model and session that wrote each line of code, the way GitLens shows
+commit and author. Agent hooks write one record per edit; the records travel with the commits through the repository (see below), and the extension reads them.
 
 ## Who it is for
-_TODO: the specific people who have the problem, and what they do today instead._
+Developers who write much of their code with several AI coding agents (Claude Code, Codex CLI, opencode, pi, Copilot and others),
+and the reviewers who read that code. Today they use `git blame` / GitLens, which only names the human who committed.
 
 ## The problem
-_TODO: what hurts, in the user's words. No solution language._
+Nothing in the editor says that line 42 came from Claude Code on `claude-opus-5-5` in session `abc123`. So a developer can't reopen
+the session that wrote a confusing block, compare code quality across models, or answer review and audit questions about AI-written code.
+The guiding principle: instead of debugging the code, you debug the session that generated it. A line therefore keeps pointing at the agent and session that produced it until a person changes it.
+
+## Goals
+- Hover shows agent, model, session ID and relative time for any agent-written line, plus a faint end-of-line annotation. On a Claude Code line the hover's action is **Open session**: it resumes that session in a VS Code terminal with the Claude Code command-line tool (the `claude` command; the editor extension alone is not enough). If the session's conversation is not on this machine (recorded elsewhere, or removed by Claude Code's cleanup) or `claude` is not installed, one message says so and offers to copy the ID. Other agents keep **Copy session ID** ([ADR 0010](decisions/0010-open-claude-code-session-in-terminal.md)). Not on Windows until #7.
+- Capture works whether the agent runs inside VS Code or in a terminal with VS Code closed.
+- One-click onboarding: detect installed agents, preview and back up each config change, install hooks only after approval
+  (user scope or this repo only). It ships for Claude Code first and grows agent by agent as each capture adapter lands. Node.js 18+ is required
+  (the extension says so when it is missing). "Manage agent hooks" shows what is installed and whether it works, and removes or restores it after a diff. Uninstalling the extension removes the hooks it installed (at the next start of the last editor that has it).
+- Attribution follows lines as they move or are copied ([ADR 0008](decisions/0008-match-lines-by-content.md)): it survives inserted lines, restarts and a teammate's clone, and lines a person changes stop showing the agent. Crediting them to the person is #15.
+- Zero extra token usage: hooks print nothing, always exit 0, make no model calls, and add under 50 ms per edit.
+- Hover lookup is in memory; new records appear within about 1 second; hooks run on macOS, Linux and Windows without VS Code. Automatic setup is macOS and Linux first; on Windows setup is manual until #7.
+
+P0 agents: Claude Code, Codex CLI, opencode, pi, Copilot (agent mode and CLI). P1: Gemini CLI, Cursor (Grok Build), Auggie,
+Factory Droid. P2: Devin, Amp, Cline, Kiro.
 
 ## Non-goals
-_TODO: what this product deliberately will not do. Plans that contradict this are rejected or change this file first._
+- Inline completions / ghost-text suggestions (Copilot inline and similar).
+- No commit-trailer or `git blame` fallback: only hook output counts, so code written before setup shows no agent info.
+- No cloud service. No data leaves the machine; everything stays local or in the repo.
 
 ## What success looks like
-_TODO: one or two measurable signals and the time frame._
+- 1,000 VS Code Marketplace installs within 3 months of the first release.
+- Every P0 agent attributed end to end (hook to hover) by that same date.
+
+## Release plan
+Agreed 2026-12-10; GitHub milestones hold the issue lists.
+- **v1**: Claude Code only, launchable. Moved and copied lines (#5), open the session from the hover (#11), hook status, remove and restore (#13), Marketplace and Open VSX publishing after the name check (#8), landing page (#9). Then one harden pass, then release. The listing states the known limits: shell-command edits are not recorded and Windows setup is manual.
+- **v1.1**: the other P0 agents (#6, one issue per agent; the critical path for the 3-month goal), crediting human rewrites (#15), Windows automatic setup (#7), the new-agent notice (#18).
+- **v1.2**: multi-repo workspaces (#17) and fixes reported against v1.
 
 ## How people get it
-_TODO: registry, release binaries, container, app store, hosted service. This decides the stack (see `.claude/skills/project-setup/references/stack-notes.md`)._
+VS Code Marketplace (Microsoft) and Open VSX (Cursor, VSCodium, Windsurf). VS Code (or a fork) must be opened once for onboarding;
+after that, hooks capture edits from terminal agent sessions with VS Code closed (it stays installed). Hooks are installed by the extension's onboarding into each agent's own config. Record format:
+the open [Agent Trace](https://agent-trace.dev) spec (v1 JSON Schema, version written as `"0.1"`).
+
+## Trace records
+Decided in [ADR 0003](decisions/0003-trace-store-in-repository.md) and [ADR 0004](decisions/0004-claude-code-model-from-transcript.md).
+- Records are shared through the repository: write-once `.agent-trace/*.jsonl` packs added at commit time, so another machine that pulls sees them. The folder is gitignored, so it stays out of `git status` and content searches; a one-time git `pre-commit` hook per clone adds the packs.
+- Records of edits that are never committed stay on that machine.
+- A record names the model that made that edit (read from the session transcript at commit time), or "unknown". It never guesses.
+- Lines a person changes in Claude Code's proposed diff before accepting it are credited to Claude Code: the change is Claude's, the person only adjusted it.
+- Records hold a hash of each range and of each line (whitespace removed), never source text, prompts or absolute paths.
+
+## Open decisions (from the problem statement)
+- Trace store location: decided, in the repository ([ADR 0003](decisions/0003-trace-store-in-repository.md)).
+- Hook runtime: decided in ADR 0002 (Node script); Node.js 18+ is required ([ADR 0007](decisions/0007-onboarding-install-locations.md)). The Windows and no-Node spikes (#7) gate automatic Windows setup and any no-Node fallback.
+- Model source for Copilot, Devin, Amp, Cline, Kiro (needs hands-on tests).
+- Shell-command edits (`sed`, scripts, formatters) bypass edit hooks and are not recorded yet: accept the gap or diff the tree at `Stop`. Still open.
+- Which other agents support "open session" from the hover: Claude Code is done (#11, terminal only; an editor-panel path for people with only the Claude Code extension is a possible v1.1 idea); other agents keep "Copy session ID" until decided per agent.
+- Marketplace and Open VSX name availability: decided (2026-12-10). `whoprompted` is free on both stores; published as `PrakashSewani.whoprompted` ([ADR 0009](decisions/0009-publish-identity-and-release-workflow.md)).
 
 ## Companion website
-_TODO: link to the website repo once it exists ({{LINKED_REPO}})._
-
+[`WhoPrompted/website`](https://github.com/WhoPrompted/website) (private for now). A landing page with install links ships with v1 (#9).

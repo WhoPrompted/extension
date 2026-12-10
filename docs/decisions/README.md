@@ -4,4 +4,15 @@ One file per decision: `NNNN-kebab-title.md`. Write them with the `adr` skill. A
 
 | # | Title | Status |
 |---|---|---|
-| [0001](0001-name-and-vision.md) | Name and vision | pending |
+| [0001](0001-name-and-vision.md) | Name and vision | accepted |
+| [0002](0002-stack.md) | Stack: TypeScript VS Code extension + Node capture hook | accepted |
+| [0003](0003-trace-store-in-repository.md) | Share trace records through the repository as write-once files added at commit time | accepted |
+| [0004](0004-claude-code-model-from-transcript.md) | Take each Claude Code edit's model from the session transcript, else unknown | accepted |
+| [0005](0005-capture-hashes-the-edited-file.md) | Capture hashes the edited file's real lines; the patch gives line numbers only (amends 0003) | accepted |
+| [0006](0006-show-only-hash-verified-ranges.md) | The extension shows a range only when its content hash matches the open document | accepted |
+| [0007](0007-onboarding-install-locations.md) | Install hooks from one stable per-user folder, and mark every line onboarding adds (amends 0002) | accepted |
+| [0008](0008-match-lines-by-content.md) | Attribute lines by matching per-line content hashes anywhere in the file, not by recorded position (amends 0003, 0006) | accepted |
+| [0009](0009-publish-identity-and-release-workflow.md) | Publish as `PrakashSewani.whoprompted` to both stores from one VSIX built on a GitHub release from `main` | accepted |
+| [0010](0010-open-claude-code-session-in-terminal.md) | Open a Claude Code session by starting the CLI directly with a checked UUID, in a VS Code terminal (amends 0006) | accepted |
+| [0011](0011-uninstall-removes-recorded-hooks.md) | On uninstall, the last editor with WhoPrompted removes the hooks recorded in the backup index (amends 0007) | accepted |
+| [0012](0012-test-and-lint-tooling.md) | Test with node:test on an esbuild bundle, lint with ESLint and typescript-eslint, format with Prettier | accepted |

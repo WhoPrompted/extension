@@ -1,6 +1,6 @@
 # Code of Conduct
 
-We want {{TITLE}} to be a place where people can do good work without being harassed.
+We want WhoPrompted to be a place where people can do good work without being harassed.
 
 **Expected:** be respectful, assume good faith, give specific and kind feedback, accept feedback gracefully, and keep discussion
 about the work.

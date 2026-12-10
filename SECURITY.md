@@ -11,5 +11,8 @@ Include: affected version, a minimal reproduction, the impact you expect, and wh
 - Acknowledgement within a few days, a first assessment shortly after.
 - A fix or mitigation plan before public disclosure, and credit in the release notes if you want it.
 
+## Threat model
+What the extension trusts, the known risks and the accepted ones are in [docs/security.md](docs/security.md).
+
 ## Supported versions
 Only the latest released version receives security fixes unless stated otherwise in the release notes.

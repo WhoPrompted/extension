@@ -1,0 +1,348 @@
+// First-run onboarding (#4, ADR 0007): find agents, ask scope, preview every change, back up, write. Claude Code only for now.
+import { existsSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, isAbsolute, join, relative } from 'node:path';
+import * as vscode from 'vscode';
+import { findRepo } from '../hooks/repo';
+import {
+  applyChanges,
+  BACKUPS,
+  claudeFiles,
+  claudeHasHook,
+  HOOK_HOME,
+  isGitConfig,
+  isWindows,
+  type Item,
+  planClaude,
+  planRemove,
+  planRestore,
+  planSharing,
+  type Plan,
+  readIndex,
+  readText,
+  recordEditor,
+  type Repo,
+  repoInfo,
+  type Scope,
+  status,
+  syncHook,
+  windowsPlan,
+  outside,
+} from './install';
+import { find, findNode, MIN_NODE, type NodeInfo } from './node';
+
+const K = {
+  offered: 'whoprompted.onboardingOffered',
+  nodeMissing: 'whoprompted.nodeMissing',
+  nodeHidden: 'whoprompted.nodeMessageHidden',
+  sharing: 'whoprompted.sharingOfferedRepos', // keyed by git common dir
+};
+const SCHEME = 'whoprompted-preview';
+const NODE_URL = 'https://nodejs.org/en/download';
+const tilde = (p: string) => p.replace(homedir(), '~');
+
+// P0 agents (docs/product.md). Only `supported` ones can be selected; the rest are listed when detected (#6 adds them).
+const AGENTS = [
+  { name: 'Claude Code', supported: true, cli: 'claude', dir: '.claude', ext: 'anthropic.claude-code' },
+  { name: 'Codex CLI', supported: false, cli: 'codex', dir: '.codex' },
+  { name: 'opencode', supported: false, cli: 'opencode', dir: join('.config', 'opencode') },
+  { name: 'pi', supported: false, cli: 'pi', dir: '.pi' },
+  { name: 'GitHub Copilot', supported: false, cli: 'copilot', ext: 'github.copilot-chat' },
+];
+// Files and PATH only: no agent process is started.
+const detect = () => AGENTS.filter((a) => (a.cli && find(a.cli)) || (a.dir && existsSync(join(homedir(), a.dir))) || (a.ext && vscode.extensions.getExtension(a.ext)));
+
+// ---- preview ----
+
+const docs = new Map<string, string>();
+let seq = 0;
+const previewUri = (side: string, file: string) => vscode.Uri.from({ scheme: SCHEME, path: `/${++seq}/${side}/${basename(file)}` });
+
+async function review(plan: Plan): Promise<boolean> {
+  for (const c of plan.changes) {
+    const before = previewUri('before', c.file);
+    const after = previewUri('after', c.file);
+    docs.set(before.toString(), c.before ?? '');
+    docs.set(after.toString(), c.after);
+    const tag = (c.commit ? ' - you will commit this' : '') + (c.before === undefined ? ' - new file' : '');
+    await vscode.commands.executeCommand('vscode.diff', before, after, `${c.label}${tag}`, { preview: false });
+  }
+  const files = plan.changes.map((c) => tilde(c.file)).join(', ');
+  // Not modal: a modal would cover the diff tabs the user is meant to read. Dismissing resolves undefined = cancel;
+  // a notification with buttons is not auto-closed, and if its toast hides it stays in the notification centre.
+  const pick = await vscode.window.showInformationMessage(
+    `WhoPrompted: apply ${plan.changes.length} change(s) shown in the diff tabs? (${files}). Existing files are backed up to ${tilde(BACKUPS)}/ first.`,
+    'Apply',
+    'Cancel',
+  );
+  return pick === 'Apply';
+}
+
+const openManual = async (sections: string[]) =>
+  vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'markdown', content: `# WhoPrompted: manual steps\n\n${sections.join('\n\n')}\n` }));
+
+// Preview, approval, write, report. Returns true if something was written.
+async function execute(ctx: vscode.ExtensionContext, plan: Plan, install = true): Promise<void> {
+  if (!plan.changes.length && !plan.manual.length) {
+    vscode.window.showInformationMessage('WhoPrompted is already set up here. Nothing to change.');
+    return;
+  }
+  if (plan.changes.length) {
+    if (!(await review(plan))) {
+      vscode.window.showInformationMessage('WhoPrompted: nothing was changed.');
+      return;
+    }
+    try {
+      if (install) {
+        await syncHook(ctx.extension.extensionPath, ctx.extension.packageJSON.version);
+        if (!existsSync(join(HOOK_HOME, 'hook.js'))) throw new Error(`${tilde(HOOK_HOME)}/hook.js is missing`);
+      }
+    } catch (e: any) {
+      vscode.window.showErrorMessage(`WhoPrompted: could not install the hook file, nothing was changed (${e?.message ?? e}).`);
+      return;
+    }
+    const r = await applyChanges(plan.changes);
+    if (r.done.length) {
+      const bk = r.backups.length ? ` Backups of the previous files are in ${tilde(BACKUPS)}/.` : '';
+      vscode.window.showInformationMessage(`WhoPrompted: ${r.done.length} change(s) applied.${bk}`);
+    }
+    if (r.failed.length) {
+      vscode.window.showWarningMessage(`WhoPrompted: not changed: ${r.failed.map((f) => `${tilde(f.change.file)} (${f.error})`).join('; ')}`);
+    }
+  }
+  if (plan.manual.length) await openManual(plan.manual);
+}
+
+// ---- onboarding ----
+
+const pick = <T extends vscode.QuickPickItem>(items: T[], title: string) => vscode.window.showQuickPick(items, { title });
+
+async function currentRepo(): Promise<Repo | undefined> {
+  for (const f of vscode.workspace.workspaceFolders ?? []) {
+    const r = f.uri.scheme === 'file' && findRepo(join(f.uri.fsPath, 'x'));
+    if (r) return isWindows ? { root: r.root, commonDir: r.gitDir } : repoInfo(r.root); // no git process on Windows
+  }
+}
+
+async function markSharingOffered(ctx: vscode.ExtensionContext, repo: Repo) {
+  const list = ctx.globalState.get<string[]>(K.sharing, []);
+  if (!list.includes(repo.commonDir)) await ctx.globalState.update(K.sharing, [...list, repo.commonDir]);
+}
+
+async function runOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo): Promise<void> {
+  const repo = await currentRepo();
+  const found = detect();
+  if (!found.some((a) => a.supported)) {
+    vscode.window.showInformationMessage('WhoPrompted found no supported agent. Claude Code is the only one supported so far.');
+    return;
+  }
+  // Unsupported agents appear as headers: listed, never selectable.
+  const items: vscode.QuickPickItem[] = found.map((a) =>
+    a.supported ? { label: a.name, description: 'detected', picked: true } : { label: `${a.name}: detected, not supported yet`, kind: vscode.QuickPickItemKind.Separator },
+  );
+  const agents = await vscode.window.showQuickPick(items, { title: 'WhoPrompted: set up capture for which agents?', canPickMany: true });
+  if (!agents) return;
+
+  let scope: Scope | undefined;
+  if (agents.length) {
+    const scopes: (vscode.QuickPickItem & { scope: Scope })[] = [
+      { label: 'All projects', description: tilde(claudeFiles()[0]), scope: 'user' },
+      ...(repo ? [{ label: 'This repository only', description: join(basename(repo.root), '.claude/settings.local.json') + ' (not committed)', scope: 'repo' as Scope }] : []),
+    ];
+    const s = await pick(scopes, 'Claude Code: where should capture run?');
+    if (!s) return;
+    scope = s.scope;
+  }
+
+  let sharing = false;
+  if (repo) {
+    const s = await pick(
+      [
+        { label: 'Yes, set up sharing', description: 'git commit hook for this clone + .gitignore and .gitattributes lines you will commit', value: true },
+        { label: 'No', value: false },
+      ],
+      `Share captured records with commits in ${basename(repo.root)}?`,
+    );
+    if (!s) return;
+    sharing = s.value;
+    await markSharingOffered(ctx, repo); // it was offered; never offered again automatically
+  }
+  if (!scope && !sharing) return;
+
+  if (isWindows) {
+    await execute(ctx, windowsPlan(node.path, join(ctx.extension.extensionPath, 'dist', 'hook.js'), scope, sharing ? repo : undefined));
+    return;
+  }
+  const plans = await Promise.all([scope ? planClaude(node.path, scope, repo) : undefined, sharing && repo ? planSharing(node.path, repo) : undefined]);
+  const plan: Plan = { changes: [], manual: [] };
+  // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- comma expression, kept as written
+  for (const p of plans) if (p) (plan.changes.push(...p.changes), plan.manual.push(...p.manual));
+  await execute(ctx, plan);
+}
+
+// AC10: a repository without sharing setup is offered it once.
+async function offerSharing(ctx: vscode.ExtensionContext, node: NodeInfo): Promise<void> {
+  const repo = await currentRepo();
+  if (!repo || ctx.globalState.get<string[]>(K.sharing, []).includes(repo.commonDir)) return;
+  const plan = isWindows ? undefined : await planSharing(node.path, repo);
+  if (!plan?.changes.length) return;
+  await markSharingOffered(ctx, repo);
+  const a = await vscode.window.showInformationMessage(
+    `WhoPrompted: share which agent wrote what with commits in ${basename(repo.root)}? Every change is shown before it is applied.`,
+    'Review changes',
+    'No',
+  );
+  if (a === 'Review changes') await execute(ctx, plan);
+}
+
+async function offerOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo): Promise<void> {
+  const a = await vscode.window.showInformationMessage('WhoPrompted can set up capture for your AI coding agents. Every change is shown and backed up before it is applied.', 'Set up', 'Not now');
+  if (a === 'Set up') await runOnboarding(ctx, node);
+}
+
+// ---- Node.js (AC2) ----
+
+async function nodeMessage(ctx: vscode.ExtensionContext, canHide: boolean): Promise<void> {
+  const buttons = ['Install Node.js', ...(canHide ? ["Don't show again"] : [])];
+  const a = await vscode.window.showWarningMessage(`WhoPrompted needs Node.js ${MIN_NODE}+ to capture edits.`, ...buttons);
+  if (a === 'Install Node.js') vscode.env.openExternal(vscode.Uri.parse(NODE_URL));
+  else if (a) await ctx.globalState.update(K.nodeHidden, true);
+}
+
+// ---- Manage agent hooks (#13) ----
+
+type Act = 'install' | 'remove' | 'restore';
+type ActItem = vscode.QuickPickItem & { act?: Act };
+
+// The status view reads a Node path out of hook commands, some of them in repository files. It runs that path (`node --version`) only in a
+// trusted workspace, and only if it is absolute and outside every workspace folder and repository, where a clone cannot have put a file.
+export function mayRun(repo: Repo | undefined) {
+  const real = (p: string) => {
+    try {
+      return realpathSync(p);
+    } catch {
+      return p;
+    }
+  };
+  const roots = [...(vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath), ...(repo ? [repo.root] : [])].map(real);
+  return (node: string) => {
+    if (!vscode.workspace.isTrusted || !isAbsolute(node)) return false;
+    const n = real(node);
+    return roots.every((r) => outside(relative(r, n)));
+  };
+}
+
+async function removeFlow(ctx: vscode.ExtensionContext, repo: Repo | undefined): Promise<void> {
+  const found = (await status(repo, mayRun(repo))).filter((s) => s.state === 'installed' || s.state === 'broken');
+  if (!found.length) {
+    if (isWindows) return execute(ctx, await planRemove([], repo), false); // the manual steps; no hook was found to pick from
+    return void vscode.window.showInformationMessage('WhoPrompted: nothing to remove here.');
+  }
+  const items = found.map((s) => ({ label: s.label, description: s.state, detail: s.detail, id: s.id, picked: true }));
+  const chosen = await vscode.window.showQuickPick(items, { title: 'Remove which WhoPrompted hooks?', canPickMany: true });
+  if (!chosen?.length) return;
+  const plan = await planRemove(
+    chosen.map((c) => c.id as Item),
+    repo,
+  );
+  if (!plan.changes.length && !plan.manual.length) return void vscode.window.showInformationMessage('WhoPrompted: nothing to remove here.');
+  await execute(ctx, plan, false);
+}
+
+async function restoreFlow(ctx: vscode.ExtensionContext): Promise<void> {
+  const entries = (await readIndex()).reverse();
+  if (!entries.length) return void vscode.window.showInformationMessage('WhoPrompted: there are no backups yet.');
+  const items = entries.map((e) => ({
+    label: new Date(e.time).toLocaleString(),
+    description: e.original,
+    detail: !e.backup
+      ? 'WhoPrompted created this file: restoring deletes it.'
+      : isGitConfig(e.original)
+        ? 'Restores the whole git config. This also reverts any remotes, upstreams and other settings changed since this backup. To take out only the hook, use Remove.'
+        : undefined,
+    entry: e,
+  }));
+  const chosen = await vscode.window.showQuickPick(items, { title: 'Restore which backup? (newest first; a diff is shown before anything is written)' });
+  if (!chosen) return;
+  let change;
+  try {
+    change = await planRestore(chosen.entry);
+  } catch (e: any) {
+    // A deleted backup file, or a symlinked target.
+    return void vscode.window.showWarningMessage(
+      e?.code === 'ENOENT' ? `WhoPrompted: the backup file is gone (${e.path ?? chosen.entry.backup}), so it cannot be restored.` : `WhoPrompted: not restored. ${e?.message ?? e}`,
+    );
+  }
+  if (!change) return void vscode.window.showInformationMessage('WhoPrompted: that file already matches the backup. Nothing to restore.');
+  await execute(ctx, { changes: [change], manual: [] }, false);
+}
+
+async function manageHooks(ctx: vscode.ExtensionContext): Promise<void> {
+  const repo = await currentRepo();
+  const icon = { installed: '$(check)', 'not installed': '$(circle-slash)', broken: '$(warning)', 'check by hand': '$(question)' };
+  const items: ActItem[] = [
+    { label: 'Status', kind: vscode.QuickPickItemKind.Separator },
+    ...(await status(repo, mayRun(repo))).map((s): ActItem => ({
+      label: `${icon[s.state]} ${s.label}`,
+      description: s.state,
+      detail: s.state === 'broken' ? `${s.detail}. Select to set up again.` : s.detail || undefined,
+      act: s.state === 'broken' ? 'install' : undefined,
+    })),
+    { label: 'Actions', kind: vscode.QuickPickItemKind.Separator },
+    { label: 'Set up or repair...', act: 'install' },
+    { label: 'Remove...', detail: 'The committed .gitignore and .gitattributes lines stay: they are shared with your team.', act: 'remove' },
+    { label: 'Restore from a backup...', act: 'restore' },
+  ];
+  const a = await vscode.window.showQuickPick(items, {
+    title: 'WhoPrompted: agent hooks',
+    placeHolder: 'Uninstalling the extension removes these hooks at the next start of the last editor that has it; until then they keep running.',
+  });
+  if (a?.act === 'remove') return removeFlow(ctx, repo);
+  if (a?.act === 'restore') return restoreFlow(ctx);
+  if (a?.act === 'install') {
+    const node = await findNode();
+    return node ? runOnboarding(ctx, node) : nodeMessage(ctx, false);
+  }
+}
+
+async function hooksInstalled(repo?: Repo): Promise<boolean> {
+  for (const f of claudeFiles(repo)) if (claudeHasHook(await readText(f).catch(() => undefined))) return true;
+  return false;
+}
+
+async function startup(ctx: vscode.ExtensionContext): Promise<void> {
+  const g = ctx.globalState;
+  // Keep the stable hook copy current (ADR 0007, decision 1). Windows writes nothing until #7.
+  if (!isWindows) {
+    await syncHook(ctx.extension.extensionPath, ctx.extension.packageJSON.version).catch(() => {});
+    await recordEditor(ctx.extension.extensionPath).catch(() => {}); // ADR 0011: lets the uninstall script find the last editor
+  }
+  const node = await findNode();
+  if (!node) {
+    await g.update(K.nodeMissing, true);
+    if (!g.get(K.nodeHidden)) void nodeMessage(ctx, true); // every start until "Don't show again"
+    return;
+  }
+  ctx.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => void offerSharing(ctx, node)));
+  const wasMissing = g.get<boolean>(K.nodeMissing, false);
+  if (!g.get<boolean>(K.offered, false) || wasMissing) {
+    await g.update(K.offered, true);
+    await g.update(K.nodeMissing, false);
+    // AC2c: Node is back and hooks are already there: they resume on their own, no re-offer.
+    if (!wasMissing || !(await hooksInstalled(await currentRepo()))) {
+      await offerOnboarding(ctx, node); // the onboarding flow itself asks about this repository's sharing
+      return;
+    }
+  }
+  await offerSharing(ctx, node);
+}
+
+export function registerOnboarding(ctx: vscode.ExtensionContext): void {
+  const provider: vscode.TextDocumentContentProvider = { provideTextDocumentContent: (uri) => docs.get(uri.toString()) ?? '' };
+  ctx.subscriptions.push(
+    vscode.workspace.registerTextDocumentContentProvider(SCHEME, provider),
+    vscode.commands.registerCommand('whoprompted.manageHooks', () => manageHooks(ctx)),
+  );
+  // Off the activation path; a failure here must not break hover.
+  startup(ctx).catch(() => {});
+}
