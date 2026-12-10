@@ -7,32 +7,36 @@
 - **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
-Release 1.0.0 (`major`, the first public release). The release PR `chore/release-1.0.0` into `dev` bumps `package.json` and `package-lock.json`, writes the `CHANGELOG.md` entry and fills `.claude/checks.json -> release`. The `dev` -> `main` promotion PR follows once it is merged. Shipped: #2 to #5, #8, #11, #13, and the hardening fixes #25, #28, #36 (all merged into `dev`, `stage:hardening` until the release is published).
+1.0.0 is released (2026-12-10, `major`, the first public release).
+- GitHub release `v1.0.0` on `main` (76c1c4f). The `publish.yml` run 48604809616 is green: `package`, `marketplace`, `openvsx`.
+- The Marketplace file is byte-identical to the CI artifact (sha256 `8b10e3a9…`).
+- Marketplace: published; Microsoft is verifying the new extension, so VS Code cannot install it yet.
+- Open VSX: uploaded. It lists once the namespace claim (EclipseFdn/open-vsx.org#17039) is granted.
+- Shipped, `stage:released`: #2 to #5, #8, #11, #13, and the hardening fixes #25, #28, #36.
 
 #9 (product website, code in the private website repo) is done. The site deploys only on release day: the deploy refuses while the hover screenshot is a placeholder or either store listing is missing.
 
 ## Queue (ordered)
-1. Merge the release PR into `dev` (human).
-2. Promotion PR `dev` -> `main` (merge commit), declaring the 1.0.0 bump (human merges).
-3. Create the GitHub release `v1.0.0` on `main`; that starts `.github/workflows/publish.yml`.
+1. The post-release PR (`chore/post-release-1.0.0`): it merges `main` back into `dev`. Merge it with a **merge commit**. The promotion PR #42 was squash-merged, so `main`'s head is not in `dev`'s history, and the next promotion would conflict.
+2. Website release day for #9, once both listings are live.
+3. `/phase build` (human) to start v1.1.
 
 Not queued: v1.1 findings #26, #32, #33, #34, #35 (accepted risks, listed in the changelog and `docs/security.md`), and v1.1 ideas #6, #7, #15, #18, #23. v1.2: #17. v2: #30, #31. All `stage:idea`.
 
 WIP: 0 in `stage:building`.
 
 ## Blocked
-Nothing. Both release blockers (#36, #25) are fixed and merged. G4 (`/release major`) was run on 2026-12-10.
+- Open VSX listing: waits for the namespace claim EclipseFdn/open-vsx.org#17039.
+- Marketplace install: waits for Microsoft's verification of the new extension.
 
 ## Handoff
 Next, in order (the human):
-1. Merge the release PR (`chore/release-1.0.0` into `dev`; squash is fine).
-2. Merge the promotion PR `dev` -> `main` with a **merge commit** (not squash, or `dev` and `main` diverge).
-3. Create the GitHub release `v1.0.0` targeting `main` (`gh release create v1.0.0 --target main --title v1.0.0 --notes-file <the 1.0.0 changelog entry>`). Publishing it starts `publish.yml`: one job builds the `.vsix`, then `marketplace` and `openvsx` publish that file. Check both jobs are green; re-run only a failed one (`--skip-duplicate` makes that safe).
-4. Verify from a clean install: uninstall any local `WhoPrompted.whoprompted` build first, install `PrakashSewani.whoprompted` from the Marketplace (and the Open VSX build in a fork), run "WhoPrompted: Manage agent hooks".
-5. Release day for #9: the hover screenshot, the Cloudflare token and the website repo secrets, then deploy the website.
-6. Then DevOps/Release moves shipped issues to `stage:released`, replaces the DRAFT in the `release-procedure` skill with what actually worked, and the phase goes back to `build`.
+1. Merge the post-release PR with a **merge commit**. If the web UI fails or defaults to squash, use `gh api -X PUT repos/WhoPrompted/extension/pulls/<n>/merge -f merge_method=merge -f sha=<head sha>`. Check afterwards with `git merge-base --is-ancestor origin/main origin/dev`.
+2. When the Marketplace has verified the extension: uninstall any local `WhoPrompted.whoprompted` build, install `PrakashSewani.whoprompted`, and run "WhoPrompted: Manage agent hooks". Do the manual checks below once against the published build.
+3. Website release day (#9): the hover screenshot, the Cloudflare token and the website repo secrets, then deploy.
+4. `/phase build` to start the next cycle.
 
-Manual checks with no automated test (ADR 0012); run them in an Extension Development Host before step 3 if not done:
+Manual checks with no automated test (ADR 0012), once against the published build:
 - #3: a new edit shows within about 1 s in a repo whose `.git/whoprompted` did not exist yet, and in a worktree.
 - #4: onboarding offer, Node-missing message, scope and sharing pickers, diff tabs, Apply, and a second run that reports nothing to change.
 - #5: the `TESTING.md` checklist in `../playground`.

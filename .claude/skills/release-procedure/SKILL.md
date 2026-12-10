@@ -26,18 +26,26 @@ Never paste a token into an issue, a PR, a commit or a chat; it goes only into t
 - **P3. Repository secrets.** In `WhoPrompted/extension` (Settings, Secrets and variables, Actions) add `VSCE_PAT` and `OVSX_PAT`.
   Repository secrets are not shared with ClassSpy; add them here.
 
-## Procedure: DRAFT (workflow built in #8, not yet run on a real release; replace with what actually worked)
+## Procedure (first run: 1.0.0 on 2026-12-10)
 
 Stack: VS Code extension, manifest = `package.json` (`version`). Identity `PrakashSewani.whoprompted` on both stores. The tag `v<version>` is required: the publish workflow is triggered by the GitHub release and fails unless the tag equals `v<package.json version>` and its commit is on `main`.
 
 1. Declare patch|minor|major: `npm version <bump> --no-git-tag-version`; add the `CHANGELOG.md` entry.
 2. `node .claude/hooks/run-checks.mjs release`
 3. `npm run package` builds `whoprompted-<version>.vsix` (do not commit it). Optional dry run: Actions, "publish", Run workflow (`workflow_dispatch` only packages and uploads the artifact).
-4. Open the dev -> main promotion PR (merge commit); the human merges it.
-5. Create the GitHub release `v<version>` on the merged `main` commit (human, or `gh release create v<version> --target main`). Publishing the release starts `.github/workflows/publish.yml`:
-   one job builds the `.vsix`, then `marketplace` and `openvsx` publish that same file. Check both jobs are green. If one fails, re-run only that job (`--skip-duplicate` makes it safe).
-6. Verify from a clean install: first **uninstall any local `WhoPrompted.whoprompted` build** (it is a different extension that registers the same commands),
-   then install `PrakashSewani.whoprompted` from the Marketplace (and the `.vsix` from Open VSX for a fork), and run "WhoPrompted: Manage agent hooks".
+4. Open the dev -> main promotion PR; the human merges it with a **merge commit**. The 1.0.0 promotion (#42) was squash-merged by mistake, so `main` left `dev`'s history.
+   The fix was a back-merge PR (`main` into `dev`, merge commit, no file changes). If the web UI fails or defaults to squash, use
+   `gh api -X PUT repos/WhoPrompted/extension/pulls/<n>/merge -f merge_method=merge -f sha=<dev head sha>`. Check with `git merge-base --is-ancestor origin/dev origin/main`.
+5. `gh release create v<version> --target <main merge sha> --title v<version> --notes-file <the CHANGELOG entry>` starts `.github/workflows/publish.yml`:
+   `package` builds the `.vsix`, then `marketplace` and `openvsx` publish that same file (about a minute for 1.0.0). If one fails, re-run only that job (`--skip-duplicate` makes it safe).
+6. Verify:
+   - The Marketplace serves the CI artifact: `gh run download <run id> -D <dir>` and
+     `curl -sL --compressed https://marketplace.visualstudio.com/_apis/public/gallery/publishers/PrakashSewani/vsextensions/whoprompted/<version>/vspackage`
+     give the same `shasum -a 256` (identical for 1.0.0).
+   - A new Marketplace extension is verified by Microsoft before VS Code can install it; until then `code --install-extension` says "not found".
+   - Open VSX: `ovsx publish` prints "Published", but the listing (`https://open-vsx.org/api/PrakashSewani/whoprompted`) stays 404 until the namespace claim is granted.
+   - Then, from a clean install: first **uninstall any local `WhoPrompted.whoprompted` build** (it is a different extension that registers the same commands),
+     install `PrakashSewani.whoprompted` and run "WhoPrompted: Manage agent hooks". `code --extensions-dir <tmp> --user-data-dir <tmp> --install-extension PrakashSewani.whoprompted` keeps the check off your real profile.
 7. Recovery: publish a fixed patch version to both registries and revert the bad change on `main` via PR.
    Unpublish/deprecate options on each registry are unverified: check them before relying on them.
 8. Move shipped issues to stage:released; set the phase back to build.
