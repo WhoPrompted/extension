@@ -1,6 +1,6 @@
 # 0007. Install hooks from one stable per-user folder, and mark every line onboarding adds
 
-- Status: accepted
+- Status: accepted; the uninstall consequence is amended by [ADR 0011](0011-uninstall-removes-recorded-hooks.md)
 - Date: 2026-12-10
 - Issue: #4
 
@@ -47,7 +47,7 @@
 ## Consequences
 - Updates keep working: the agent config never changes, only the file it points to.
 - If the hook later becomes a compiled binary (#7), it lives in `~/.whoprompted/` too, so the markers still find it and re-running onboarding rewrites the line.
-- Uninstalling the extension leaves `~/.whoprompted/` and the hook entries. They keep capturing; "Manage agent hooks" Remove is the way out.
+- Uninstalling the extension leaves `~/.whoprompted/` and the hook entries. They keep capturing; "Manage agent hooks" Remove is the way out. (Amended by ADR 0011: the last editor's uninstall removes the recorded hooks.)
 - Watch: an absolute Node path from a version manager (nvm, fnm) disappears when that version is removed; capture then stops silently. The status view in #13 should show it.
 - Watch: a commit made with an older git than the one checked at install (some GUIs bundle their own) ignores the config hook; records wait in the spool.
 - No Node.js 18+ means no capture, and Windows setup is manual, until #7 decides the Windows runtime and any no-Node fallback.

@@ -22,7 +22,7 @@ Data flows one way: **agent hook → spool → git commit → trace packs → ex
 
    The spool is internal. Readers use the committed packs plus `pending/` and `inflight/`.
 3. **Extension** (`src/extension/`). Today: the read model, the hover, the end-of-line annotation ([ADR 0006](decisions/0006-show-only-hash-verified-ranges.md)) and opening a Claude Code session from the hover (`session.ts`, [ADR 0010](decisions/0010-open-claude-code-session-in-terminal.md)).
-   Onboarding ([ADR 0007](decisions/0007-onboarding-install-locations.md)) is built for Claude Code. Line following by content is built ([ADR 0008](decisions/0008-match-lines-by-content.md)). Still to come: hook status/remove/restore (#13), crediting human rewrites (#15).
+   Onboarding ([ADR 0007](decisions/0007-onboarding-install-locations.md)) is built for Claude Code. Line following by content is built ([ADR 0008](decisions/0008-match-lines-by-content.md)). Hook status, remove, restore and uninstall clean-up are built ([ADR 0011](decisions/0011-uninstall-removes-recorded-hooks.md)). Still to come: crediting human rewrites (#15).
    - `store.ts`: one in-memory index per repository (`Map<repo-relative path, entries>`), found by walking up from the document to `.git`
      (no git process). Sources: `<root>/.agent-trace/*.jsonl` (committed, untrusted: fields are type-checked and capped) and
      `<git-dir>/whoprompted/pending/*.json` plus `inflight/*/*.json`. `line_hashes` is type-checked (16 hex characters each) and capped to the range's line count. Deduplicated by record `id`, the committed copy wins.
@@ -35,7 +35,8 @@ Data flows one way: **agent hook → spool → git commit → trace packs → ex
      a spool record's model is read from the session transcript at hover time (`src/hooks/transcript.ts`, shared with share), else "model unknown".
      The annotation shows the same without the model, on the cursor line only.
    - `node.ts`: finds Node.js 18+ (PATH, Homebrew, `/usr/local/bin`, nvm, fnm, Volta) by running `node --version` once. Silent at every start.
-   - `install.ts` (no `vscode` import): the stable hook copy, the plans (what would change, plus manual steps for what it will not touch), atomic writes and backups.
+   - `install.ts` (no `vscode` import): the stable hook copy, the plans (what would change, plus manual steps for what it will not touch), atomic writes and backups, plus status, Remove and Restore built on the same markers, `applyChanges` and backup index.
+   - `uninstall.ts` (own build entry `dist/uninstall.js`, no `vscode` import): the `vscode:uninstall` script, see Contracts.
    - `onboarding.ts`: start-up flow, agent detection (PATH, config folders, VS Code extensions; no agent process), pickers, diff preview, Apply.
      State is in `globalState`: onboarding offered, Node message hidden, Node was missing, repositories already offered sharing (by git common dir).
      Start-up: copy the hook, find Node; no Node means the message at every start until "Don't show again" and no hooks; first activation, or Node returning (unless a WhoPrompted hook entry exists), offers onboarding once;
@@ -48,7 +49,7 @@ See [ADR 0002](decisions/0002-stack.md). TypeScript 6.0.3, esbuild 0.28.2, `engi
 
 | Command | What it does |
 |---|---|
-| `npm run build` | Bundles `dist/extension.js` (node22) and `dist/hook.js` (node18) |
+| `npm run build` | Bundles `dist/extension.js` (node22), `dist/uninstall.js` (node22) and `dist/hook.js` (node18) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run package` | `vsce package --no-dependencies` → one universal `.vsix` |
 
@@ -57,9 +58,15 @@ Release: `.github/workflows/publish.yml` runs on a published GitHub release `v<v
 ## Contracts
 - Capture: `node dist/hook.js`, JSON event on stdin; prints nothing to stdout or stderr; always exits 0; under 50 ms.
 - Share: `node dist/hook.js share`; prints nothing; always exits 0; never blocks a commit; no network or model calls.
-- Command `whoprompted.manageHooks` ("WhoPrompted: Manage agent hooks"): re-runs onboarding. Nothing is written before the user clicks Apply on a non-modal notification shown next to the diff tabs (Cancel or dismissing it writes nothing; if the toast hides it waits in the notification centre).
+- Command `whoprompted.manageHooks` ("WhoPrompted: Manage agent hooks"): opens a status view (per scope: installed, not installed, broken with the reason, or "check by hand") with actions: set up or repair (onboarding), Remove, Restore.
+  Remove (only what the markers identify; `hook.whoprompted` is taken out with `git config --file <config> --remove-section`; a file onboarding created, per its oldest backup record, is deleted if left empty) and Restore (the whole backed-up file; a created file is deleted) both show a diff first. Restore lists full original paths and warns that restoring a clone's git config also reverts later remotes and upstreams. Restore refuses a target that is, or sits under, a symlink (checked again at apply), and says so; a deleted backup file gives a message, not an error.
+  Status reads the hook command: the Node it names must exist and be 18+ (the version check runs that Node only in a trusted workspace, for an absolute path outside every workspace folder and repository; otherwise nothing is executed and only existence is checked), and `~/.whoprompted/hook.js` must exist. On Windows status reads only the Claude Code settings files, the git hook is "check by hand", and Remove shows manual steps (also when no hook is found) and writes nothing.
+  Nothing is written before the user clicks Apply on a non-modal notification shown next to the diff tabs (Cancel or dismissing it writes nothing; if the toast hides it waits in the notification centre).
 - `~/.whoprompted/`: `hook.js` (copied from the extension on every start, never downgraded), `version`, `backups/<utc-time>-<file name>` and `backups/index.json`
   (a list of `{ original, backup?, time, created }`; `created: true` has no `backup`). Directory mode 700, backups 600.
+  `editors.json`: the extensions folders of the editors that have run WhoPrompted, added at each start (re-read and merged until present, so two editors starting together do not lose an entry).
+- `vscode:uninstall` (`node ./dist/uninstall.js`, [ADR 0011](decisions/0011-uninstall-removes-recorded-hooks.md)): VS Code runs it at the editor's next start after the uninstall, with a 5 s kill, no UI and no `vscode` API. It compares folders by real path. A missing or corrupt `editors.json` makes it remove nothing. It drops its own editor from `editors.json` and does nothing if another recorded editor still holds a `*.whoprompted-*` extension (last editor out).
+  Otherwise it deletes `~/.whoprompted/hook.js` and `version` first (every entry left behind goes inert through the guard), then removes our part, with a backup, from each distinct `original` in the backup index that is a Claude Code settings file, git config or `pre-commit` (the Remove rules). It skips a missing file, no marker, no parse, and any file with a symlink in its path. `.gitignore`, `.gitattributes` and `info/exclude` lines stay. No shell: `git` runs through `execFile`. Nothing on Windows. Until that restart, hooks keep running.
 - Hook command line, for every agent hook and the git hook: `[ -f "$HOME/.whoprompted/hook.js" ] && [ -x "<node>" ] && "<node>" "$HOME/.whoprompted/hook.js" [share] || true`.
   Ours = a hook command containing `.whoprompted/`, the git config hook `whoprompted`, a script block between `# >>> whoprompted` and `# <<< whoprompted`, exact ignore/attribute lines.
 - Files onboarding may write: `~/.claude/settings.json`, `<repo>/.claude/settings.local.json` (never if git tracks it; otherwise listed in `<git-dir>/info/exclude`),

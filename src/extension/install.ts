@@ -2,13 +2,15 @@
 // Plan = what would change (shown to the user first) + manual steps for what we refuse to touch. Nothing here writes until applyChanges.
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { constants } from 'node:fs';
+import { accessSync, constants, existsSync } from 'node:fs';
 import { chmod, copyFile, lstat, mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, parse, relative, sep } from 'node:path';
+import { MIN_NODE, versionOf } from './node';
 
 export const HOOK_HOME = join(homedir(), '.whoprompted');
 export const BACKUPS = join(HOOK_HOME, 'backups');
+export const EDITORS = join(HOOK_HOME, 'editors.json'); // extensions folders of the editors that have run WhoPrompted (ADR 0011)
 const MARK = '.whoprompted/'; // an agent hook entry is ours if its command contains this
 const BEGIN = '# >>> whoprompted';
 const END = '# <<< whoprompted';
@@ -24,6 +26,7 @@ export interface Change {
   after: string;
   mode?: number; // for a new file
   commit?: boolean; // a committed file: the user will commit this change
+  noLinks?: boolean; // checked again before writing that neither the file nor a folder above it is a symlink (restore)
   root?: string; // a file inside a repository: checked again before writing that it is not, or behind, a symlink
   run?: () => Promise<void>; // custom write (git config); the default writes `after` to `file`
 }
@@ -73,8 +76,24 @@ async function escapesRepo(root: string, file: string): Promise<boolean> {
       throw e;
     }
   }
-  const rel = relative(await realpath(root), await realpath(file));
-  return rel.startsWith('..') || isAbsolute(rel);
+  return outside(relative(await realpath(root), await realpath(file)));
+}
+// A relative() result that leaves its base. Not startsWith('..'): a folder named `..x` is still inside.
+export const outside = (rel: string) => rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel);
+// True if `file`, or a folder above it, is a symlink. Folders from the home folder down (or from the root, for a file outside home): the
+// system's own links above that (/var, /home) are not ours to judge. A failure to look counts as a symlink.
+export async function behindSymlink(file: string): Promise<boolean> {
+  const start = outside(relative(homedir(), file)) ? parse(file).root : homedir();
+  let cur = start;
+  for (const part of relative(start, file).split(sep)) {
+    cur = join(cur, part);
+    try {
+      if ((await lstat(cur)).isSymbolicLink()) return true;
+    } catch (e: any) {
+      return e?.code !== 'ENOENT';
+    }
+  }
+  return false;
 }
 const symlinkWhy = 'it, or a folder above it, is a symlink or leads outside the repository';
 
@@ -96,6 +115,24 @@ export async function syncHook(extensionPath: string, version: string): Promise<
   await mkdir(HOOK_HOME, { recursive: true, mode: 0o700 });
   if (cur !== src) await writeAtomic(dest, src);
   await writeAtomic(verFile, version + '\n');
+}
+
+// ADR 0011: remember this editor's extensions folder, so the uninstall script can tell whether another editor still has WhoPrompted.
+// Two editors starting at once can overwrite each other's write, so each round re-reads and merges until our folder is really in the file.
+export async function recordEditor(extensionPath: string): Promise<void> {
+  const folder = dirname(extensionPath);
+  for (let i = 0; i < 5; i++) {
+    let list: unknown;
+    try {
+      list = JSON.parse((await read(EDITORS)) ?? '[]');
+    } catch {
+      list = [];
+    }
+    const folders = Array.isArray(list) ? list.filter((f): f is string => typeof f === 'string') : [];
+    if (folders.includes(folder)) return;
+    await mkdir(HOOK_HOME, { recursive: true, mode: 0o700 });
+    await writeAtomic(EDITORS, JSON.stringify([...folders, folder], null, 2) + '\n', 0o600);
+  }
 }
 
 // ---- hook lines and entries ----
@@ -295,6 +332,7 @@ export async function applyChanges(changes: Change[]): Promise<Applied> {
   for (const c of changes) {
     try {
       if (c.root && (await escapesRepo(c.root, c.file))) throw new Error(symlinkWhy);
+      if (c.noLinks && (await behindSymlink(c.file))) throw new Error('it, or a folder above it, is a symlink');
       const now = await read(c.file);
       if (now !== c.before) throw new Error('it changed since the preview, nothing was written');
       const copy = await backup(c.file, now !== undefined);
@@ -303,6 +341,198 @@ export async function applyChanges(changes: Change[]): Promise<Applied> {
       out.done.push(c);
     } catch (e: any) {
       out.failed.push({ change: c, error: e?.message ?? String(e) });
+    }
+  }
+  return out;
+}
+
+// ---- status, remove, restore (#13, ADR 0011) ----
+
+export interface BackupEntry {
+  original: string;
+  backup?: string; // absent: onboarding created the file
+  time: string;
+  created: boolean;
+}
+export async function readIndex(): Promise<BackupEntry[]> {
+  try {
+    const list = JSON.parse((await read(join(BACKUPS, 'index.json'))) ?? '[]');
+    return Array.isArray(list) ? list.filter((e) => typeof e?.original === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export type Kind = 'claude' | 'script' | 'gitconfig';
+export const kindOf = (file: string): Kind | undefined => {
+  const b = basename(file);
+  return b === 'settings.json' || b === 'settings.local.json' ? 'claude' : b === 'pre-commit' ? 'script' : b === 'config' ? 'gitconfig' : undefined;
+};
+export const isGitConfig = (file: string) => kindOf(file) === 'gitconfig';
+
+// Each strip returns the text without our part, or undefined if there is none (or the file is not what we expect).
+function stripClaude(text: string): string | undefined {
+  try {
+    const data = JSON.parse(text);
+    const list = data?.hooks?.PostToolUse;
+    if (!isObj(data) || !Array.isArray(list) || !list.some(hasOurs)) return;
+    const kept = list.flatMap((e: any) => {
+      if (!hasOurs(e)) return [e];
+      const hooks = e.hooks.filter((h: any) => !(typeof h?.command === 'string' && h.command.includes(MARK)));
+      return hooks.length ? [{ ...e, hooks }] : [];
+    });
+    if (kept.length) data.hooks.PostToolUse = kept;
+    else delete data.hooks.PostToolUse;
+    if (!Object.keys(data.hooks).length) delete data.hooks;
+    const indent = /^[ \t]+(?=")/m.exec(text)?.[0] ?? 2;
+    return JSON.stringify(data, null, indent) + '\n';
+  } catch {
+    return;
+  }
+}
+function stripBlock(text: string): string | undefined {
+  const lines = text.split('\n');
+  const b = lines.findIndex((l) => l.trim() === BEGIN);
+  const e = lines.findIndex((l, i) => i > b && l.trim() === END);
+  if (b < 0 || e < 0) return;
+  lines.splice(b, e - b + 1);
+  return lines.join('\n');
+}
+const SECTION = '[hook "whoprompted"]';
+function dropSection(text: string): string | undefined {
+  const lines = text.split('\n');
+  const i = lines.findIndex((l) => l.trim() === SECTION);
+  if (i < 0) return;
+  let j = i + 1;
+  while (j < lines.length && !lines[j].trim().startsWith('[')) j++;
+  lines.splice(i, j - i);
+  return lines.join('\n');
+}
+
+// What Remove would change in one file, or undefined if our part is not in it. Shared by the Manage view and the uninstall script.
+export async function removeChange(file: string, kind: Kind, root?: string): Promise<Change | undefined> {
+  const before = await read(file);
+  if (before === undefined) return;
+  const after = (kind === 'claude' ? stripClaude : kind === 'script' ? stripBlock : dropSection)(before);
+  if (after === undefined || after === before) return;
+  const change: Change = { label: `Remove WhoPrompted from ${file}`, file, before, after, root };
+  if (kind === 'gitconfig') {
+    // git owns this file format: let it remove the section. Home as cwd: no repository is involved with --file.
+    change.run = () =>
+      new Promise((resolve, reject) =>
+        execFile('git', ['config', '--file', file, '--remove-section', 'hook.whoprompted'], { cwd: homedir(), timeout: 2000, windowsHide: true }, (e) => (e ? reject(e) : resolve())),
+      );
+  } else {
+    const empty = kind === 'claude' ? after.trim() === '{}' : after.split('\n').every((l) => !l.trim() || l.startsWith('#!'));
+    // Only a file onboarding created (its oldest backup record says so) is deleted; the user's own file is kept even if empty.
+    if (empty && (await readIndex()).find((e) => e.original === file)?.created) Object.assign(change, { after: '', run: () => rm(file) });
+  }
+  return change;
+}
+
+export type Item = 'claude-user' | 'claude-repo' | 'git';
+
+export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
+  const plan: Plan = { changes: [], manual: [] };
+  if (win) {
+    plan.manual.push(
+      '> Automatic removal on Windows is not built yet, and nothing was changed. Delete these by hand:\n\n' +
+        '- in `~/.claude/settings.json` or `<repo>/.claude/settings.local.json`: the `PostToolUse` entry whose command runs WhoPrompted\'s `hook.js`\n' +
+        '- in the pre-commit hook of each clone: the line that runs `hook.js share`',
+    );
+    return plan;
+  }
+  try {
+    for (const item of items) {
+      if (item === 'claude-user') {
+        const c = await removeChange(claudeFiles()[0], 'claude');
+        if (c) plan.changes.push(c);
+      } else if (item === 'claude-repo' && repo) {
+        const file = join(repo.root, LOCAL_SETTINGS);
+        if (await escapesRepo(repo.root, file)) plan.manual.push(`### ${file}\n\nNot changed automatically (${symlinkWhy}). Remove the WhoPrompted hook entry by hand.`);
+        else {
+          const c = await removeChange(file, 'claude', repo.root);
+          if (c) plan.changes.push(c);
+        }
+      } else if (item === 'git' && repo) {
+        for (const [file, kind] of [[await gitPath(repo.root, 'config'), 'gitconfig'], [join(await gitPath(repo.root, 'hooks'), 'pre-commit'), 'script']] as const) {
+          const c = await removeChange(file, kind);
+          if (c) plan.changes.push(c);
+        }
+      }
+    }
+  } catch (e: any) {
+    plan.changes = [];
+    plan.manual.push(`### Remove\n\nCould not inspect the files: ${e?.message ?? e}`);
+  }
+  return plan;
+}
+
+// Put a backed-up file back exactly (or delete a file onboarding created). Undefined if nothing would change.
+export async function planRestore(e: BackupEntry): Promise<Change | undefined> {
+  if (await behindSymlink(e.original)) throw new Error(`${e.original}: it, or a folder above it, is a symlink, so it is not restored automatically. Copy it back by hand${e.backup ? ` from ${e.backup}` : ''}.`);
+  const before = await read(e.original);
+  const label = `Restore ${e.original} from ${e.time}`;
+  if (!e.backup) return before === undefined ? undefined : { label, file: e.original, before, after: '', noLinks: true, run: () => rm(e.original) };
+  const after = await readFile(e.backup, 'utf8');
+  if (after === before) return;
+  return { label, file: e.original, before, after, noLinks: true, mode: basename(e.original) === 'pre-commit' ? 0o755 : 0o600 };
+}
+
+export interface Status {
+  id: Item;
+  label: string;
+  state: 'installed' | 'not installed' | 'broken' | 'check by hand';
+  detail: string;
+}
+
+// Why an installed hook command cannot run, or undefined. The Windows lines have no shell guard to read, so they are not checked.
+async function broken(command: string, mayRun: MayRun): Promise<string | undefined> {
+  if (win) return;
+  const node = /\[ -x "([^"]+)" \]/.exec(command)?.[1];
+  if (node) {
+    try {
+      accessSync(node, constants.X_OK);
+    } catch {
+      return `the Node.js it points to (${node}) is gone`;
+    }
+    // The path comes from a file the repository can control: it is only run when the caller says it is safe to.
+    if (await mayRun(node)) {
+      const v = parseInt((await versionOf(node))?.replace(/^v/, '') ?? '', 10);
+      if (!(v >= MIN_NODE)) return `the Node.js it points to (${node}) is below ${MIN_NODE}`;
+    }
+  }
+  if (!existsSync(join(HOOK_HOME, 'hook.js'))) return `${join(HOOK_HOME, 'hook.js')} is missing (open the editor again to restore it)`;
+}
+
+export type MayRun = (nodePath: string) => boolean | Promise<boolean>;
+
+// `mayRun`: whether a Node path read from a hook command may be executed to check its version. The default runs nothing.
+export async function status(repo?: Repo, mayRun: MayRun = () => false): Promise<Status[]> {
+  const out: Status[] = [];
+  const ours = (c: unknown): c is string => typeof c === 'string' && (win ? c.includes('whoprompted') && c.includes('hook.js') : c.includes(MARK));
+  const entryStatus = async (id: Item, label: string, command: string | undefined, form: string): Promise<Status> => {
+    if (!command) return { id, label, state: 'not installed', detail: '' };
+    const why = await broken(command, mayRun);
+    return why ? { id, label, state: 'broken', detail: `${form}; ${why}` } : { id, label, state: 'installed', detail: form };
+  };
+  const claudes: [Item, string, string][] = [['claude-user', 'Claude Code: all projects', claudeFiles()[0]], ...(repo ? [['claude-repo', 'Claude Code: this repository', claudeFiles(repo)[1]] as [Item, string, string]] : [])];
+  for (const [id, label, file] of claudes) {
+    let command: string | undefined;
+    try {
+      const list = JSON.parse((await read(file)) ?? '').hooks?.PostToolUse;
+      command = Array.isArray(list) ? list.flatMap((e: any) => (Array.isArray(e?.hooks) ? e.hooks : [])).map((h: any) => h?.command).find(ours) : undefined;
+    } catch {}
+    out.push(await entryStatus(id, label, command, 'hook script'));
+  }
+  if (repo) {
+    const label = 'Git sharing hook: this clone';
+    if (win) out.push({ id: 'git', label, state: 'check by hand', detail: 'WhoPrompted does not run git on Windows' });
+    else {
+      const cfg = await git(repo.root, 'config', '--local', '--get', 'hook.whoprompted.command');
+      const script = await read(join(await gitPath(repo.root, 'hooks'), 'pre-commit'));
+      const inScript = script && stripBlock(script) !== undefined ? script.split('\n').find((l) => l.includes(MARK)) : undefined;
+      out.push(cfg.ok ? await entryStatus('git', label, cfg.out, 'git config hook') : await entryStatus('git', label, inScript, 'hook script'));
     }
   }
   return out;
