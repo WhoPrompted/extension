@@ -380,7 +380,7 @@ export const kindOf = (file: string): Kind | undefined => {
 export const isGitConfig = (file: string) => kindOf(file) === 'gitconfig';
 
 // Each strip returns the text without our part, or undefined if there is none (or the file is not what we expect).
-function stripClaude(text: string): string | undefined {
+export function stripClaude(text: string): string | undefined {
   try {
     const data = JSON.parse(text);
     const list = data?.hooks?.PostToolUse;
@@ -399,7 +399,7 @@ function stripClaude(text: string): string | undefined {
     return;
   }
 }
-function stripBlock(text: string): string | undefined {
+export function stripBlock(text: string): string | undefined {
   const lines = text.split('\n');
   const b = lines.findIndex((l) => l.trim() === BEGIN);
   const e = lines.findIndex((l, i) => i > b && l.trim() === END);

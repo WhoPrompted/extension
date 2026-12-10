@@ -216,7 +216,7 @@ type ActItem = vscode.QuickPickItem & { act?: Act };
 
 // The status view reads a Node path out of hook commands, some of them in repository files. It runs that path (`node --version`) only in a
 // trusted workspace, and only if it is absolute and outside every workspace folder and repository, where a clone cannot have put a file.
-function mayRun(repo: Repo | undefined) {
+export function mayRun(repo: Repo | undefined) {
   const real = (p: string) => {
     try {
       return realpathSync(p);
