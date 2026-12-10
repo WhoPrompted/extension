@@ -30,10 +30,10 @@ export function registerOpenSession(store: Store, context: vscode.ExtensionConte
     vscode.commands.registerCommand(OPEN_COMMAND, async (arg: unknown) => {
       if (typeof arg !== 'string' || !UUID.test(arg)) return;
       const id = arg.toLowerCase();
-      if (process.platform === 'win32') // find() may return claude.cmd, which shellPath cannot run (ADR 0010, #7)
+      if (process.platform === 'win32')
+        // find() may return claude.cmd, which shellPath cannot run (ADR 0010, #7)
         return fallback('Opening a session from the hover is not supported on Windows yet.', id);
-      if (!onThisMachine(id))
-        return fallback('This session was not found on this machine (recorded elsewhere, or removed by Claude Code\'s cleanup).', id);
+      if (!onThisMachine(id)) return fallback("This session was not found on this machine (recorded elsewhere, or removed by Claude Code's cleanup).", id);
       const claude = find('claude');
       if (!claude) return fallback('Claude Code is not installed (the claude command was not found).', id);
       const doc = vscode.window.activeTextEditor?.document;

@@ -52,9 +52,7 @@ const hasLine = (text: string | undefined, line: string) => !!text && text.split
 async function git(cwd: string, ...args: string[]): Promise<{ ok: boolean; out: string }> {
   // Windows can resolve `git` from the cwd, i.e. run a git.exe shipped in a cloned repo. Windows setup is manual (#7), so git never runs there.
   if (win) return { ok: false, out: '' };
-  return new Promise((resolve) =>
-    execFile('git', args, { cwd, encoding: 'utf8', timeout: 10_000, windowsHide: true }, (err, out) => resolve({ ok: !err, out: out.trim() })),
-  );
+  return new Promise((resolve) => execFile('git', args, { cwd, encoding: 'utf8', timeout: 10_000, windowsHide: true }, (err, out) => resolve({ ok: !err, out: out.trim() })));
 }
 const gitPath = async (root: string, p: string) => (await git(root, 'rev-parse', '--path-format=absolute', '--git-path', p)).out;
 
@@ -102,7 +100,7 @@ const symlinkWhy = 'it, or a folder above it, is a symlink or leads outside the 
 const cmpVersion = (a: string, b: string) => {
   const x = a.split('.').map((n) => parseInt(n, 10) || 0);
   const y = b.split('.').map((n) => parseInt(n, 10) || 0);
-  return (x[0] - y[0]) || (x[1] - y[1]) || (x[2] - y[2]);
+  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
 };
 
 export async function syncHook(extensionPath: string, version: string): Promise<void> {
@@ -173,9 +171,7 @@ const ignoreManual = (root: string) =>
 export function windowsPlan(node: string, hookPath: string, claude: Scope | undefined, repo: Repo | undefined): Plan {
   const hook = hookPath.replace(/\\/g, '/');
   const line = (share: boolean) => `"${node.replace(/\\/g, '/')}" "${hook}"${share ? ' share' : ''}`;
-  const manual = [
-    '> Automatic setup on Windows is not built yet. These steps are manual, and the path to `hook.js` changes when the extension updates.',
-  ];
+  const manual = ['> Automatic setup on Windows is not built yet. These steps are manual, and the path to `hook.js` changes when the extension updates.'];
   if (claude) manual.push(claudeManual(claude === 'user' ? claudeFiles()[0] : join(repo?.root ?? '<repo>', LOCAL_SETTINGS), 'Windows', line(false)));
   if (repo) manual.push(gitManual('Windows', line(true)), ignoreManual(repo.root));
   return { changes: [], manual };
@@ -226,7 +222,11 @@ export async function planClaude(node: string, scope: Scope, repo?: Repo): Promi
     const real = scope === 'user' ? await realpath(file).catch(() => file) : file;
     plan.changes.push({
       label: `Claude Code hook in ${file}${real !== file ? ` (symlink to ${real})` : ''}`,
-      file, before, after: JSON.stringify(data, null, indent) + '\n', mode: 0o600, root: scope === 'repo' ? repo!.root : undefined,
+      file,
+      before,
+      after: JSON.stringify(data, null, indent) + '\n',
+      mode: 0o600,
+      root: scope === 'repo' ? repo!.root : undefined,
     });
   } catch (e: any) {
     plan.changes = [];
@@ -239,7 +239,10 @@ export async function planSharing(node: string, repo: Repo): Promise<Plan> {
   const plan: Plan = { changes: [], manual: [] };
   const line = hookLine(node, true);
   try {
-    for (const [name, text] of [['.gitignore', IGNORE], ['.gitattributes', ATTR]]) {
+    for (const [name, text] of [
+      ['.gitignore', IGNORE],
+      ['.gitattributes', ATTR],
+    ]) {
       const file = join(repo.root, name);
       if (await escapesRepo(repo.root, file)) {
         plan.manual.push(`### ${name}\n\nNot changed automatically (${symlinkWhy}).\n\nAdd to \`${file}\` yourself:\n\n${fence('', text)}`);
@@ -267,7 +270,10 @@ export async function planSharing(node: string, repo: Repo): Promise<Plan> {
         before,
         after: addLine(before, `[hook "whoprompted"]\n\tcommand = ${quoted}\n\tevent = pre-commit`),
         run: async () => {
-          for (const args of [['hook.whoprompted.command', line], ['hook.whoprompted.event', 'pre-commit']]) {
+          for (const args of [
+            ['hook.whoprompted.command', line],
+            ['hook.whoprompted.event', 'pre-commit'],
+          ]) {
             if (!(await git(repo.root, 'config', '--local', ...args)).ok) throw new Error('git config failed');
           }
         },
@@ -289,7 +295,10 @@ export async function planSharing(node: string, repo: Repo): Promise<Plan> {
 async function writeAtomic(file: string, data: string, mode = 0o644): Promise<void> {
   const target = await realpath(file).catch(() => file);
   await mkdir(dirname(target), { recursive: true });
-  const m = await stat(target).then((s) => s.mode & 0o777, () => mode);
+  const m = await stat(target).then(
+    (s) => s.mode & 0o777,
+    () => mode,
+  );
   const tmp = `${target}.${randomBytes(4).toString('hex')}.tmp`;
   try {
     await writeFile(tmp, data, { mode: m, flag: 'wx' });
@@ -371,7 +380,7 @@ export const kindOf = (file: string): Kind | undefined => {
 export const isGitConfig = (file: string) => kindOf(file) === 'gitconfig';
 
 // Each strip returns the text without our part, or undefined if there is none (or the file is not what we expect).
-function stripClaude(text: string): string | undefined {
+export function stripClaude(text: string): string | undefined {
   try {
     const data = JSON.parse(text);
     const list = data?.hooks?.PostToolUse;
@@ -390,7 +399,7 @@ function stripClaude(text: string): string | undefined {
     return;
   }
 }
-function stripBlock(text: string): string | undefined {
+export function stripBlock(text: string): string | undefined {
   const lines = text.split('\n');
   const b = lines.findIndex((l) => l.trim() === BEGIN);
   const e = lines.findIndex((l, i) => i > b && l.trim() === END);
@@ -437,7 +446,7 @@ export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
   if (win) {
     plan.manual.push(
       '> Automatic removal on Windows is not built yet, and nothing was changed. Delete these by hand:\n\n' +
-        '- in `~/.claude/settings.json` or `<repo>/.claude/settings.local.json`: the `PostToolUse` entry whose command runs WhoPrompted\'s `hook.js`\n' +
+        "- in `~/.claude/settings.json` or `<repo>/.claude/settings.local.json`: the `PostToolUse` entry whose command runs WhoPrompted's `hook.js`\n" +
         '- in the pre-commit hook of each clone: the line that runs `hook.js share`',
     );
     return plan;
@@ -455,7 +464,10 @@ export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
           if (c) plan.changes.push(c);
         }
       } else if (item === 'git' && repo) {
-        for (const [file, kind] of [[await gitPath(repo.root, 'config'), 'gitconfig'], [join(await gitPath(repo.root, 'hooks'), 'pre-commit'), 'script']] as const) {
+        for (const [file, kind] of [
+          [await gitPath(repo.root, 'config'), 'gitconfig'],
+          [join(await gitPath(repo.root, 'hooks'), 'pre-commit'), 'script'],
+        ] as const) {
           const c = await removeChange(file, kind);
           if (c) plan.changes.push(c);
         }
@@ -470,7 +482,8 @@ export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
 
 // Put a backed-up file back exactly (or delete a file onboarding created). Undefined if nothing would change.
 export async function planRestore(e: BackupEntry): Promise<Change | undefined> {
-  if (await behindSymlink(e.original)) throw new Error(`${e.original}: it, or a folder above it, is a symlink, so it is not restored automatically. Copy it back by hand${e.backup ? ` from ${e.backup}` : ''}.`);
+  if (await behindSymlink(e.original))
+    throw new Error(`${e.original}: it, or a folder above it, is a symlink, so it is not restored automatically. Copy it back by hand${e.backup ? ` from ${e.backup}` : ''}.`);
   const before = await read(e.original);
   const label = `Restore ${e.original} from ${e.time}`;
   if (!e.backup) return before === undefined ? undefined : { label, file: e.original, before, after: '', noLinks: true, run: () => rm(e.original) };
@@ -516,12 +529,20 @@ export async function status(repo?: Repo, mayRun: MayRun = () => false): Promise
     const why = await broken(command, mayRun);
     return why ? { id, label, state: 'broken', detail: `${form}; ${why}` } : { id, label, state: 'installed', detail: form };
   };
-  const claudes: [Item, string, string][] = [['claude-user', 'Claude Code: all projects', claudeFiles()[0]], ...(repo ? [['claude-repo', 'Claude Code: this repository', claudeFiles(repo)[1]] as [Item, string, string]] : [])];
+  const claudes: [Item, string, string][] = [
+    ['claude-user', 'Claude Code: all projects', claudeFiles()[0]],
+    ...(repo ? [['claude-repo', 'Claude Code: this repository', claudeFiles(repo)[1]] as [Item, string, string]] : []),
+  ];
   for (const [id, label, file] of claudes) {
     let command: string | undefined;
     try {
       const list = JSON.parse((await read(file)) ?? '').hooks?.PostToolUse;
-      command = Array.isArray(list) ? list.flatMap((e: any) => (Array.isArray(e?.hooks) ? e.hooks : [])).map((h: any) => h?.command).find(ours) : undefined;
+      command = Array.isArray(list)
+        ? list
+            .flatMap((e: any) => (Array.isArray(e?.hooks) ? e.hooks : []))
+            .map((h: any) => h?.command)
+            .find(ours)
+        : undefined;
     } catch {}
     out.push(await entryStatus(id, label, command, 'hook script'));
   }

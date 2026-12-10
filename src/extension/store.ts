@@ -139,8 +139,7 @@ export class Repo implements vscode.Disposable {
     const seen = new Set<string>();
     // Packs first: a committed copy wins over a spool copy of the same id (ADR 0006).
     const packs = join(this.root, PACK_DIR);
-    for (const n of (await names(packs)).filter((n) => n.endsWith('.jsonl')).sort())
-      for (const rec of await json(join(packs, n))) fromPack(rec, seen, index);
+    for (const n of (await names(packs)).filter((n) => n.endsWith('.jsonl')).sort()) for (const rec of await json(join(packs, n))) fromPack(rec, seen, index);
     const spool = (dir: string) => names(dir).then((l) => l.filter((n) => n.endsWith('.json') && !n.startsWith('.')).map((n) => join(dir, n)));
     const files = await spool(join(this.spool, 'pending'));
     for (const d of await names(join(this.spool, 'inflight'))) files.push(...(await spool(join(this.spool, 'inflight', d))));

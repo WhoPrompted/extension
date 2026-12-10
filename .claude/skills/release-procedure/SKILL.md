@@ -21,6 +21,7 @@ Never paste a token into an issue, a PR, a commit or a chat; it goes only into t
 - **P1. Open VSX namespace.** Create an Open VSX access token (open-vsx.org, signed in with GitHub, Settings, Access Tokens). Then
   `npx ovsx create-namespace PrakashSewani -p <token>` (the string must match the publisher exactly, case included) and
   `npx ovsx verify-pat PrakashSewani -p <token>`. For the verified badge, request a claim by opening an issue on `EclipseFdn/open-vsx.org`.
+  The namespace exists (created 2026-12-10). It stays unverified until the claim `EclipseFdn/open-vsx.org#17039` is granted.
 - **P2. Marketplace token.** An Azure DevOps PAT for the existing publisher `PrakashSewani` (scope: Marketplace, Manage; organization: all accessible).
 - **P3. Repository secrets.** In `WhoPrompted/extension` (Settings, Secrets and variables, Actions) add `VSCE_PAT` and `OVSX_PAT`.
   Repository secrets are not shared with ClassSpy; add them here.

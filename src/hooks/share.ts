@@ -42,7 +42,8 @@ export function share(): void {
       const rel = `${PACK_DIR}/${name}.jsonl`;
       const dir = join(inflight, name);
       if (git(['cat-file', '-e', `HEAD:${rel}`]).status === 0) rmSync(dir, { recursive: true, force: true });
-      else if (git(['ls-files', '--cached', '--', rel]).stdout.trim()) continue; // staged, its commit is still to come
+      else if (git(['ls-files', '--cached', '--', rel]).stdout.trim())
+        continue; // staged, its commit is still to come
       else {
         mkdirSync(pending, { recursive: true });
         for (const f of readdirSync(dir)) renameSync(join(dir, f), join(pending, f));

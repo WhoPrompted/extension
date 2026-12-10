@@ -1,0 +1,180 @@
+import './setup';
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync, symlinkSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { capture, MAX_HASHED_LINES } from '../src/hooks/capture';
+import { findRepo } from '../src/hooks/repo';
+import { hash, isStrong, lineHash } from '../src/hooks/spool';
+import { event, git, put, repo, tmp } from './helpers';
+
+const pendingDir = (root: string) => join(root, '.git', 'whoprompted', 'pending');
+const records = (root: string) =>
+  (existsSync(pendingDir(root)) ? readdirSync(pendingDir(root)) : []).filter((n) => n.endsWith('.json')).map((n) => JSON.parse(readFileSync(join(pendingDir(root), n), 'utf8')));
+
+// #2 AC2, AC3: ranges are the lines the agent added or changed, numbered as in the file after the edit, with hashes of the real lines.
+test('Edit with two separate hunks records each place, with content and per-line hashes (#2 AC2, AC3)', () => {
+  const root = repo();
+  const file = join(root, 'a.ts');
+  const text = ['one', 'TWO', 'three', 'four', 'five', 'SIX', 'SEVEN', 'eight'].join('\n') + '\n';
+  put(file, text);
+  capture(
+    event({
+      tool: 'Edit',
+      file,
+      patch: [
+        { newStart: 1, lines: [' one', '-two', '+TWO', ' three'] },
+        { newStart: 5, lines: [' five', '-six', '-seven', '+SIX', '+SEVEN', ' eight'] },
+      ],
+    }),
+  );
+  const [r] = records(root);
+  assert.equal(records(root).length, 1);
+  assert.deepEqual(
+    r.ranges.map((x: any) => [x.start_line, x.end_line]),
+    [
+      [2, 2],
+      [6, 7],
+    ],
+  );
+  assert.equal(r.ranges[0].content_hash, hash(['TWO']));
+  assert.equal(r.ranges[1].content_hash, hash(['SIX', 'SEVEN']));
+  assert.deepEqual(r.line_hashes, [['TWO'].map(lineHash), ['SIX', 'SEVEN'].map(lineHash)]);
+  assert.equal(r.file, 'a.ts');
+  assert.equal(r.session_id, '11111111-2222-3333-4444-555555555555');
+});
+
+test('unchanged context lines between additions split the range; adjacent additions merge', () => {
+  const root = repo();
+  const file = join(root, 'a.ts');
+  put(file, 'a\nB\nc\nD\nE\n');
+  capture(event({ tool: 'Edit', file, patch: [{ newStart: 1, lines: [' a', '+B', ' c', '+D', '+E'] }] }));
+  assert.deepEqual(
+    records(root)[0].ranges.map((x: any) => [x.start_line, x.end_line]),
+    [
+      [2, 2],
+      [4, 5],
+    ],
+  );
+});
+
+test('Write that creates a file records the whole file; the trailing newline is not a line (#2 AC1)', () => {
+  const root = repo();
+  const file = join(root, 'new.ts');
+  put(file, 'x\ny\nz\n');
+  capture(event({ tool: 'Write', file, create: true, content: 'x\ny\nz\n' }));
+  const [r] = records(root);
+  assert.deepEqual([r.ranges[0].start_line, r.ranges[0].end_line], [1, 3]);
+  assert.equal(r.ranges[0].content_hash, hash(['x', 'y', 'z']));
+});
+
+test('a CRLF file: content hash ignores the carriage return, line hashes ignore all whitespace (ADR 0003, 0008)', () => {
+  const root = repo();
+  const file = join(root, 'w.txt');
+  put(file, 'a\r\nb\r\n');
+  capture(event({ tool: 'Write', file, create: true, content: 'a\r\nb\r\n' }));
+  const [r] = records(root);
+  assert.equal(r.ranges[0].content_hash, hash(['a', 'b']));
+  assert.deepEqual(r.line_hashes[0], [lineHash('a'), lineHash('b')]);
+});
+
+test('nothing is recorded for deletions, other tools, other events, outside a repository, or garbage (#2 AC1, AC9)', () => {
+  const root = repo();
+  const file = join(root, 'a.ts');
+  put(file, 'keep\n');
+  capture(event({ tool: 'Edit', file, patch: [{ newStart: 1, lines: [' keep', '-gone'] }] })); // delete-only
+  capture({ ...event({ tool: 'Edit', file, patch: [{ newStart: 1, lines: ['+keep'] }] }), tool_name: 'Bash' });
+  capture({ ...event({ tool: 'Edit', file, patch: [{ newStart: 1, lines: ['+keep'] }] }), hook_event_name: 'PreToolUse' });
+  capture({ ...event({ tool: 'Edit', file, patch: [{ newStart: 1, lines: ['+keep'] }] }), tool_response: undefined });
+  capture({ ...event({ tool: 'Edit', file: 'x', patch: [{ newStart: 1, lines: ['+k'] }] }), tool_input: {}, tool_response: { structuredPatch: [] } });
+  capture(null);
+  capture('text');
+  assert.equal(records(root).length, 0);
+
+  const loose = tmp('loose');
+  put(join(loose, 'f.ts'), 'q\n');
+  capture(event({ tool: 'Write', file: join(loose, 'f.ts'), create: true, content: 'q\n' }));
+  assert.equal(existsSync(join(loose, '.git')), false);
+});
+
+test('lines that moved or a missing file: the range is kept, the hashes are left out (no hash beats one that never verifies)', () => {
+  const root = repo();
+  const file = join(root, 'short.ts');
+  put(file, 'only one line\n'); // two lines after split, the patch claims line 5
+  capture(event({ tool: 'Edit', file, toolUseId: 'toolu_moved', patch: [{ newStart: 5, lines: ['+x'] }] }));
+  capture(event({ tool: 'Edit', file: join(root, 'missing.ts'), toolUseId: 'toolu_gone', patch: [{ newStart: 1, lines: ['+x'] }] }));
+  const recs = records(root);
+  assert.equal(recs.length, 2);
+  for (const r of recs) {
+    assert.equal(r.ranges[0].content_hash, undefined);
+    assert.deepEqual(r.line_hashes ?? [[]], [[]]);
+  }
+});
+
+test('line hashes are written up to MAX_HASHED_LINES and left out above it, content_hash stays (#5)', () => {
+  const root = repo();
+  const lines = (n: number) => Array.from({ length: n }, (_, i) => `line ${i}`).join('\n') + '\n';
+  for (const [n, name] of [
+    [MAX_HASHED_LINES, 'at'],
+    [MAX_HASHED_LINES + 1, 'over'],
+  ] as const) {
+    const file = join(root, `${name}.txt`);
+    put(file, lines(n));
+    capture(event({ tool: 'Write', file, create: true, content: lines(n), toolUseId: `toolu_${name}` }));
+  }
+  const byFile = Object.fromEntries(records(root).map((r) => [r.file, r]));
+  assert.equal(byFile['at.txt'].line_hashes[0].length, MAX_HASHED_LINES);
+  assert.equal(byFile['over.txt'].line_hashes, undefined);
+  assert.match(byFile['over.txt'].ranges[0].content_hash, /^sha256:[0-9a-f]{64}$/);
+});
+
+test('record holds no source text and no absolute path (#2 AC11); a hostile tool_use_id stays inside the spool folder', () => {
+  const root = repo();
+  const file = join(root, 'src', 'secret.ts');
+  put(file, 'const TOP_SECRET_TOKEN = 1;\n');
+  capture(event({ tool: 'Write', file, create: true, content: 'const TOP_SECRET_TOKEN = 1;\n', toolUseId: '../../../escape', transcript: '/home/someone/.claude/x.jsonl', agent: 'agent-7' }));
+  const names = readdirSync(pendingDir(root));
+  assert.equal(names.length, 1);
+  assert.ok(!names[0].includes('/'));
+  const raw = readFileSync(join(pendingDir(root), names[0]), 'utf8');
+  assert.ok(!raw.includes('TOP_SECRET_TOKEN'));
+  const r = JSON.parse(raw);
+  assert.equal(r.file, 'src/secret.ts');
+  assert.equal(r.agent_id, 'agent-7');
+  assert.equal(existsSync(join(root, '..', 'escape.json')), false);
+});
+
+test('parallel edits with distinct tool_use_ids all keep their record; no temp file is left behind (#2 AC10)', () => {
+  const root = repo();
+  const file = join(root, 'p.ts');
+  put(file, 'a\nb\nc\n');
+  for (let i = 0; i < 5; i++) capture(event({ tool: 'Edit', file, toolUseId: `toolu_${i}`, patch: [{ newStart: 1, lines: ['+a'] }] }));
+  assert.equal(records(root).length, 5);
+  assert.equal(readdirSync(pendingDir(root)).filter((n) => n.endsWith('.tmp')).length, 0);
+});
+
+test('a symlinked repository path writes to the real git dir, so share finds it (realpath, ADR 0003)', () => {
+  const root = repo();
+  const link = join(tmp('links'), 'via-link');
+  symlinkSync(root, link);
+  put(join(root, 'l.ts'), 'z\n');
+  capture(event({ tool: 'Write', file: join(link, 'l.ts'), create: true, content: 'z\n' }));
+  assert.equal(records(root).length, 1);
+});
+
+test('findRepo handles a linked worktree, where .git is a file', () => {
+  const root = repo();
+  const wt = join(tmp('wt'), 'tree');
+  git(root, 'worktree', 'add', '-q', '-b', 'side', wt);
+  const found = findRepo(join(wt, 'README.md'));
+  assert.equal(found?.root, wt);
+  assert.match(found?.gitDir ?? '', /worktrees/);
+  assert.equal(findRepo(join(tmp('nowhere'), 'x')), undefined);
+});
+
+test('isStrong: letters and digits are strong, punctuation and blanks are weak (ADR 0008)', () => {
+  assert.equal(isStrong('}'), false);
+  assert.equal(isStrong('   '), false);
+  assert.equal(isStrong('x = 1'), true);
+  assert.equal(isStrong('名前'), true);
+});

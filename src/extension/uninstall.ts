@@ -5,7 +5,11 @@ import { dirname } from 'node:path';
 import { applyChanges, behindSymlink, type Change, EDITORS, HOOK_HOME, kindOf, readIndex, removeChange } from './install';
 
 const real = (p: string) => realpath(p).catch(() => p);
-const holdsWhoPrompted = (folder: string) => readdir(folder).then((names) => names.some((n) => /\.whoprompted-\d/i.test(n)), () => false);
+const holdsWhoPrompted = (folder: string) =>
+  readdir(folder).then(
+    (names) => names.some((n) => /\.whoprompted-\d/i.test(n)),
+    () => false,
+  );
 
 async function main(): Promise<void> {
   if (process.platform === 'win32') return; // onboarding records nothing there

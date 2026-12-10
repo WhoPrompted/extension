@@ -58,7 +58,9 @@ function withHashes(file: string, r: { start: number; end: number }[]): { ranges
       ...(ok(end) ? { content_hash: hash(lines!.slice(start - 1, end)) } : {}),
     })),
     // Aligned with ranges; [] where the lines are unavailable (ADR 0008).
-    ...(lines && r.reduce((n, { start, end }) => n + end - start + 1, 0) <= MAX_HASHED_LINES ? { lineHashes: r.map(({ start, end }) => (ok(end) ? lines!.slice(start - 1, end).map(lineHash) : [])) } : {}),
+    ...(lines && r.reduce((n, { start, end }) => n + end - start + 1, 0) <= MAX_HASHED_LINES
+      ? { lineHashes: r.map(({ start, end }) => (ok(end) ? lines!.slice(start - 1, end).map(lineHash) : [])) }
+      : {}),
   };
 }
 

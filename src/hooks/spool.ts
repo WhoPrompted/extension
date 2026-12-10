@@ -24,7 +24,10 @@ export const META_KEY = 'io.github.whoprompted';
 
 // content_hash of a range: its lines joined by \n, trailing \r removed (ADR 0003). Capture writes it, the extension verifies it.
 export const hash = (lines: string[]) =>
-  'sha256:' + createHash('sha256').update(lines.map((l) => l.replace(/\r$/, '')).join('\n')).digest('hex');
+  'sha256:' +
+  createHash('sha256')
+    .update(lines.map((l) => l.replace(/\r$/, '')).join('\n'))
+    .digest('hex');
 
 // Per-line hash (ADR 0008): all whitespace removed, so re-indenting keeps a match. Capture writes it, the extension matches by it.
 export const lineHash = (line: string) => createHash('sha256').update(line.replace(/\s+/g, '')).digest('hex').slice(0, 16);
