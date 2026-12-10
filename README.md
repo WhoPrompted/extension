@@ -12,7 +12,10 @@ From source: `npm ci && npm run package`, then `code --install-extension whoprom
 
 ## Usage
 
-The editor hover is not built yet; today the extension only registers "WhoPrompted: Show status". See [`docs/product.md`](docs/product.md) for what is coming.
+Open a file in a git repository that holds Agent Trace records (committed in `.agent-trace/`, or captured on this machine and not yet committed).
+Hover a line an agent wrote to see the agent, model, short session ID and when, with a **Copy session ID** link for the full ID. The line your
+cursor is on also gets a faint end-of-line note; turn it off with the setting `whoprompted.annotation.enabled`. A line shows nothing if its content
+no longer matches what the record describes (you edited it, or it has unsaved changes), or if the record has no `sha256:` content hash. Following moved lines is not built yet.
 
 ### Capture Claude Code edits (manual setup, until onboarding ships)
 

@@ -5,40 +5,9 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { META_KEY, PACK_DIR, type Pending } from './spool';
+import { resolveTurn } from './transcript';
 
 const git = (args: string[]) => spawnSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-
-type Turn = { model?: string; version?: string };
-const transcripts = new Map<string, Map<string, Turn>>();
-
-// tool_use id -> the assistant entry that issued it. Only assistant entries: other entry types echo the same ids without a model.
-function turns(path: string): Map<string, Turn> {
-  let m = transcripts.get(path);
-  if (m) return m;
-  m = new Map();
-  transcripts.set(path, m);
-  try {
-    for (const line of readFileSync(path, 'utf8').split('\n')) {
-      if (!line.includes('"tool_use"')) continue;
-      try {
-        const e = JSON.parse(line);
-        if (e.type !== 'assistant' || !Array.isArray(e.message?.content)) continue;
-        for (const b of e.message.content) if (b?.type === 'tool_use') m.set(b.id, { model: e.message.model, version: e.version });
-      } catch {
-        // skip a malformed or half-written line
-      }
-    }
-  } catch {
-    // transcript gone or unreadable: every edit in it stays "unknown"
-  }
-  return m;
-}
-
-function resolveTurn(p: Pending): Turn {
-  const base = p.transcript_path.replace(/\.jsonl$/, '');
-  const path = p.agent_id ? join(base, 'subagents', `agent-${p.agent_id}.jsonl`) : p.transcript_path;
-  return (p.tool_use_id && p.transcript_path && turns(path).get(p.tool_use_id)) || {};
-}
 
 function toRecord(p: Pending) {
   const t = resolveTurn(p);
