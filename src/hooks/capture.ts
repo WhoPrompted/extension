@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { findRepo } from './repo';
-import { hash, type Pending, type Range } from './spool';
+import { hash, lineHash, type Pending, type Range } from './spool';
 
 interface Hunk {
   newStart: number;
@@ -39,18 +39,23 @@ function ranges(tool: string, input: any, res: any): { start: number; end: numbe
 
 // Hash the file's real lines. If the file can't be read or no longer has those lines (a parallel edit moved them),
 // content_hash is left out: no hash is better than one that can never verify. The range itself is still recorded.
-function withHashes(file: string, r: { start: number; end: number }[]): Range[] {
+function withHashes(file: string, r: { start: number; end: number }[]): { ranges: Range[]; lineHashes?: string[][] } {
   let lines: string[] | undefined;
   try {
     lines = readFileSync(file, 'utf8').split('\n');
   } catch {
     // unreadable: hashes omitted
   }
-  return r.map(({ start, end }) => ({
-    start_line: start,
-    end_line: end,
-    ...(lines && end <= lines.length ? { content_hash: hash(lines.slice(start - 1, end)) } : {}),
-  }));
+  const ok = (end: number) => lines && end <= lines.length;
+  return {
+    ranges: r.map(({ start, end }) => ({
+      start_line: start,
+      end_line: end,
+      ...(ok(end) ? { content_hash: hash(lines!.slice(start - 1, end)) } : {}),
+    })),
+    // Aligned with ranges; [] where the lines are unavailable (ADR 0008).
+    ...(lines ? { lineHashes: r.map(({ start, end }) => (ok(end) ? lines!.slice(start - 1, end).map(lineHash) : [])) } : {}),
+  };
 }
 
 export function capture(ev: any): void {
@@ -60,7 +65,7 @@ export function capture(ev: any): void {
   if (typeof file !== 'string' || !res || typeof res !== 'object') return;
   const repo = findRepo(file);
   if (!repo) return; // outside any repository: out of scope
-  const r = withHashes(file, ranges(ev.tool_name, ev.tool_input ?? {}, res));
+  const { ranges: r, lineHashes } = withHashes(file, ranges(ev.tool_name, ev.tool_input ?? {}, res));
   if (!r.length) return; // delete-only edit, no-op, or empty patch: nothing to attribute
   const rec: Pending = {
     id: randomUUID(),
@@ -71,6 +76,7 @@ export function capture(ev: any): void {
     ...(ev.agent_id ? { agent_id: String(ev.agent_id) } : {}),
     file: relative(repo.root, file).split('\\').join('/'),
     ranges: r,
+    ...(lineHashes ? { line_hashes: lineHashes } : {}),
   };
   // realpath so share (which asks git for the git dir) finds the same folder through symlinks like /tmp.
   const dir = join(realpathSync(repo.gitDir), 'whoprompted', 'pending');

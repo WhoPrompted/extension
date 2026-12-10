@@ -14,6 +14,7 @@ and the reviewers who read that code. Today they use `git blame` / GitLens, whic
 ## The problem
 Nothing in the editor says that line 42 came from Claude Code on `claude-opus-5-5` in session `abc123`. So a developer can't reopen
 the session that wrote a confusing block, compare code quality across models, or answer review and audit questions about AI-written code.
+The guiding principle: instead of debugging the code, you debug the session that generated it. A line therefore keeps pointing at the agent and session that produced it until a person changes it.
 
 ## Goals
 - Hover shows agent, model, session ID and relative time for any agent-written line, plus a faint end-of-line annotation.
@@ -21,7 +22,7 @@ the session that wrote a confusing block, compare code quality across models, or
 - One-click onboarding: detect installed agents, preview and back up each config change, install hooks only after approval
   (user scope or this repo only). It ships for Claude Code first and grows agent by agent as each capture adapter lands. Node.js 18+ is required
   (the extension says so when it is missing). "Manage agent hooks" re-runs onboarding; its status, remove and restore views are #13.
-- Attribution follows lines as they move; lines a human rewrites switch to the human.
+- Attribution follows lines as they move or are copied ([ADR 0008](decisions/0008-match-lines-by-content.md)): it survives inserted lines, restarts and a teammate's clone, and lines a person changes stop showing the agent. Crediting them to the person is #15.
 - Zero extra token usage: hooks print nothing, always exit 0, make no model calls, and add under 50 ms per edit.
 - Hover lookup is in memory; new records appear within about 1 second; hooks run on macOS, Linux and Windows without VS Code. Automatic setup is macOS and Linux first; on Windows setup is manual until #7.
 
@@ -48,7 +49,7 @@ Decided in [ADR 0003](decisions/0003-trace-store-in-repository.md) and [ADR 0004
 - Records of edits that are never committed stay on that machine.
 - A record names the model that made that edit (read from the session transcript at commit time), or "unknown". It never guesses.
 - Lines a person changes in Claude Code's proposed diff before accepting it are credited to Claude Code: the change is Claude's, the person only adjusted it.
-- Records hold a hash of each range, never source text, prompts or absolute paths.
+- Records hold a hash of each range and of each line (whitespace removed), never source text, prompts or absolute paths.
 
 ## Open decisions (from the problem statement)
 - Trace store location: decided, in the repository ([ADR 0003](decisions/0003-trace-store-in-repository.md)).

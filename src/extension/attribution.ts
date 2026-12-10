@@ -1,7 +1,7 @@
-// Hover and end-of-line annotation (ADR 0006): a range is shown only if its hash matches the open buffer.
+// Hover and end-of-line annotation (ADR 0006, 0008): a line is shown only if its content matches a record's line hash in the open buffer.
 import { relative } from 'node:path';
 import * as vscode from 'vscode';
-import { hash } from '../hooks/spool';
+import { hash, isStrong, lineHash } from '../hooks/spool';
 import { resolveTurn } from '../hooks/transcript';
 import type { Entry, Store } from './store';
 
@@ -24,15 +24,62 @@ function matches(doc: vscode.TextDocument, e: Entry): boolean {
   return ok;
 }
 
-// The newest verified entry covering the 0-based line, if it is AI-written.
+// Entry e's k-th line (0-based) equals a buffer line (ADR 0008).
+interface Hit {
+  e: Entry;
+  k: number;
+}
+const byHash = new WeakMap<Entry[], Map<string, Hit[]>>(); // per index load: a keystroke does not rebuild it
+const matched = new WeakMap<vscode.TextDocument, { version: number; entries: Entry[]; hits: (Hit[] | undefined)[] }>();
+
+function hashIndex(entries: Entry[]): Map<string, Hit[]> {
+  let idx = byHash.get(entries);
+  if (!idx) {
+    byHash.set(entries, (idx = new Map()));
+    for (const e of entries)
+      e.lines?.forEach((h, k) => {
+        const l = idx!.get(h);
+        if (l) l.push({ e, k });
+        else idx!.set(h, [{ e, k }]);
+      });
+  }
+  return idx;
+}
+
+// Per document version, hit lists for every buffer line. A strong line matches anywhere in the file. A weak line
+// ("}", blank) matches only as the next or previous line of a matched line of the same record range, in order.
+function matchLines(doc: vscode.TextDocument, entries: Entry[]): (Hit[] | undefined)[] {
+  const done = matched.get(doc);
+  if (done?.version === doc.version && done.entries === entries) return done.hits;
+  const idx = hashIndex(entries);
+  const hits: (Hit[] | undefined)[] = [];
+  if (idx.size) {
+    const text = doc.getText().split('\n');
+    const h = text.map(lineHash);
+    text.forEach((t, i) => isStrong(t) && (hits[i] = idx.get(h[i])));
+    const extend = (i: number, d: 1 | -1) => {
+      const prev = hits[i - d];
+      if (!prev || isStrong(text[i])) return;
+      const next = (idx.get(h[i]) ?? []).filter((c) => prev.some((p) => p.e === c.e && p.k + d === c.k));
+      if (next.length) hits[i] = [...(hits[i] ?? []), ...next];
+    };
+    for (let i = 1; i < text.length; i++) extend(i, 1);
+    for (let i = text.length - 2; i >= 0; i--) extend(i, -1);
+  }
+  matched.set(doc, { version: doc.version, entries, hits });
+  return hits;
+}
+
+// The newest matching entry for the 0-based line, if it is AI-written. Entries without line hashes
+// (other producers) keep the whole-range check at their recorded position (ADR 0006).
 function lookup(store: Store, doc: vscode.TextDocument, line: number): Entry | undefined {
   const repo = store.repoFor(doc.uri.fsPath);
   if (!repo) return undefined;
   const rel = relative(repo.root, doc.uri.fsPath).split('\\').join('/');
-  const hit = (repo.index.get(rel) ?? [])
-    .filter((e) => e.start <= line + 1 && line + 1 <= e.end)
-    .sort((a, b) => b.ms - a.ms)
-    .find((e) => matches(doc, e));
+  const entries = repo.index.get(rel) ?? [];
+  const found = (matchLines(doc, entries)[line] ?? []).map((c) => c.e);
+  found.push(...entries.filter((e) => !e.lines && e.start <= line + 1 && line + 1 <= e.end && matches(doc, e)));
+  const hit = found.reduce<Entry | undefined>((a, b) => (!a || b.ms > a.ms ? b : a), undefined);
   return hit?.ai ? hit : undefined;
 }
 

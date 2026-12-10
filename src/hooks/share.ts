@@ -23,7 +23,7 @@ function toRecord(p: Pending) {
         conversations: [{ contributor: { type: 'ai', ...(known ? { model_id: `anthropic/${t.model}` } : {}) }, ranges: p.ranges }],
       },
     ],
-    metadata: { [META_KEY]: { session_id: p.session_id } },
+    metadata: { [META_KEY]: { session_id: p.session_id, ...(p.line_hashes ? { line_hashes: p.line_hashes } : {}) } },
   };
 }
 
