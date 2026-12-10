@@ -36,6 +36,12 @@ nothing until you click Apply. The one exception is the extension's own copy of 
 that git tracks, a husky/lefthook/pre-commit-framework file, or anything it cannot parse; in those cases it shows manual steps instead. Hooks run from a copy of
 `hook.js` in `~/.whoprompted/`, which the extension keeps current, so updating the extension never breaks them. Only Claude Code is supported so far.
 
+### Check, remove or restore hooks
+
+**WhoPrompted: Manage agent hooks** shows what is installed (all projects, this repository, this clone's git hook), flags a hook that cannot run (for example the Node.js it points to was removed), and offers **Remove** and **Restore from a backup**. Both show a diff first and write nothing until you click Apply. Remove takes out only what WhoPrompted added; the committed `.gitignore` and `.gitattributes` lines stay. Restore puts a backed-up file back exactly (restoring a clone's git config also reverts any remotes or upstreams changed since; Remove is the narrower way). On Windows the view reads the Claude Code settings files only and Remove shows manual steps.
+
+**Uninstalling the extension** removes the hooks WhoPrompted set up, in every clone it recorded, and deletes `~/.whoprompted/hook.js`, so hooks you added by hand stop running too. VS Code does this when the editor next starts, and only once no other editor on your machine still has WhoPrompted; until then the hooks keep running. Backups and `.agent-trace/` records are kept. Nothing is cleaned on Windows.
+
 ### Manual setup (Windows, or if you prefer to do it by hand)
 
 Capture records which lines Claude Code wrote, with its model and session, as [Agent Trace](https://agent-trace.dev) records. It prints nothing,

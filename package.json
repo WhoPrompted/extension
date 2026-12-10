@@ -52,7 +52,8 @@
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "package": "vsce package --no-dependencies",
-    "vscode:prepublish": "npm run build"
+    "vscode:prepublish": "npm run build",
+    "vscode:uninstall": "node ./dist/uninstall.js"
   },
   "devDependencies": {
     "@types/node": "22.20.7",

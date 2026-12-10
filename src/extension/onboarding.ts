@@ -5,8 +5,8 @@ import { basename, join } from 'node:path';
 import * as vscode from 'vscode';
 import { findRepo } from '../hooks/repo';
 import {
-  applyChanges, BACKUPS, claudeFiles, claudeHasHook, HOOK_HOME, isWindows, planClaude, planSharing, type Plan, readText, type Repo,
-  repoInfo, type Scope, syncHook, windowsPlan,
+  applyChanges, BACKUPS, claudeFiles, claudeHasHook, HOOK_HOME, isGitConfig, isWindows, type Item, planClaude, planRemove, planRestore, planSharing,
+  type Plan, readIndex, readText, recordEditor, type Repo, repoInfo, type Scope, status, syncHook, windowsPlan,
 } from './install';
 import { find, findNode, MIN_NODE, type NodeInfo } from './node';
 
@@ -62,7 +62,7 @@ const openManual = async (sections: string[]) =>
   vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'markdown', content: `# WhoPrompted: manual steps\n\n${sections.join('\n\n')}\n` }));
 
 // Preview, approval, write, report. Returns true if something was written.
-async function execute(ctx: vscode.ExtensionContext, plan: Plan): Promise<void> {
+async function execute(ctx: vscode.ExtensionContext, plan: Plan, install = true): Promise<void> {
   if (!plan.changes.length && !plan.manual.length) {
     vscode.window.showInformationMessage('WhoPrompted is already set up here. Nothing to change.');
     return;
@@ -73,8 +73,10 @@ async function execute(ctx: vscode.ExtensionContext, plan: Plan): Promise<void> 
       return;
     }
     try {
-      await syncHook(ctx.extension.extensionPath, ctx.extension.packageJSON.version);
-      if (!existsSync(join(HOOK_HOME, 'hook.js'))) throw new Error(`${tilde(HOOK_HOME)}/hook.js is missing`);
+      if (install) {
+        await syncHook(ctx.extension.extensionPath, ctx.extension.packageJSON.version);
+        if (!existsSync(join(HOOK_HOME, 'hook.js'))) throw new Error(`${tilde(HOOK_HOME)}/hook.js is missing`);
+      }
     } catch (e: any) {
       vscode.window.showErrorMessage(`WhoPrompted: could not install the hook file, nothing was changed (${e?.message ?? e}).`);
       return;
@@ -187,6 +189,70 @@ async function nodeMessage(ctx: vscode.ExtensionContext, canHide: boolean): Prom
   else if (a) await ctx.globalState.update(K.nodeHidden, true);
 }
 
+// ---- Manage agent hooks (#13) ----
+
+type Act = 'install' | 'remove' | 'restore';
+type ActItem = vscode.QuickPickItem & { act?: Act };
+
+async function removeFlow(ctx: vscode.ExtensionContext, repo: Repo | undefined): Promise<void> {
+  const found = (await status(repo)).filter((s) => s.state === 'installed' || s.state === 'broken');
+  if (!found.length && !isWindows) return void vscode.window.showInformationMessage('WhoPrompted: nothing to remove here.');
+  const items = found.map((s) => ({ label: s.label, description: s.state, detail: s.detail, id: s.id, picked: true }));
+  const chosen = await vscode.window.showQuickPick(items, { title: 'Remove which WhoPrompted hooks?', canPickMany: true });
+  if (!chosen?.length) return;
+  const plan = await planRemove(chosen.map((c) => c.id as Item), repo);
+  if (!plan.changes.length && !plan.manual.length) return void vscode.window.showInformationMessage('WhoPrompted: nothing to remove here.');
+  await execute(ctx, plan, false);
+}
+
+async function restoreFlow(ctx: vscode.ExtensionContext): Promise<void> {
+  const entries = (await readIndex()).reverse();
+  if (!entries.length) return void vscode.window.showInformationMessage('WhoPrompted: there are no backups yet.');
+  const items = entries.map((e) => ({
+    label: new Date(e.time).toLocaleString(),
+    description: e.original,
+    detail: !e.backup
+      ? 'WhoPrompted created this file: restoring deletes it.'
+      : isGitConfig(e.original)
+        ? 'Restores the whole git config. This also reverts any remotes, upstreams and other settings changed since this backup. To take out only the hook, use Remove.'
+        : undefined,
+    entry: e,
+  }));
+  const chosen = await vscode.window.showQuickPick(items, { title: 'Restore which backup? (newest first; a diff is shown before anything is written)' });
+  if (!chosen) return;
+  const change = await planRestore(chosen.entry);
+  if (!change) return void vscode.window.showInformationMessage('WhoPrompted: that file already matches the backup. Nothing to restore.');
+  await execute(ctx, { changes: [change], manual: [] }, false);
+}
+
+async function manageHooks(ctx: vscode.ExtensionContext): Promise<void> {
+  const repo = await currentRepo();
+  const icon = { installed: '$(check)', 'not installed': '$(circle-slash)', broken: '$(warning)', 'check by hand': '$(question)' };
+  const items: ActItem[] = [
+    { label: 'Status', kind: vscode.QuickPickItemKind.Separator },
+    ...(await status(repo)).map((s): ActItem => ({
+      label: `${icon[s.state]} ${s.label}`,
+      description: s.state,
+      detail: s.state === 'broken' ? `${s.detail}. Select to set up again.` : s.detail || undefined,
+      act: s.state === 'broken' ? 'install' : undefined,
+    })),
+    { label: 'Actions', kind: vscode.QuickPickItemKind.Separator },
+    { label: 'Set up or repair...', act: 'install' },
+    { label: 'Remove...', detail: 'The committed .gitignore and .gitattributes lines stay: they are shared with your team.', act: 'remove' },
+    { label: 'Restore from a backup...', act: 'restore' },
+  ];
+  const a = await vscode.window.showQuickPick(items, {
+    title: 'WhoPrompted: agent hooks',
+    placeHolder: 'Uninstalling the extension removes these hooks at the next start of the last editor that has it; until then they keep running.',
+  });
+  if (a?.act === 'remove') return removeFlow(ctx, repo);
+  if (a?.act === 'restore') return restoreFlow(ctx);
+  if (a?.act === 'install') {
+    const node = await findNode();
+    return node ? runOnboarding(ctx, node) : nodeMessage(ctx, false);
+  }
+}
+
 async function hooksInstalled(repo?: Repo): Promise<boolean> {
   for (const f of claudeFiles(repo)) if (claudeHasHook(await readText(f).catch(() => undefined))) return true;
   return false;
@@ -195,7 +261,10 @@ async function hooksInstalled(repo?: Repo): Promise<boolean> {
 async function startup(ctx: vscode.ExtensionContext): Promise<void> {
   const g = ctx.globalState;
   // Keep the stable hook copy current (ADR 0007, decision 1). Windows writes nothing until #7.
-  if (!isWindows) await syncHook(ctx.extension.extensionPath, ctx.extension.packageJSON.version).catch(() => {});
+  if (!isWindows) {
+    await syncHook(ctx.extension.extensionPath, ctx.extension.packageJSON.version).catch(() => {});
+    await recordEditor(ctx.extension.extensionPath).catch(() => {}); // ADR 0011: lets the uninstall script find the last editor
+  }
   const node = await findNode();
   if (!node) {
     await g.update(K.nodeMissing, true);
@@ -220,11 +289,7 @@ export function registerOnboarding(ctx: vscode.ExtensionContext): void {
   const provider: vscode.TextDocumentContentProvider = { provideTextDocumentContent: (uri) => docs.get(uri.toString()) ?? '' };
   ctx.subscriptions.push(
     vscode.workspace.registerTextDocumentContentProvider(SCHEME, provider),
-    vscode.commands.registerCommand('whoprompted.manageHooks', async () => {
-      const node = await findNode();
-      if (!node) return nodeMessage(ctx, false);
-      await runOnboarding(ctx, node);
-    }),
+    vscode.commands.registerCommand('whoprompted.manageHooks', () => manageHooks(ctx)),
   );
   // Off the activation path; a failure here must not break hover.
   startup(ctx).catch(() => {});

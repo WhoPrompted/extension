@@ -21,7 +21,7 @@ The guiding principle: instead of debugging the code, you debug the session that
 - Capture works whether the agent runs inside VS Code or in a terminal with VS Code closed.
 - One-click onboarding: detect installed agents, preview and back up each config change, install hooks only after approval
   (user scope or this repo only). It ships for Claude Code first and grows agent by agent as each capture adapter lands. Node.js 18+ is required
-  (the extension says so when it is missing). "Manage agent hooks" re-runs onboarding; its status, remove and restore views are #13 (v1).
+  (the extension says so when it is missing). "Manage agent hooks" shows what is installed and whether it works, and removes or restores it after a diff. Uninstalling the extension removes the hooks it installed (at the next start of the last editor that has it).
 - Attribution follows lines as they move or are copied ([ADR 0008](decisions/0008-match-lines-by-content.md)): it survives inserted lines, restarts and a teammate's clone, and lines a person changes stop showing the agent. Crediting them to the person is #15.
 - Zero extra token usage: hooks print nothing, always exit 0, make no model calls, and add under 50 ms per edit.
 - Hover lookup is in memory; new records appear within about 1 second; hooks run on macOS, Linux and Windows without VS Code. Automatic setup is macOS and Linux first; on Windows setup is manual until #7.

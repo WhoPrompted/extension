@@ -54,7 +54,7 @@ export function find(name: string): string | undefined {
   }
 }
 
-const versionOf = (path: string) =>
+export const versionOf = (path: string) =>
   new Promise<string | undefined>((resolve) =>
     execFile(path, ['--version'], { timeout: 5000, windowsHide: true }, (err, out) => resolve(err ? undefined : out.trim())),
   );
