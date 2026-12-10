@@ -38,7 +38,7 @@ Out of scope: anyone who already runs code as the user; they can edit every file
 - **Record parsing** (`store.ts:22-69`): version and type checks, strings cut to 200 characters, positive safe integers, line hashes must match `^[0-9a-f]{16}$` and are capped to the range length, pack lines of 1,000,000 characters or more are skipped. No record field is executed, opened as a path or followed. Committed records never carry a transcript path.
 - **Hover** (`attribution.ts:116-129`): record text goes through `appendText` (escaped), `supportHtml` is off, the link label is fixed, and exactly one command is enabled on that hover (`isTrusted.enabledCommands`). Both commands check their argument again: `whoprompted.openSession` needs a UUID, `whoprompted.copySessionId` needs `^[A-Za-z0-9._:-]{1,128}$`.
 - **Open session** (`session.ts`, [ADR 0010](decisions/0010-open-claude-code-session-in-terminal.md)): `createTerminal({ shellPath, shellArgs })`, never `sendText`, so no shell parses the ID; `claude` is looked up only in absolute `PATH` entries and fixed folders (`node.ts:50`); the transcript is checked for existence, never read.
-- **Processes**: `execFile` and `spawnSync` with argument arrays, no shell (`install.ts:52-56`, `install.ts:430-433`, `share.ts:10`); the extension never runs `git` on Windows, where a bare program name resolves from the current folder first; the share step still does (#36).
+- **Processes**: `execFile` and `spawnSync` with argument arrays, no shell (`install.ts:52-56`, `install.ts:430-433`, `share.ts:10`); on Windows, where a bare program name resolves from the current folder first, the extension never runs `git` and the share step runs it only by an absolute path found in absolute `PATH` entries (`gitPath` in `share.ts`), skipping silently if there is none (#36).
 - **Hook command lines** (`install.ts:138-143`): the Node path sits in double quotes; a path with `"`, `$`, a backtick, `\` or a newline gets manual steps instead of a write. The hook path is `"$HOME/.whoprompted/hook.js"`, and the guard `[ -f ] && [ -x ] && ... || true` keeps an entry inert once `hook.js` is gone.
 - **Writes** (`install.ts:295-356`): preview, Apply, a backup (file mode 600, folder 700), then temp file and rename. A repository file is refused if it, or a folder above it, is a symlink or resolves outside the repository, checked when planning and again when applying; `.claude/settings.local.json` is never written while git tracks it. Restore and the uninstall script skip any path with a symlink in it.
 - **Status** (`onboarding.ts:219-233`): a Node path read from a hook command runs (`--version`) only in a trusted workspace, and only if it is absolute and outside every workspace folder and the repository; otherwise only its existence is checked. Gap: #33.
@@ -50,9 +50,10 @@ Out of scope: anyone who already runs code as the user; they can edit every file
 
 ## Known risks
 
+Fixed: #36 (medium): on Windows the share step could run a `git.exe` committed at the repository root. It now runs git only by an absolute path found in absolute `PATH` entries and skips sharing if none is found. Tested off Windows only (`gitPath` in `test/share.test.ts`); a Windows run waits for #7.
+
 Open issues:
 
-- #36 (medium, v1): on Windows the share step can run a `git.exe` committed at the repository root.
 - #32 (medium): a crafted pack can stall the extension host; entries per file are not capped and weak-line matching is quadratic.
 - #33 (low): the status containment check compares paths case-sensitively, so a case-variant path into the clone passes on macOS.
 - #34 (low): `minimatch` advisories in a dev-only copy pulled in by `@vscode/vsce`; not reachable.
