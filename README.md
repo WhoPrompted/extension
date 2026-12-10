@@ -26,7 +26,7 @@ cursor is on also gets a faint end-of-line note; turn it off with the setting `w
 the line's content, so it survives lines inserted above, moved or copied blocks (both copies show the agent), re-indenting, undo and a restart, and it shows
 on a teammate's clone after commit and pull. A line you change shows nothing; crediting it to you is planned (#15). A line also shows nothing if its record has no per-line hashes
 and the range no longer matches as a whole (records from other tools, or whose file could not be read), or if the buffer has unsaved changes to it. A line you type that
-is identical to an agent's line (ignoring whitespace) shows the agent, as a copy would. Blank and punctuation-only lines such as `}` follow only the lines next to them.
+is identical to an agent's line (ignoring whitespace) shows the agent, as a copy would. Blank and punctuation-only lines such as `}` follow only the lines next to them, so a range made only of such lines shows no agent.
 
 ### Set up capture (Claude Code)
 
@@ -38,9 +38,9 @@ that git tracks, a husky/lefthook/pre-commit-framework file, or anything it cann
 
 ### Check, remove or restore hooks
 
-**WhoPrompted: Manage agent hooks** shows what is installed (all projects, this repository, this clone's git hook), flags a hook that cannot run (for example the Node.js it points to was removed), and offers **Remove** and **Restore from a backup**. Both show a diff first and write nothing until you click Apply. Remove takes out only what WhoPrompted added; the committed `.gitignore` and `.gitattributes` lines stay. Restore puts a backed-up file back exactly (restoring a clone's git config also reverts any remotes or upstreams changed since; Remove is the narrower way). On Windows the view reads the Claude Code settings files only and Remove shows manual steps.
+**WhoPrompted: Manage agent hooks** shows what is installed (all projects, this repository, this clone's git hook), flags a hook that cannot run (for example the Node.js it points to was removed), and offers **Remove** and **Restore from a backup**. Both show a diff first and write nothing until you click Apply. Remove takes out only what WhoPrompted added; the committed `.gitignore` and `.gitattributes` lines stay. Restore puts a backed-up file back exactly (restoring a clone's git config also reverts any remotes or upstreams changed since; Remove is the narrower way). Restore refuses a file that is, or sits under, a symlink, and says so. On Windows the view reads the Claude Code settings files only and Remove shows manual steps.
 
-**Uninstalling the extension** removes the hooks WhoPrompted set up, in every clone it recorded, and deletes `~/.whoprompted/hook.js`, so hooks you added by hand stop running too. VS Code does this when the editor next starts, and only once no other editor on your machine still has WhoPrompted; until then the hooks keep running. Backups and `.agent-trace/` records are kept. Nothing is cleaned on Windows.
+**Uninstalling the extension** removes the hooks WhoPrompted set up, in every clone it recorded, and deletes `~/.whoprompted/hook.js`, so hooks you added by hand stop running too. VS Code does this when the editor next starts, and only once no other editor on your machine still has WhoPrompted; until then the hooks keep running. Backups and `.agent-trace/` records are kept. Nothing is cleaned on Windows. Without a message, it skips any file that is, or sits under, a symlink: a repository reached through a symlinked folder (for example `~/code` linked to `/Volumes/x`), or one under `/tmp` on macOS. Remove those hooks by hand (see Manual setup).
 
 ### Manual setup (Windows, or if you prefer to do it by hand)
 
@@ -88,7 +88,7 @@ Not captured yet: changes made by shell commands (`sed`, formatters), notebooks,
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Security issues: [SECURITY.md](SECURITY.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Security issues: [SECURITY.md](SECURITY.md). How the extension treats untrusted repositories: [docs/security.md](docs/security.md).
 
 ## License
 

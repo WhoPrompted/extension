@@ -32,6 +32,7 @@ Nothing is stored about positions, so the same rule gives the same answer in the
 - Moves, copies, insertions, undo, restarts and teammates' clones all work with no state and no new writes. `docs/architecture.md` loses "line remapping" from the to-do list.
 - Packs grow by about 19 bytes per agent-written line (a 1,000-line Write adds about 19 KB). Packs are `-diff`, so reviews are unaffected.
 - Residual risk: a person who types, in the same file, a strong line identical (ignoring whitespace) to one an agent wrote sees that line credited to the agent, exactly as if they had copied it. Whitespace inside string literals is ignored too.
+- Likewise, when two sessions wrote an identical strong line in one file, the newest record wins for both lines. Accepted; the human-rewrite plan (#15) may revisit it.
 - A formatter that changes more than whitespace (quotes, trailing commas) drops attribution for the lines it changes. This matches #5's non-goal for formatter edits.
 - Watch: hashing cost per document version on very large files (hash only on version change; measure 10k and 100k lines), and pack size in long-lived repositories.
 - #6 (other agents) must write `line_hashes` in the same format to get line following.
