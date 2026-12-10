@@ -21,7 +21,7 @@ Never paste a token into an issue, a PR, a commit or a chat; it goes only into t
 - **P1. Open VSX namespace.** Create an Open VSX access token (open-vsx.org, signed in with GitHub, Settings, Access Tokens). Then
   `npx ovsx create-namespace PrakashSewani -p <token>` (the string must match the publisher exactly, case included) and
   `npx ovsx verify-pat PrakashSewani -p <token>`. For the verified badge, request a claim by opening an issue on `EclipseFdn/open-vsx.org`.
-  Until the namespace is granted (the claim is `EclipseFdn/open-vsx.org#17039`), the `openvsx` publish job fails by design. The `marketplace` job does not depend on it and still publishes.
+  The namespace exists (created 2026-12-10). It stays unverified until the claim `EclipseFdn/open-vsx.org#17039` is granted.
 - **P2. Marketplace token.** An Azure DevOps PAT for the existing publisher `PrakashSewani` (scope: Marketplace, Manage; organization: all accessible).
 - **P3. Repository secrets.** In `WhoPrompted/extension` (Settings, Secrets and variables, Actions) add `VSCE_PAT` and `OVSX_PAT`.
   Repository secrets are not shared with ClassSpy; add them here.
@@ -35,7 +35,7 @@ Stack: VS Code extension, manifest = `package.json` (`version`). Identity `Praka
 3. `npm run package` builds `whoprompted-<version>.vsix` (do not commit it). Optional dry run: Actions, "publish", Run workflow (`workflow_dispatch` only packages and uploads the artifact).
 4. Open the dev -> main promotion PR (merge commit); the human merges it.
 5. Create the GitHub release `v<version>` on the merged `main` commit (human, or `gh release create v<version> --target main`). Publishing the release starts `.github/workflows/publish.yml`:
-   one job builds the `.vsix`, then `marketplace` and `openvsx` publish that same file. Check both jobs are green. If one fails, re-run only that job (`--skip-duplicate` makes it safe). Until the Open VSX namespace is granted (P1), a red `openvsx` job is expected: re-run it once the namespace exists.
+   one job builds the `.vsix`, then `marketplace` and `openvsx` publish that same file. Check both jobs are green. If one fails, re-run only that job (`--skip-duplicate` makes it safe).
 6. Verify from a clean install: first **uninstall any local `WhoPrompted.whoprompted` build** (it is a different extension that registers the same commands),
    then install `PrakashSewani.whoprompted` from the Marketplace (and the `.vsix` from Open VSX for a fork), and run "WhoPrompted: Manage agent hooks".
 7. Recovery: publish a fixed patch version to both registries and revert the bad change on `main` via PR.

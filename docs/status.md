@@ -7,7 +7,9 @@
 - **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
-Harden pass for v1 done (2026-12-10) in PR #27 (`chore/harden-v1`): QA, security and docs, see *Last hardening report*. The v1 scope (#2 to #5, #8, #11, #13) is merged into `dev` and carries `stage:hardening`. Two v1 findings block the release: #36 and #25. #28 is fixed in PR #27. #9 (product website, other repo) is planned in its own session.
+Harden pass for v1 done (2026-12-10) in PR #27 (`chore/harden-v1`): QA, security and docs, see *Last hardening report*. The v1 scope (#2 to #5, #8, #11, #13) is merged into `dev` and carries `stage:hardening`. Two v1 findings block the release: #36 and #25. #28 is fixed in PR #27.
+
+#9 (product website, code in the private website repo) is done. WhoPrompted/website#4 is merged into the website's `dev`, and #9 is closed. website#2 and #3 are closed; #4 supersedes them. The site deploys only on release day: the deploy refuses while the hover screenshot is a placeholder or either store listing is missing.
 
 ## Queue (ordered)
 1. PR #27 (harden pass, closes #28): merge into `dev`. This also switches `dev` to the `harden` phase.
@@ -31,7 +33,9 @@ Before the release, check by hand in an Extension Development Host. These flows 
 - #11: hover a Claude Code line with a local session and click Open session. The terminal resumes it in the repo root. A record whose ID has no transcript shows "not found on this machine". With `claude` off PATH it shows "not installed".
 - #13: Manage agent hooks (status, Remove and Restore diffs). Then uninstall the extension and restart the editor to see the hooks go. VS Code runs `vscode:uninstall` only at the next start, and only when no version is left.
 
-Human prerequisites for #8: P1 to P3 in `.claude/skills/release-procedure/SKILL.md` (Open VSX namespace `PrakashSewani`, `VSCE_PAT` and `OVSX_PAT` repo secrets). Uninstall any local `WhoPrompted.whoprompted` build before testing the published one.
+Prerequisites for #8 (P1 to P3 in `.claude/skills/release-procedure/SKILL.md`): the Open VSX namespace `PrakashSewani` exists. It stays unverified until the claim EclipseFdn/open-vsx.org#17039 is granted. The `VSCE_PAT` and `OVSX_PAT` repo secrets are set. Uninstall any local `WhoPrompted.whoprompted` build before testing the published one.
+
+Release day for #9: the human's hover screenshot, plus the Cloudflare token and the website repo secrets.
 
 For `/release`:
 - `.claude/checks.json -> release` is still empty, so only the secret scan runs.
@@ -67,5 +71,5 @@ Docs (2026-12-10).
 - README notes symlinked paths, ranges made only of weak lines, and Restore's symlink refusal.
 - ADR 0008 states the same-line newest-wins trade-off, also noted on #15.
 - `docs/security.md` is linked from README, CONTRIBUTING and SECURITY. CONTRIBUTING has a maintainer note on reviewing `.agent-trace/` packs in outside PRs.
-- The release skill and the architecture say the `openvsx` job fails until the namespace is granted.
+- The release skill records the Open VSX namespace state: it exists, and stays unverified until EclipseFdn/open-vsx.org#17039 is granted.
 - Every command in README, CONTRIBUTING and docs/ was run in a temp HOME and passed, except those that need a real editor, tokens or a publish.
