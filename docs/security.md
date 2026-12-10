@@ -1,6 +1,6 @@
 # Security
 
-> Owned by Security. Threat model for v1 (0.0.1), harden pass of 2026-12-10. Update it in the PR that moves a trust boundary.
+> Owned by Security. Threat model for v1 (1.0.0), harden pass of 2026-12-10. Update it in the PR that moves a trust boundary.
 > To report a vulnerability, see [`SECURITY.md`](../SECURITY.md).
 
 ## Assets
