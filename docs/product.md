@@ -63,7 +63,7 @@ Decided in [ADR 0003](decisions/0003-trace-store-in-repository.md) and [ADR 0004
 - Model source for Copilot, Devin, Amp, Cline, Kiro (needs hands-on tests).
 - Shell-command edits (`sed`, scripts, formatters) bypass edit hooks and are not recorded yet: accept the gap or diff the tree at `Stop`. Still open.
 - Which agents support "open session" from the hover: Claude Code first, in v1 (#11); other agents keep "Copy session ID" until decided per agent.
-- Marketplace name availability for "WhoPrompted" still to check.
+- Marketplace and Open VSX name availability: decided (2026-12-10). `whoprompted` is free on both stores; published as `PrakashSewani.whoprompted` ([ADR 0009](decisions/0009-publish-identity-and-release-workflow.md)).
 
 ## Companion website
 [`WhoPrompted/website`](https://github.com/WhoPrompted/website) (private for now). A landing page with install links ships with v1 (#9).
