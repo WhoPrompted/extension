@@ -1,4 +1,5 @@
 import js from '@eslint/js';
+import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 const rules = {
@@ -9,7 +10,7 @@ const rules = {
   'no-empty': ['error', { allowEmptyCatch: true }],
 };
 
-export default tseslint.config(
+export default defineConfig(
   { ignores: ['dist/', '.test-build/', 'coverage/', 'node_modules/'] },
   js.configs.recommended,
   tseslint.configs.recommended,
