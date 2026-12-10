@@ -21,7 +21,7 @@ The guiding principle: instead of debugging the code, you debug the session that
 - Capture works whether the agent runs inside VS Code or in a terminal with VS Code closed.
 - One-click onboarding: detect installed agents, preview and back up each config change, install hooks only after approval
   (user scope or this repo only). It ships for Claude Code first and grows agent by agent as each capture adapter lands. Node.js 18+ is required
-  (the extension says so when it is missing). "Manage agent hooks" re-runs onboarding; its status, remove and restore views are #13.
+  (the extension says so when it is missing). "Manage agent hooks" re-runs onboarding; its status, remove and restore views are #13 (v1).
 - Attribution follows lines as they move or are copied ([ADR 0008](decisions/0008-match-lines-by-content.md)): it survives inserted lines, restarts and a teammate's clone, and lines a person changes stop showing the agent. Crediting them to the person is #15.
 - Zero extra token usage: hooks print nothing, always exit 0, make no model calls, and add under 50 ms per edit.
 - Hover lookup is in memory; new records appear within about 1 second; hooks run on macOS, Linux and Windows without VS Code. Automatic setup is macOS and Linux first; on Windows setup is manual until #7.
@@ -37,6 +37,12 @@ Factory Droid. P2: Devin, Amp, Cline, Kiro.
 ## What success looks like
 - 1,000 VS Code Marketplace installs within 3 months of the first release.
 - Every P0 agent attributed end to end (hook to hover) by that same date.
+
+## Release plan
+Agreed 2026-12-10; GitHub milestones hold the issue lists.
+- **v1**: Claude Code only, launchable. Moved and copied lines (#5), open the session from the hover (#11), hook status, remove and restore (#13), Marketplace and Open VSX publishing after the name check (#8), landing page (#9). Then one harden pass, then release. The listing states the known limits: shell-command edits are not recorded and Windows setup is manual.
+- **v1.1**: the other P0 agents (#6, one issue per agent; the critical path for the 3-month goal), crediting human rewrites (#15), Windows automatic setup (#7), the new-agent notice (#18).
+- **v1.2**: multi-repo workspaces (#17) and fixes reported against v1.
 
 ## How people get it
 VS Code Marketplace (Microsoft) and Open VSX (Cursor, VSCodium, Windsurf). VS Code (or a fork) must be opened once for onboarding;
@@ -56,8 +62,8 @@ Decided in [ADR 0003](decisions/0003-trace-store-in-repository.md) and [ADR 0004
 - Hook runtime: decided in ADR 0002 (Node script); Node.js 18+ is required ([ADR 0007](decisions/0007-onboarding-install-locations.md)). The Windows and no-Node spikes (#7) gate automatic Windows setup and any no-Node fallback.
 - Model source for Copilot, Devin, Amp, Cline, Kiro (needs hands-on tests).
 - Shell-command edits (`sed`, scripts, formatters) bypass edit hooks and are not recorded yet: accept the gap or diff the tree at `Stop`. Still open.
-- Which agents support "open session" from the hover.
+- Which agents support "open session" from the hover: Claude Code first, in v1 (#11); other agents keep "Copy session ID" until decided per agent.
 - Marketplace name availability for "WhoPrompted" still to check.
 
 ## Companion website
-[`WhoPrompted/website`](https://github.com/WhoPrompted/website) (private for now). Backlogged until the extension ships.
+[`WhoPrompted/website`](https://github.com/WhoPrompted/website) (private for now). A landing page with install links ships with v1 (#9).
