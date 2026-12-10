@@ -81,7 +81,7 @@ written to one new `.agent-trace/<time>-<random>.jsonl` and added to the commit,
 Edits you never commit stay local. Records hold a hash of each range (taken from the file as saved, right after the edit), never source text, prompts or machine paths. `find` and `ls -a` can
 still list the pack files; content searches and `git status` do not.
 
-**Turn it off.** (Removing and restoring from the extension is not built yet.) Remove the Claude Code hook entry (stops new records) and the git hook lines (stops sharing). Delete `<git-dir>/whoprompted/`
+**Turn it off.** Run **WhoPrompted: Manage agent hooks** and choose **Remove** (macOS and Linux; it shows a diff first), or do it by hand: remove the Claude Code hook entry (stops new records) and the git hook lines (stops sharing). Delete `<git-dir>/whoprompted/`
 to drop records not yet committed.
 
 Not captured yet: changes made by shell commands (`sed`, formatters), notebooks, and agents other than Claude Code.
