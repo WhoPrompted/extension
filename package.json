@@ -51,9 +51,11 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src scripts eslint.config.mjs",
-    "format": "prettier --write src scripts eslint.config.mjs",
-    "format:check": "prettier --check src scripts eslint.config.mjs",
+    "test": "npm run build && node scripts/test.mjs",
+    "coverage": "npm run build && node scripts/test.mjs --coverage",
+    "lint": "eslint src test scripts eslint.config.mjs",
+    "format": "prettier --write src test scripts eslint.config.mjs",
+    "format:check": "prettier --check src test scripts eslint.config.mjs",
     "package": "vsce package --no-dependencies",
     "vscode:prepublish": "npm run build",
     "vscode:uninstall": "node ./dist/uninstall.js"
