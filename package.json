@@ -21,6 +21,12 @@
     "Other"
   ],
   "main": "./dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "WhoPrompted writes agent and git hook settings and runs git; it stays off in Restricted Mode."
+    }
+  },
   "activationEvents": [
     "onStartupFinished"
   ],

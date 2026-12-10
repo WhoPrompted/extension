@@ -98,7 +98,7 @@ const pick = <T extends vscode.QuickPickItem>(items: T[], title: string) => vsco
 async function currentRepo(): Promise<Repo | undefined> {
   for (const f of vscode.workspace.workspaceFolders ?? []) {
     const r = f.uri.scheme === 'file' && findRepo(join(f.uri.fsPath, 'x'));
-    if (r) return repoInfo(r.root);
+    if (r) return isWindows ? { root: r.root, commonDir: r.gitDir } : repoInfo(r.root); // no git process on Windows
   }
 }
 

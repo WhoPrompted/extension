@@ -66,7 +66,7 @@ See [ADR 0002](decisions/0002-stack.md). TypeScript 6.0.3, esbuild 0.28.2, `engi
 - No data leaves the machine; no network calls anywhere.
 - Hooks never add tokens to an agent's context and never block an edit.
 - No config file is changed without the user's approval, a preview and a backup.
-- Onboarding makes no network calls. Its only processes are `node --version` and `git`; no agent process is started.
+- Onboarding makes no network calls. Its only processes are `node --version` and `git` (never `git` on Windows, which could resolve a repo-shipped `git.exe`); no agent process is started. Repository files (`.gitignore`, `.gitattributes`, `.claude/settings.local.json`) are never written if they or a parent folder are symlinks or resolve outside the repo; manual steps are shown instead. User-scope symlinks (dotfile managers) are followed and the preview names the target. The extension declares no support for untrusted workspaces (off in Restricted Mode).
 
 ## Decisions
 See [`docs/decisions/`](decisions/README.md).

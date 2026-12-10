@@ -3,9 +3,9 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { constants } from 'node:fs';
-import { chmod, copyFile, mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, lstat, mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 
 export const HOOK_HOME = join(homedir(), '.whoprompted');
 export const BACKUPS = join(HOOK_HOME, 'backups');
@@ -24,6 +24,7 @@ export interface Change {
   after: string;
   mode?: number; // for a new file
   commit?: boolean; // a committed file: the user will commit this change
+  root?: string; // a file inside a repository: checked again before writing that it is not, or behind, a symlink
   run?: () => Promise<void>; // custom write (git config); the default writes `after` to `file`
 }
 export interface Plan {
@@ -46,6 +47,8 @@ const addLine = (text: string | undefined, line: string) => (text ?? '') + (text
 const hasLine = (text: string | undefined, line: string) => !!text && text.split(/\r?\n/).some((l) => l.trim() === line);
 
 async function git(cwd: string, ...args: string[]): Promise<{ ok: boolean; out: string }> {
+  // Windows can resolve `git` from the cwd, i.e. run a git.exe shipped in a cloned repo. Windows setup is manual (#7), so git never runs there.
+  if (win) return { ok: false, out: '' };
   return new Promise((resolve) =>
     execFile('git', args, { cwd, encoding: 'utf8', timeout: 10_000, windowsHide: true }, (err, out) => resolve({ ok: !err, out: out.trim() })),
   );
@@ -56,6 +59,24 @@ export async function repoInfo(root: string): Promise<Repo | undefined> {
   const r = await git(root, 'rev-parse', '--path-format=absolute', '--git-common-dir');
   return r.ok ? { root, commonDir: r.out } : undefined;
 }
+
+// A cloned repo can commit .gitignore, .gitattributes or .claude/ as a symlink to a file outside it. True if `file`, or any folder
+// between `root` and it, is a symlink, or it resolves outside the repository. User-scope files are exempt (dotfile managers symlink them on purpose).
+async function escapesRepo(root: string, file: string): Promise<boolean> {
+  let cur = root;
+  for (const part of relative(root, file).split(sep)) {
+    cur = join(cur, part);
+    try {
+      if ((await lstat(cur)).isSymbolicLink()) return true;
+    } catch (e: any) {
+      if (e?.code === 'ENOENT') return false; // the rest does not exist yet and will be created as real folders
+      throw e;
+    }
+  }
+  const rel = relative(await realpath(root), await realpath(file));
+  return rel.startsWith('..') || isAbsolute(rel);
+}
+const symlinkWhy = 'it, or a folder above it, is a symlink or leads outside the repository';
 
 // ---- the stable hook copy (decision 1) ----
 
@@ -142,6 +163,7 @@ export async function planClaude(node: string, scope: Scope, repo?: Repo): Promi
         plan.changes.push({ label: `Keep ${LOCAL_SETTINGS} out of git (info/exclude, not committed)`, file: ex, before: exBefore, after: addLine(exBefore, '/' + LOCAL_SETTINGS) });
       }
     }
+    if (scope === 'repo' && (await escapesRepo(repo!.root, file))) return refuse(symlinkWhy);
     const before = await read(file);
     let data: any = {};
     let indent: string | number = 2;
@@ -161,7 +183,12 @@ export async function planClaude(node: string, scope: Scope, repo?: Repo): Promi
     const list: unknown[] = (data.hooks.PostToolUse ??= []);
     if (list.some(hasOurs)) return plan; // already set up
     list.push(entry(command));
-    plan.changes.push({ label: `Claude Code hook in ${file}`, file, before, after: JSON.stringify(data, null, indent) + '\n', mode: 0o600 });
+    // A user-scope symlink (dotfile manager) is followed on write; the preview says where it leads.
+    const real = scope === 'user' ? await realpath(file).catch(() => file) : file;
+    plan.changes.push({
+      label: `Claude Code hook in ${file}${real !== file ? ` (symlink to ${real})` : ''}`,
+      file, before, after: JSON.stringify(data, null, indent) + '\n', mode: 0o600, root: scope === 'repo' ? repo!.root : undefined,
+    });
   } catch (e: any) {
     plan.changes = [];
     return refuse(`could not read it: ${e?.message ?? e}`);
@@ -175,8 +202,12 @@ export async function planSharing(node: string, repo: Repo): Promise<Plan> {
   try {
     for (const [name, text] of [['.gitignore', IGNORE], ['.gitattributes', ATTR]]) {
       const file = join(repo.root, name);
+      if (await escapesRepo(repo.root, file)) {
+        plan.manual.push(`### ${name}\n\nNot changed automatically (${symlinkWhy}).\n\nAdd to \`${file}\` yourself:\n\n${fence('', text)}`);
+        continue;
+      }
       const before = await read(file);
-      if (!hasLine(before, text)) plan.changes.push({ label: `${name}: add ${text}`, file, before, after: addLine(before, text), commit: true });
+      if (!hasLine(before, text)) plan.changes.push({ label: `${name}: add ${text}`, file, before, after: addLine(before, text), commit: true, root: repo.root });
     }
     if (!safeNode(node)) {
       plan.manual.push(gitManual('the Node.js path has characters a shell line cannot hold safely', line));
@@ -261,6 +292,7 @@ export async function applyChanges(changes: Change[]): Promise<Applied> {
   const out: Applied = { done: [], failed: [], backups: [] };
   for (const c of changes) {
     try {
+      if (c.root && (await escapesRepo(c.root, c.file))) throw new Error(symlinkWhy);
       const now = await read(c.file);
       if (now !== c.before) throw new Error('it changed since the preview, nothing was written');
       const copy = await backup(c.file, now !== undefined);
