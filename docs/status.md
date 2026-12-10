@@ -7,19 +7,20 @@
 - **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
-#3 Show agent, model and session on hover: built, PR open into `dev` (`stage:building`). ADR 0006 accepted (G2, 2026-12-10). The watcher spike on `.git/whoprompted` could not be run in the build environment; verify by hand (see the PR).
+#4 Onboarding (first run and per-repository sharing setup, Claude Code): built on `feat/4-onboarding`, PR into `dev` awaiting review. #2 and #3 are merged into `dev` (PRs #10, #12).
 
 ## Queue (ordered)
-1. #2 Capture Claude Code edits as Agent Trace records (`stage:review`; PR open, awaiting G3)
-2. #3 Show agent, model and session on hover for agent-written lines (`stage:approved`; value 5, size M; depends on #2 only, which is in review and its format is stable)
+1. #4 Onboarding: detect installed agents and install hooks with approval (`stage:building`; PR into `dev`)
 
-WIP: 1 of 2 in `stage:building` (#3).
+Not queued: #13 (manage hooks; depends on #4, `stage:idea`), #11 (open session from hover, `stage:idea`).
+
+WIP: 1 of 2 in `stage:building` (#4).
 
 ## Blocked
 _none_
 
 ## Handoff
-Run `/review 3`, then merge its PR (G3). Before merging, check by hand that a new edit appears within ~1 s in a repo whose `.git/whoprompted` did not exist yet, and in a worktree (architect risk 1). Follow-up #11 (open session from hover) is `stage:idea`, not queued. #4 (onboarding) grows: it must also install or chain the git pre-commit hook and add the `.gitignore` and `.gitattributes` lines. Ideas #3 and #5-#9 await `/plan` (G1).
+Run `/review 4`, then merge its PR (G3). By hand in an Extension Development Host (not run in the build environment): onboarding offer, Node-missing message, scope and sharing pickers, diff tabs, Apply, a second run reporting nothing to change. Also still to check from #3: a new edit appears within ~1 s in a repo whose `.git/whoprompted` did not exist yet, and in a worktree. #2 and #3 still carry `stage:review` until hardening. QA in harden: run `dist/hook.js` once on Node 18. Ideas #5-#9, #11 and #13 await `/plan` (G1).
 
 ## Last hardening report
 _none yet_

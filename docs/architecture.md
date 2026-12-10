@@ -20,7 +20,7 @@ Data flows one way: **agent hook → spool → git commit → trace packs → ex
 
    The spool is internal. Readers use the committed packs plus `pending/` and `inflight/`.
 3. **Extension** (`src/extension/`). Today: the read model, the hover and the end-of-line annotation ([ADR 0006](decisions/0006-show-only-hash-verified-ranges.md)).
-   Still to come: onboarding (detect agents, preview, back up, install hooks) and line remapping by content hash.
+   Onboarding ([ADR 0007](decisions/0007-onboarding-install-locations.md)) is built for Claude Code. Still to come: line remapping by content hash, hook status/remove/restore (#13).
    - `store.ts`: one in-memory index per repository (`Map<repo-relative path, entries>`), found by walking up from the document to `.git`
      (no git process). Sources: `<root>/.agent-trace/*.jsonl` (committed, untrusted: fields are type-checked and capped) and
      `<git-dir>/whoprompted/pending/*.json` plus `inflight/*/*.json`. Deduplicated by record `id`, the committed copy wins.
@@ -29,6 +29,12 @@ Data flows one way: **agent hook → spool → git commit → trace packs → ex
      document version). The newest verified range wins and is shown only for `ai` contributors. The hover shows agent, model, short session ID and relative time;
      a spool record's model is read from the session transcript at hover time (`src/hooks/transcript.ts`, shared with share), else "model unknown".
      The annotation shows the same without the model, on the cursor line only.
+   - `node.ts`: finds Node.js 18+ (PATH, Homebrew, `/usr/local/bin`, nvm, fnm, Volta) by running `node --version` once. Silent at every start.
+   - `install.ts` (no `vscode` import): the stable hook copy, the plans (what would change, plus manual steps for what it will not touch), atomic writes and backups.
+   - `onboarding.ts`: start-up flow, agent detection (PATH, config folders, VS Code extensions; no agent process), pickers, diff preview, Apply.
+     State is in `globalState`: onboarding offered, Node message hidden, Node was missing, repositories already offered sharing (by git common dir).
+     Start-up: copy the hook, find Node; no Node means the message at every start until "Don't show again" and no hooks; first activation, or Node returning (unless a WhoPrompted hook entry exists), offers onboarding once;
+     a repository without sharing setup is offered it once. Windows: manual steps, nothing written, until #7.
 
 Heavy work (line mapping, git, transcript lookups) lives in the extension or the share step, never in capture. Capture may read the edited file once to hash the lines it wrote.
 
@@ -44,7 +50,13 @@ See [ADR 0002](decisions/0002-stack.md). TypeScript 6.0.3, esbuild 0.28.2, `engi
 ## Contracts
 - Capture: `node dist/hook.js`, JSON event on stdin; prints nothing to stdout or stderr; always exits 0; under 50 ms.
 - Share: `node dist/hook.js share`; prints nothing; always exits 0; never blocks a commit; no network or model calls.
-- Command: `whoprompted.hello` (placeholder, replaced by real commands as features land).
+- Command `whoprompted.manageHooks` ("WhoPrompted: Manage agent hooks"): re-runs onboarding. Nothing is written before the user clicks Apply on a non-modal notification shown next to the diff tabs (Cancel or dismissing it writes nothing; if the toast hides it waits in the notification centre).
+- `~/.whoprompted/`: `hook.js` (copied from the extension on every start, never downgraded), `version`, `backups/<utc-time>-<file name>` and `backups/index.json`
+  (a list of `{ original, backup?, time, created }`; `created: true` has no `backup`). Directory mode 700, backups 600.
+- Hook command line, for every agent hook and the git hook: `[ -f "$HOME/.whoprompted/hook.js" ] && [ -x "<node>" ] && "<node>" "$HOME/.whoprompted/hook.js" [share] || true`.
+  Ours = a hook command containing `.whoprompted/`, the git config hook `whoprompted`, a script block between `# >>> whoprompted` and `# <<< whoprompted`, exact ignore/attribute lines.
+- Files onboarding may write: `~/.claude/settings.json`, `<repo>/.claude/settings.local.json` (never if git tracks it; otherwise listed in `<git-dir>/info/exclude`),
+  the clone's git config (`hook.whoprompted.*`, git 2.54+) or `.git/hooks/pre-commit` (older git, only when none exists and `core.hooksPath` is unset), `.gitignore`, `.gitattributes`.
 - Command `whoprompted.copySessionId`: registered in code only, not in the Command Palette. Its only effect is writing a session ID matching
   `^[A-Za-z0-9._:-]{1,128}$` to the clipboard. It is enabled (`isTrusted.enabledCommands`) on the hover's Markdown string alone; record text is escaped and never builds a link.
 - Setting `whoprompted.annotation.enabled` (boolean, default `true`): the end-of-line annotation. Hover is not affected. Takes effect without reload.
@@ -54,6 +66,7 @@ See [ADR 0002](decisions/0002-stack.md). TypeScript 6.0.3, esbuild 0.28.2, `engi
 - No data leaves the machine; no network calls anywhere.
 - Hooks never add tokens to an agent's context and never block an edit.
 - No config file is changed without the user's approval, a preview and a backup.
+- Onboarding makes no network calls. Its only processes are `node --version` and `git` (never `git` on Windows, which could resolve a repo-shipped `git.exe`); no agent process is started. Repository files (`.gitignore`, `.gitattributes`, `.claude/settings.local.json`) are never written if they or a parent folder are symlinks or resolve outside the repo; manual steps are shown instead. User-scope symlinks (dotfile managers) are followed and the preview names the target. The extension declares no support for untrusted workspaces (off in Restricted Mode).
 
 ## Decisions
 See [`docs/decisions/`](decisions/README.md).

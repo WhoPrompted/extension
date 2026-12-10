@@ -21,14 +21,20 @@
     "Other"
   ],
   "main": "./dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "WhoPrompted writes agent and git hook settings and runs git; it stays off in Restricted Mode."
+    }
+  },
   "activationEvents": [
     "onStartupFinished"
   ],
   "contributes": {
     "commands": [
       {
-        "command": "whoprompted.hello",
-        "title": "WhoPrompted: Show status"
+        "command": "whoprompted.manageHooks",
+        "title": "WhoPrompted: Manage agent hooks"
       }
     ],
     "configuration": {

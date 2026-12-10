@@ -19,10 +19,11 @@ the session that wrote a confusing block, compare code quality across models, or
 - Hover shows agent, model, session ID and relative time for any agent-written line, plus a faint end-of-line annotation.
 - Capture works whether the agent runs inside VS Code or in a terminal with VS Code closed.
 - One-click onboarding: detect installed agents, preview and back up each config change, install hooks only after approval
-  (user scope or this repo only). A "Manage agent hooks" command re-detects, removes and restores.
+  (user scope or this repo only). It ships for Claude Code first and grows agent by agent as each capture adapter lands. Node.js 18+ is required
+  (the extension says so when it is missing). "Manage agent hooks" re-runs onboarding; its status, remove and restore views are #13.
 - Attribution follows lines as they move; lines a human rewrites switch to the human.
 - Zero extra token usage: hooks print nothing, always exit 0, make no model calls, and add under 50 ms per edit.
-- Hover lookup is in memory; new records appear within about 1 second; hooks run on macOS, Linux and Windows without VS Code.
+- Hover lookup is in memory; new records appear within about 1 second; hooks run on macOS, Linux and Windows without VS Code. Automatic setup is macOS and Linux first; on Windows setup is manual until #7.
 
 P0 agents: Claude Code, Codex CLI, opencode, pi, Copilot (agent mode and CLI). P1: Gemini CLI, Cursor (Grok Build), Auggie,
 Factory Droid. P2: Devin, Amp, Cline, Kiro.
@@ -51,7 +52,7 @@ Decided in [ADR 0003](decisions/0003-trace-store-in-repository.md) and [ADR 0004
 
 ## Open decisions (from the problem statement)
 - Trace store location: decided, in the repository ([ADR 0003](decisions/0003-trace-store-in-repository.md)).
-- Hook runtime: decided in ADR 0002 (Node script), pending Windows and no-Node spikes.
+- Hook runtime: decided in ADR 0002 (Node script); Node.js 18+ is required ([ADR 0007](decisions/0007-onboarding-install-locations.md)). The Windows and no-Node spikes (#7) gate automatic Windows setup and any no-Node fallback.
 - Model source for Copilot, Devin, Amp, Cline, Kiro (needs hands-on tests).
 - Shell-command edits (`sed`, scripts, formatters) bypass edit hooks and are not recorded yet: accept the gap or diff the tree at `Stop`. Still open.
 - Which agents support "open session" from the hover.

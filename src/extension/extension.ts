@@ -1,16 +1,13 @@
 import * as vscode from 'vscode';
 import { register } from './attribution';
+import { registerOnboarding } from './onboarding';
 import { Store } from './store';
 
 export function activate(context: vscode.ExtensionContext): void {
   const store = new Store();
-  context.subscriptions.push(
-    store,
-    vscode.commands.registerCommand('whoprompted.hello', () => {
-      vscode.window.showInformationMessage('WhoPrompted is active. Agent attribution is not built yet.');
-    }),
-  );
+  context.subscriptions.push(store);
   register(store, context);
+  registerOnboarding(context);
 }
 
 export function deactivate(): void {}
