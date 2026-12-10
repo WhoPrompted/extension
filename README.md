@@ -6,6 +6,8 @@ See which AI agent, model and session wrote each line of code, on hover in VS Co
 
 ## Install
 
+**Requires Node.js 18 or newer** on the machine where your agent runs: the capture hooks are a Node script. Without it WhoPrompted shows a message and installs nothing. Setup is automatic on macOS and Linux; on Windows the extension shows the manual steps below (automatic setup is planned).
+
 Not published yet. It will ship on the VS Code Marketplace and Open VSX.
 
 From source: `npm ci && npm run package`, then `code --install-extension whoprompted-<version>.vsix`.
@@ -17,24 +19,32 @@ Hover a line an agent wrote to see the agent, model, short session ID and when, 
 cursor is on also gets a faint end-of-line note; turn it off with the setting `whoprompted.annotation.enabled`. A line shows nothing if its content
 no longer matches what the record describes (you edited it, or it has unsaved changes), or if the record has no `sha256:` content hash. Following moved lines is not built yet.
 
-### Capture Claude Code edits (manual setup, until onboarding ships)
+### Set up capture (Claude Code)
+
+On first start (and any time via the Command Palette: **WhoPrompted: Manage agent hooks**) the extension finds your agents, asks whether capture should run
+for all projects or this repository only, and offers to set up sharing for the current repository. It shows every change as a diff first, and writes
+nothing until you click Apply. Files it changes are backed up to `~/.whoprompted/backups/` before (with an `index.json` log), and writes are atomic. It never edits a settings file
+that git tracks, a husky/lefthook/pre-commit-framework file, or anything it cannot parse; in those cases it shows manual steps instead. Hooks run from a copy of
+`hook.js` in `~/.whoprompted/`, which the extension keeps current, so updating the extension never breaks them. Only Claude Code is supported so far.
+
+### Manual setup (Windows, or if you prefer to do it by hand)
 
 Capture records which lines Claude Code wrote, with its model and session, as [Agent Trace](https://agent-trace.dev) records. It prints nothing,
 adds nothing to the agent's context and makes no network calls. Two parts: a Claude Code hook that records each edit, and a git hook that
-shares the records with your commits. Both use `dist/hook.js` (`npm ci && npm run build`); below, `/abs/path/to/dist/hook.js` is its absolute path.
+shares the records with your commits. Both use `hook.js`; below, `/abs/path/to/hook.js` is its absolute path (`~/.whoprompted/hook.js` once the extension has run, or `dist/hook.js` after `npm ci && npm run build`).
 
 **1. Claude Code hook (per user).** Add to `~/.claude/settings.json` or the repo's `.claude/settings.local.json`. Do not put it in committed
 project settings: teammates without WhoPrompted would get a failing hook.
 
 ```json
-{ "hooks": { "PostToolUse": [ { "matcher": "Edit|Write", "hooks": [ { "type": "command", "command": "node /abs/path/to/dist/hook.js" } ] } ] } }
+{ "hooks": { "PostToolUse": [ { "matcher": "Edit|Write", "hooks": [ { "type": "command", "command": "node /abs/path/to/hook.js" } ] } ] } }
 ```
 
 **2. Git hook (per clone).** Add to `.git/hooks/pre-commit` and make it executable. It does nothing and exits 0 if `hook.js` or Node is missing.
 
 ```sh
 #!/bin/sh
-HOOK=/abs/path/to/dist/hook.js
+HOOK=/abs/path/to/hook.js
 [ -f "$HOOK" ] && command -v node >/dev/null 2>&1 && node "$HOOK" share || true
 ```
 
@@ -56,7 +66,7 @@ written to one new `.agent-trace/<time>-<random>.jsonl` and added to the commit,
 Edits you never commit stay local. Records hold a hash of each range (taken from the file as saved, right after the edit), never source text, prompts or machine paths. `find` and `ls -a` can
 still list the pack files; content searches and `git status` do not.
 
-**Turn it off.** Remove the Claude Code hook entry (stops new records) and the git hook lines (stops sharing). Delete `<git-dir>/whoprompted/`
+**Turn it off.** (Removing and restoring from the extension is not built yet.) Remove the Claude Code hook entry (stops new records) and the git hook lines (stops sharing). Delete `<git-dir>/whoprompted/`
 to drop records not yet committed.
 
 Not captured yet: changes made by shell commands (`sed`, formatters), notebooks, and agents other than Claude Code.

@@ -1,6 +1,6 @@
 # 0002. Build a TypeScript VS Code extension with a single-file Node capture hook
 
-- Status: accepted
+- Status: accepted; the no-Node fallback and the spike gate are amended by [ADR 0007](0007-onboarding-install-locations.md) (accepted)
 - Date: 2026-12-09
 - Issue: none (bootstrap)
 
@@ -35,8 +35,8 @@ Versions resolved live on 2026-12-09 (exact pins in `package.json`):
 ## Consequences
 - One language, one build, one universal VSIX (`vsce package --no-dependencies`).
 - The extension owns hook upgrades: it re-copies `hook.js` on activation.
-- To watch (spikes before onboarding ships): Windows Node cold start vs the 50 ms budget; Electron-as-node fallback start time.
-  If either fails, a new ADR moves the hook to a compiled binary.
+- To watch (spikes in #7, before automatic install on Windows or any no-Node fallback ships): Windows Node cold start vs the 50 ms budget; Electron-as-node fallback start time.
+  If either fails, a new ADR moves the hook to a compiled binary. (Amended by ADR 0007: onboarding ships first on macOS and Linux and requires Node.js 18+; Windows gets manual steps until #7 lands.)
 - Hook capture needs Node or VS Code installed; onboarding needs VS Code (or a fork) opened at least once.
 
 ## Confirmation
