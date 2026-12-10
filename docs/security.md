@@ -57,7 +57,6 @@ Open issues:
 - #33 (low): the status containment check compares paths case-sensitively, so a case-variant path into the clone passes on macOS.
 - #34 (low): `minimatch` advisories in a dev-only copy pulled in by `@vscode/vsce`; not reachable.
 - #35 (low): workflow actions are pinned by movable tags in the jobs that hold the publish tokens.
-- #25 (medium, from QA): backup copies of same-named files collide, so Remove and uninstall can skip a clone.
 - #26 (low, from QA): a record longer than the pack line cap is dropped whole.
 
 Accepted:

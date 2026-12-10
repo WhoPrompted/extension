@@ -310,7 +310,7 @@ async function writeAtomic(file: string, data: string, mode = 0o644): Promise<vo
   }
 }
 
-// Decision 6: copy an existing file to ~/.whoprompted/backups/<utc-time>-<name> and log it; a created file is logged with no copy.
+// Decision 6: copy an existing file to ~/.whoprompted/backups/<utc-time>-<random>-<name> and log it; a created file is logged with no copy.
 async function backup(file: string, existed: boolean): Promise<string | undefined> {
   await mkdir(BACKUPS, { recursive: true, mode: 0o700 });
   const indexFile = join(BACKUPS, 'index.json');
@@ -320,7 +320,8 @@ async function backup(file: string, existed: boolean): Promise<string | undefine
   const time = new Date().toISOString();
   let copy: string | undefined;
   if (existed) {
-    copy = join(BACKUPS, `${time.replace(/[-:.]/g, '')}-${basename(file)}`);
+    // random part: same-named files (two clones' .git/config) backed up in one millisecond must not collide
+    copy = join(BACKUPS, `${time.replace(/[-:.]/g, '')}-${randomBytes(3).toString('hex')}-${basename(file)}`);
     await copyFile(file, copy, constants.COPYFILE_EXCL);
     await chmod(copy, 0o600); // settings can hold tokens
   }
