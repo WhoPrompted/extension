@@ -19,8 +19,16 @@ Data flows one way: **agent hook → spool → git commit → trace packs → ex
      (aborted commit, reset, clean) they return to `pending/`. Duplicates are allowed; readers drop duplicate record ids.
 
    The spool is internal. Readers use the committed packs plus `pending/` and `inflight/`.
-3. **Extension** (`src/extension/`). Onboarding (detect agents, preview, back up, install hooks), a watcher over the trace store,
-   an in-memory index per open file with line remapping by content hash, and the hover plus end-of-line annotation.
+3. **Extension** (`src/extension/`). Today: the read model, the hover and the end-of-line annotation ([ADR 0006](decisions/0006-show-only-hash-verified-ranges.md)).
+   Still to come: onboarding (detect agents, preview, back up, install hooks) and line remapping by content hash.
+   - `store.ts`: one in-memory index per repository (`Map<repo-relative path, entries>`), found by walking up from the document to `.git`
+     (no git process). Sources: `<root>/.agent-trace/*.jsonl` (committed, untrusted: fields are type-checked and capped) and
+     `<git-dir>/whoprompted/pending/*.json` plus `inflight/*/*.json`. Deduplicated by record `id`, the committed copy wins.
+     File watchers over those folders rebuild the index after a ~200 ms debounce (a new edit shows within about 1 s).
+   - `attribution.ts`: a range is shown only if its `content_hash` is `sha256:` and equals the hash of the same lines in the open buffer (cached per
+     document version). The newest verified range wins and is shown only for `ai` contributors. The hover shows agent, model, short session ID and relative time;
+     a spool record's model is read from the session transcript at hover time (`src/hooks/transcript.ts`, shared with share), else "model unknown".
+     The annotation shows the same without the model, on the cursor line only.
 
 Heavy work (line mapping, git, transcript lookups) lives in the extension or the share step, never in capture. Capture may read the edited file once to hash the lines it wrote.
 
@@ -37,6 +45,10 @@ See [ADR 0002](decisions/0002-stack.md). TypeScript 6.0.3, esbuild 0.28.2, `engi
 - Capture: `node dist/hook.js`, JSON event on stdin; prints nothing to stdout or stderr; always exits 0; under 50 ms.
 - Share: `node dist/hook.js share`; prints nothing; always exits 0; never blocks a commit; no network or model calls.
 - Command: `whoprompted.hello` (placeholder, replaced by real commands as features land).
+- Command `whoprompted.copySessionId`: registered in code only, not in the Command Palette. Its only effect is writing a session ID matching
+  `^[A-Za-z0-9._:-]{1,128}$` to the clipboard. It is enabled (`isTrusted.enabledCommands`) on the hover's Markdown string alone; record text is escaped and never builds a link.
+- Setting `whoprompted.annotation.enabled` (boolean, default `true`): the end-of-line annotation. Hover is not affected. Takes effect without reload.
+- Read sources of the extension: `.agent-trace/*.jsonl` (versions `0.1` and `0.1.0`), `<git-dir>/whoprompted/pending/*.json`, `<git-dir>/whoprompted/inflight/*/*.json`. It never writes to them.
 
 ## Invariants
 - No data leaves the machine; no network calls anywhere.

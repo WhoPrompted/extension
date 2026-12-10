@@ -1,4 +1,5 @@
-// Shared by capture and share: the pending-record shape and the spool location.
+import { createHash } from 'node:crypto';
+// Shared by capture, share and the extension: the pending-record shape, the spool location and the range hash.
 export interface Range {
   start_line: number;
   end_line: number;
@@ -19,3 +20,7 @@ export interface Pending {
 
 export const PACK_DIR = '.agent-trace';
 export const META_KEY = 'io.github.whoprompted';
+
+// content_hash of a range: its lines joined by \n, trailing \r removed (ADR 0003). Capture writes it, the extension verifies it.
+export const hash = (lines: string[]) =>
+  'sha256:' + createHash('sha256').update(lines.map((l) => l.replace(/\r$/, '')).join('\n')).digest('hex');

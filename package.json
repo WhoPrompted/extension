@@ -30,7 +30,17 @@
         "command": "whoprompted.hello",
         "title": "WhoPrompted: Show status"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "WhoPrompted",
+      "properties": {
+        "whoprompted.annotation.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show a faint end-of-line note on the cursor line when an AI agent wrote it. Hover is unaffected."
+        }
+      }
+    }
   },
   "scripts": {
     "build": "node scripts/build.mjs",

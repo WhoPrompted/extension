@@ -1,30 +1,13 @@
 // Capture stage: one spool file per Claude Code edit. No subprocess, no await; reads the edited file once (ADR 0005).
-import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
-import type { Pending, Range } from './spool';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { findRepo } from './repo';
+import { hash, type Pending, type Range } from './spool';
 
 interface Hunk {
   newStart: number;
   lines: string[];
-}
-
-const hash = (lines: string[]) =>
-  'sha256:' + createHash('sha256').update(lines.map((l) => l.replace(/\r$/, '')).join('\n')).digest('hex');
-
-// Nearest enclosing repo: returns its root and git dir. `.git` is a file in worktrees and submodules.
-function findRepo(file: string): { root: string; gitDir: string } | undefined {
-  for (let dir = dirname(file); ; dir = dirname(dir)) {
-    try {
-      const dot = join(dir, '.git');
-      if (statSync(dot).isDirectory()) return { root: dir, gitDir: dot };
-      const m = /^gitdir:\s*(.+)$/m.exec(readFileSync(dot, 'utf8'));
-      if (m) return { root: dir, gitDir: resolve(dir, m[1].trim()) };
-    } catch {
-      // no .git here, keep climbing
-    }
-    if (dirname(dir) === dir) return undefined;
-  }
 }
 
 // Line numbers Claude Code wrote, as in the file right after the edit. Text comes from the file, not the patch:
