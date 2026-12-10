@@ -1,10 +1,10 @@
 import './setup';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { test } from 'node:test';
 import { capture, MAX_HASHED_LINES } from '../src/hooks/capture';
-import { share } from '../src/hooks/share';
+import { gitPath, share } from '../src/hooks/share';
 import { META_KEY } from '../src/hooks/spool';
 import { resolveTurn } from '../src/hooks/transcript';
 import { event, git, put, repo, tmp } from './helpers';
@@ -197,4 +197,28 @@ test('a record of thousands of separate ranges stays under the store line cap (#
   git(root, 'add', 'scattered.ts');
   inRepo(root, share);
   assert.ok(packLineSize(root) < 1_000_000, `${packLineSize(root)} bytes`);
+});
+
+test('gitPath: bare git off Windows; on Windows only an absolute PATH entry, never the current folder (#36)', () => {
+  const saved = process.env.PATH;
+  try {
+    assert.equal(gitPath(false), 'git');
+    const planted = tmp('planted');
+    put(join(planted, 'git'), '');
+    process.env.PATH = ['.', '', 'relative/bin'].join(':');
+    const cwd = process.cwd();
+    process.chdir(planted); // a git sitting in the current folder, as in a hostile repo root
+    try {
+      const found = gitPath(true); // fixed install folders may hold a real git on this machine
+      assert.ok(found === undefined || (isAbsolute(found) && !found.startsWith(planted)));
+    } finally {
+      process.chdir(cwd);
+    }
+    const good = tmp('good');
+    put(join(good, 'git'), '');
+    process.env.PATH = good;
+    assert.equal(gitPath(true), join(good, 'git'));
+  } finally {
+    process.env.PATH = saved;
+  }
 });

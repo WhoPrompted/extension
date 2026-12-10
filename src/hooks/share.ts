@@ -4,10 +4,15 @@ import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { find } from '../extension/node';
 import { META_KEY, PACK_DIR, type Pending } from './spool';
 import { resolveTurn } from './transcript';
 
-const git = (args: string[]) => spawnSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+// Windows resolves a bare program name from the current folder (the repo root in a hook) before PATH (#36), so there git
+// is run only by an absolute path found in absolute PATH entries. No git found: share does nothing.
+export const gitPath = (win = process.platform === 'win32') => (win ? find('git') : 'git');
+let GIT = 'git';
+const git = (args: string[]) => spawnSync(GIT, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 
 function toRecord(p: Pending) {
   const t = resolveTurn(p);
@@ -28,6 +33,9 @@ function toRecord(p: Pending) {
 }
 
 export function share(): void {
+  const bin = gitPath();
+  if (!bin) return;
+  GIT = bin;
   const top = git(['rev-parse', '--show-toplevel', '--absolute-git-dir']);
   if (top.status !== 0) return;
   const [root, gitDir] = top.stdout.trim().split('\n');
