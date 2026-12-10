@@ -1,7 +1,7 @@
 // First-run onboarding (#4, ADR 0007): find agents, ask scope, preview every change, back up, write. Claude Code only for now.
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, isAbsolute, join, relative } from 'node:path';
 import * as vscode from 'vscode';
 import { findRepo } from '../hooks/repo';
 import {
@@ -194,9 +194,24 @@ async function nodeMessage(ctx: vscode.ExtensionContext, canHide: boolean): Prom
 type Act = 'install' | 'remove' | 'restore';
 type ActItem = vscode.QuickPickItem & { act?: Act };
 
+// The status view reads a Node path out of hook commands, some of them in repository files. It runs that path (`node --version`) only in a
+// trusted workspace, and only if it is absolute and outside every workspace folder and repository, where a clone cannot have put a file.
+function mayRun(repo: Repo | undefined) {
+  const real = (p: string) => { try { return realpathSync(p); } catch { return p; } };
+  const roots = [...(vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath), ...(repo ? [repo.root] : [])].map(real);
+  return (node: string) => {
+    if (!vscode.workspace.isTrusted || !isAbsolute(node)) return false;
+    const n = real(node);
+    return roots.every((r) => relative(r, n).startsWith('..') || isAbsolute(relative(r, n)));
+  };
+}
+
 async function removeFlow(ctx: vscode.ExtensionContext, repo: Repo | undefined): Promise<void> {
-  const found = (await status(repo)).filter((s) => s.state === 'installed' || s.state === 'broken');
-  if (!found.length && !isWindows) return void vscode.window.showInformationMessage('WhoPrompted: nothing to remove here.');
+  const found = (await status(repo, mayRun(repo))).filter((s) => s.state === 'installed' || s.state === 'broken');
+  if (!found.length) {
+    if (isWindows) return execute(ctx, await planRemove([], repo), false); // the manual steps; no hook was found to pick from
+    return void vscode.window.showInformationMessage('WhoPrompted: nothing to remove here.');
+  }
   const items = found.map((s) => ({ label: s.label, description: s.state, detail: s.detail, id: s.id, picked: true }));
   const chosen = await vscode.window.showQuickPick(items, { title: 'Remove which WhoPrompted hooks?', canPickMany: true });
   if (!chosen?.length) return;
@@ -220,7 +235,15 @@ async function restoreFlow(ctx: vscode.ExtensionContext): Promise<void> {
   }));
   const chosen = await vscode.window.showQuickPick(items, { title: 'Restore which backup? (newest first; a diff is shown before anything is written)' });
   if (!chosen) return;
-  const change = await planRestore(chosen.entry);
+  let change;
+  try {
+    change = await planRestore(chosen.entry);
+  } catch (e: any) {
+    // A deleted backup file, or a symlinked target.
+    return void vscode.window.showWarningMessage(
+      e?.code === 'ENOENT' ? `WhoPrompted: the backup file is gone (${e.path ?? chosen.entry.backup}), so it cannot be restored.` : `WhoPrompted: not restored. ${e?.message ?? e}`,
+    );
+  }
   if (!change) return void vscode.window.showInformationMessage('WhoPrompted: that file already matches the backup. Nothing to restore.');
   await execute(ctx, { changes: [change], manual: [] }, false);
 }
@@ -230,7 +253,7 @@ async function manageHooks(ctx: vscode.ExtensionContext): Promise<void> {
   const icon = { installed: '$(check)', 'not installed': '$(circle-slash)', broken: '$(warning)', 'check by hand': '$(question)' };
   const items: ActItem[] = [
     { label: 'Status', kind: vscode.QuickPickItemKind.Separator },
-    ...(await status(repo)).map((s): ActItem => ({
+    ...(await status(repo, mayRun(repo))).map((s): ActItem => ({
       label: `${icon[s.state]} ${s.label}`,
       description: s.state,
       detail: s.state === 'broken' ? `${s.detail}. Select to set up again.` : s.detail || undefined,

@@ -17,9 +17,9 @@
 ## Decision
 1. A third build entry, `dist/uninstall.js` (no `vscode` import), registered as `"vscode:uninstall": "node ./dist/uninstall.js"`. It reuses the Remove rules from `install.ts` (#13 AC5, AC6), with no prompt.
 2. **Last editor out.** On every activation (non-Windows), the extension adds the parent of its own folder (the editor's extensions folder) to `~/.whoprompted/editors.json`.
-   The uninstall script drops its own extensions folder from that list, then keeps only folders that still hold a `*.whoprompted-*` extension. If any remain, it removes nothing and exits. When that other editor is uninstalled in turn, its script does the clean-up.
+   The uninstall script drops its own extensions folder from that list, then keeps only folders that still hold a `*.whoprompted-*` extension. If any remain, it removes nothing and exits. A missing or corrupt list also removes nothing (fail safe), and folders are compared by real path. When that other editor is uninstalled in turn, its script does the clean-up.
 3. **What it removes.** For each distinct `original` in the index that still exists: our entries in a Claude Code settings file, the `whoprompted` config hook (`git config --file <config> --remove-section hook.whoprompted`, no shell, no repository cwd), and the marked block in a `pre-commit` script. `.gitignore`, `.gitattributes` and `info/exclude` entries are skipped (#13 AC10).
-   A repository file that is, or sits under, a symlink is skipped. A file without our marker, or that does not parse, is skipped. Each changed file is backed up first, as Remove does.
+   A file that is, or sits under, a symlink (any folder above it) is skipped. A file without our marker, or that does not parse, is skipped. Each changed file is backed up first, as Remove does.
 4. Then it deletes `~/.whoprompted/hook.js` and `~/.whoprompted/version` (human decision, #13, 2026-12-10), so any entry it did not record (hand-added from manual steps) becomes inert through the guard in ADR 0007 decision 2. Backups, the index and trace records stay.
 5. Budget: everything runs in parallel and the script exits well under 5 seconds; a file not reached is left as it was (the guarded hook line never fails a commit).
 

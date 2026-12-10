@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { accessSync, constants, existsSync } from 'node:fs';
 import { chmod, copyFile, lstat, mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, parse, relative, sep } from 'node:path';
 import { MIN_NODE, versionOf } from './node';
 
 export const HOOK_HOME = join(homedir(), '.whoprompted');
@@ -26,6 +26,7 @@ export interface Change {
   after: string;
   mode?: number; // for a new file
   commit?: boolean; // a committed file: the user will commit this change
+  noLinks?: boolean; // checked again before writing that neither the file nor a folder above it is a symlink (restore)
   root?: string; // a file inside a repository: checked again before writing that it is not, or behind, a symlink
   run?: () => Promise<void>; // custom write (git config); the default writes `after` to `file`
 }
@@ -78,6 +79,21 @@ async function escapesRepo(root: string, file: string): Promise<boolean> {
   const rel = relative(await realpath(root), await realpath(file));
   return rel.startsWith('..') || isAbsolute(rel);
 }
+// True if `file`, or a folder above it, is a symlink. Folders from the home folder down (or from the root, for a file outside home): the
+// system's own links above that (/var, /home) are not ours to judge. A failure to look counts as a symlink.
+export async function behindSymlink(file: string): Promise<boolean> {
+  const start = relative(homedir(), file).startsWith('..') ? parse(file).root : homedir();
+  let cur = start;
+  for (const part of relative(start, file).split(sep)) {
+    cur = join(cur, part);
+    try {
+      if ((await lstat(cur)).isSymbolicLink()) return true;
+    } catch (e: any) {
+      return e?.code !== 'ENOENT';
+    }
+  }
+  return false;
+}
 const symlinkWhy = 'it, or a folder above it, is a symlink or leads outside the repository';
 
 // ---- the stable hook copy (decision 1) ----
@@ -101,18 +117,21 @@ export async function syncHook(extensionPath: string, version: string): Promise<
 }
 
 // ADR 0011: remember this editor's extensions folder, so the uninstall script can tell whether another editor still has WhoPrompted.
+// Two editors starting at once can overwrite each other's write, so each round re-reads and merges until our folder is really in the file.
 export async function recordEditor(extensionPath: string): Promise<void> {
   const folder = dirname(extensionPath);
-  let list: unknown;
-  try {
-    list = JSON.parse((await read(EDITORS)) ?? '[]');
-  } catch {
-    list = [];
+  for (let i = 0; i < 5; i++) {
+    let list: unknown;
+    try {
+      list = JSON.parse((await read(EDITORS)) ?? '[]');
+    } catch {
+      list = [];
+    }
+    const folders = Array.isArray(list) ? list.filter((f): f is string => typeof f === 'string') : [];
+    if (folders.includes(folder)) return;
+    await mkdir(HOOK_HOME, { recursive: true, mode: 0o700 });
+    await writeAtomic(EDITORS, JSON.stringify([...folders, folder], null, 2) + '\n', 0o600);
   }
-  const folders = Array.isArray(list) ? list.filter((f): f is string => typeof f === 'string') : [];
-  if (folders.includes(folder)) return;
-  await mkdir(HOOK_HOME, { recursive: true, mode: 0o700 });
-  await writeAtomic(EDITORS, JSON.stringify([...folders, folder], null, 2) + '\n', 0o600);
 }
 
 // ---- hook lines and entries ----
@@ -312,6 +331,7 @@ export async function applyChanges(changes: Change[]): Promise<Applied> {
   for (const c of changes) {
     try {
       if (c.root && (await escapesRepo(c.root, c.file))) throw new Error(symlinkWhy);
+      if (c.noLinks && (await behindSymlink(c.file))) throw new Error('it, or a folder above it, is a symlink');
       const now = await read(c.file);
       if (now !== c.before) throw new Error('it changed since the preview, nothing was written');
       const copy = await backup(c.file, now !== undefined);
@@ -449,12 +469,13 @@ export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
 
 // Put a backed-up file back exactly (or delete a file onboarding created). Undefined if nothing would change.
 export async function planRestore(e: BackupEntry): Promise<Change | undefined> {
+  if (await behindSymlink(e.original)) throw new Error(`${e.original}: it, or a folder above it, is a symlink, so it is not restored automatically. Copy it back by hand${e.backup ? ` from ${e.backup}` : ''}.`);
   const before = await read(e.original);
   const label = `Restore ${e.original} from ${e.time}`;
-  if (!e.backup) return before === undefined ? undefined : { label, file: e.original, before, after: '', run: () => rm(e.original) };
+  if (!e.backup) return before === undefined ? undefined : { label, file: e.original, before, after: '', noLinks: true, run: () => rm(e.original) };
   const after = await readFile(e.backup, 'utf8');
   if (after === before) return;
-  return { label, file: e.original, before, after, mode: basename(e.original) === 'pre-commit' ? 0o755 : 0o600 };
+  return { label, file: e.original, before, after, noLinks: true, mode: basename(e.original) === 'pre-commit' ? 0o755 : 0o600 };
 }
 
 export interface Status {
@@ -465,7 +486,7 @@ export interface Status {
 }
 
 // Why an installed hook command cannot run, or undefined. The Windows lines have no shell guard to read, so they are not checked.
-async function broken(command: string): Promise<string | undefined> {
+async function broken(command: string, mayRun: MayRun): Promise<string | undefined> {
   if (win) return;
   const node = /\[ -x "([^"]+)" \]/.exec(command)?.[1];
   if (node) {
@@ -474,18 +495,24 @@ async function broken(command: string): Promise<string | undefined> {
     } catch {
       return `the Node.js it points to (${node}) is gone`;
     }
-    const v = parseInt((await versionOf(node))?.replace(/^v/, '') ?? '', 10);
-    if (!(v >= MIN_NODE)) return `the Node.js it points to (${node}) is below ${MIN_NODE}`;
+    // The path comes from a file the repository can control: it is only run when the caller says it is safe to.
+    if (await mayRun(node)) {
+      const v = parseInt((await versionOf(node))?.replace(/^v/, '') ?? '', 10);
+      if (!(v >= MIN_NODE)) return `the Node.js it points to (${node}) is below ${MIN_NODE}`;
+    }
   }
   if (!existsSync(join(HOOK_HOME, 'hook.js'))) return `${join(HOOK_HOME, 'hook.js')} is missing (open the editor again to restore it)`;
 }
 
-export async function status(repo?: Repo): Promise<Status[]> {
+export type MayRun = (nodePath: string) => boolean | Promise<boolean>;
+
+// `mayRun`: whether a Node path read from a hook command may be executed to check its version. The default runs nothing.
+export async function status(repo?: Repo, mayRun: MayRun = () => false): Promise<Status[]> {
   const out: Status[] = [];
   const ours = (c: unknown): c is string => typeof c === 'string' && (win ? c.includes('whoprompted') && c.includes('hook.js') : c.includes(MARK));
   const entryStatus = async (id: Item, label: string, command: string | undefined, form: string): Promise<Status> => {
     if (!command) return { id, label, state: 'not installed', detail: '' };
-    const why = await broken(command);
+    const why = await broken(command, mayRun);
     return why ? { id, label, state: 'broken', detail: `${form}; ${why}` } : { id, label, state: 'installed', detail: form };
   };
   const claudes: [Item, string, string][] = [['claude-user', 'Claude Code: all projects', claudeFiles()[0]], ...(repo ? [['claude-repo', 'Claude Code: this repository', claudeFiles(repo)[1]] as [Item, string, string]] : [])];
