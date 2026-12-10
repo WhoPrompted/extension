@@ -33,9 +33,7 @@ describe('remove, restore, status', () => {
   const settings = join(HOME, '.claude', 'settings.json');
   const ours = (c = hookLine(NODE, false)) => ({ matcher: 'Edit|Write', hooks: [{ type: 'command', command: c }] });
   const mine = { matcher: 'Bash', hooks: [{ type: 'command', command: 'echo mine' }] };
-  const tick = () => new Promise((r) => setTimeout(r, 3));
   const apply = async (changes: (Change | undefined)[]) => {
-    await tick(); // see bug #25: two backups of same-named files in one millisecond collide
     const r = await applyChanges(changes.filter((c): c is Change => !!c));
     assert.deepEqual(r.failed, []);
     return r;

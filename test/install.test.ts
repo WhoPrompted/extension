@@ -27,9 +27,7 @@ describe('install (plan and write)', () => {
   const NODE = process.execPath;
   const settingsFile = join(HOME, '.claude', 'settings.json');
   const readJson = (f: string) => JSON.parse(readFileSync(f, 'utf8'));
-  const tick = () => new Promise((r) => setTimeout(r, 3));
   const apply = async (changes: Change[]) => {
-    await tick(); // see bug #25: two backups of same-named files in one millisecond collide
     const r = await applyChanges(changes);
     assert.deepEqual(r.failed, []);
     return r;
@@ -377,7 +375,7 @@ describe('install (plan and write)', () => {
     assert.equal(existsSync(`${f}.tmp`), false);
   });
 
-  test('backups of same-named files in one Apply do not collide (bug #25)', { todo: 'bug #25: backup name is time-to-the-millisecond plus basename' }, async () => {
+  test('backups of same-named files in one Apply do not collide (bug #25)', async () => {
     let failed = 0;
     for (let i = 0; i < 50; i++) {
       const a = join(tmp('a'), 'config');

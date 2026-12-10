@@ -77,6 +77,18 @@ describe('dist/uninstall.js end to end', () => {
     assert.deepEqual(JSON.parse(readFileSync(settings, 'utf8')), data);
   });
 
+  test('two clones: every clone is cleaned, none skipped over a backup-name collision (#25)', async () => {
+    const o = await onboarded();
+    const second = repo({ 'README.md': 'x\n' });
+    const info = (await repoInfo(second))!;
+    const r = await applyChanges((await planSharing(NODE, info)).changes);
+    assert.deepEqual(r.failed, []);
+    assert.ok(gitHook(second).length > 0);
+    assert.equal(o.run().status, 0);
+    assert.equal(gitHook(o.root), '');
+    assert.equal(gitHook(second), '');
+  });
+
   test('another editor that still has WhoPrompted keeps every hook; its own uninstall does the clean-up later (#13 AC9)', async () => {
     const a = await onboarded();
     const b = editor('2.0.0');

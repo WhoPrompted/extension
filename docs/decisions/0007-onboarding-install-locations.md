@@ -28,7 +28,7 @@
    If that file is tracked, onboarding refuses and shows manual steps; if git does not ignore it, the same change adds it to `<git-dir>/info/exclude` (never to `.gitignore`).
 5. **Git sharing hook, per clone.** Git 2.54 or newer: `git config --local hook.whoprompted.command <line>` and `hook.whoprompted.event pre-commit`.
    Older git: create `<git-path hooks>/pre-commit` (mode 755) only when `core.hooksPath` is unset and no pre-commit hook exists. Anything else: manual steps, no write.
-6. **Backups.** Before changing an existing file, copy it to `~/.whoprompted/backups/<utc-time>-<file name>`, and append `{original path, backup path, time, created}` to `~/.whoprompted/backups/index.json`.
+6. **Backups.** Before changing an existing file, copy it to `~/.whoprompted/backups/<utc-time>-<random>-<file name>`, and append `{original path, backup path, time, created}` to `~/.whoprompted/backups/index.json`.
    A file onboarding creates is logged with `created: true` and no copy, so Restore deletes it.
 7. **Writes** are temp file then rename. Onboarding re-reads each file just before writing and stops for that file if it changed since the preview.
    **Preview and approval:** each change opens as a read-only diff tab, then one non-modal notification asks "Apply" or "Cancel". It is not modal because a modal would cover the diff tabs the user must read (human-approved, #4, 2026-12-10).

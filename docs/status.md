@@ -7,24 +7,24 @@
 - **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
-Harden pass for v1 done (2026-12-10) in PR #27 (`chore/harden-v1`): QA, security and docs, see *Last hardening report*. The v1 scope (#2 to #5, #8, #11, #13) is merged into `dev` and carries `stage:hardening`. Two v1 findings block the release: #36 and #25. #28 is fixed in PR #27.
+Harden pass for v1 done (2026-12-10) in PR #27 (`chore/harden-v1`): QA, security and docs, see *Last hardening report*. The v1 scope (#2 to #5, #8, #11, #13) is merged into `dev` and carries `stage:hardening`. PR #27 is merged and #28 is closed. The two v1 findings that block the release have fixes in review: #36 in PR #37 and #25 in PR #38.
 
 #9 (product website, code in the private website repo) is done. WhoPrompted/website#4 is merged into the website's `dev`, and #9 is closed. website#2 and #3 are closed; #4 supersedes them. The site deploys only on release day: the deploy refuses while the hover screenshot is a placeholder or either store listing is missing.
 
 ## Queue (ordered)
-1. PR #27 (harden pass, closes #28): merge into `dev`. This also switches `dev` to the `harden` phase.
-2. #36 Windows share step can run a `git.exe` from the repo root (`type:security`, `sev:medium`, v1): `/build 36`.
-3. #25 Backup-name collision makes uninstall and Remove skip clones (`type:bug`, `sev:medium`, v1): `/build 25`.
+1. #36 Windows share step can run a `git.exe` from the repo root (`type:security`, `sev:medium`, v1): `stage:building`, PR #37.
+2. #25 Backup-name collision makes uninstall and Remove skip clones (`type:bug`, `sev:medium`, v1): `stage:building`, PR #38.
+3. `/release` (G4) once both are merged.
 
 Not queued: v1.1 findings #26, #32, #33, #34, #35, and v1.1 ideas #6, #7, #15, #18, #23. v1.2: #17. v2: #30, #31. All `stage:idea`.
 
-WIP: 0 of 2 in `stage:building`.
+WIP: 2 of 2 in `stage:building`.
 
 ## Blocked
-- Release (G4): blocked on #36 and #25. Security recommends `block` until #36 is fixed or the Windows share step is withdrawn.
+- Release (G4): waits for PR #37 (#36) and PR #38 (#25). Security recommended `block` until #36 is fixed.
 
 ## Handoff
-Next: merge PR #27, then `/build 36` and `/build 25` (stay in `harden`), then `/release`.
+Next: `/review 36` and `/review 25`, merge PR #37 and PR #38 into `dev` (they merge cleanly in either order), then `/release`.
 
 Before the release, check by hand in an Extension Development Host. These flows have no automated test (ADR 0012):
 - #3: a new edit shows within about 1 s in a repo whose `.git/whoprompted` did not exist yet, and in a worktree.
