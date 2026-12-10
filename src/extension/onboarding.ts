@@ -48,7 +48,8 @@ async function review(plan: Plan): Promise<boolean> {
     await vscode.commands.executeCommand('vscode.diff', before, after, `${c.label}${tag}`, { preview: false });
   }
   const files = plan.changes.map((c) => tilde(c.file)).join(', ');
-  // Not modal: a modal would cover the diff tabs the user is meant to read.
+  // Not modal: a modal would cover the diff tabs the user is meant to read. Dismissing resolves undefined = cancel;
+  // a notification with buttons is not auto-closed, and if its toast hides it stays in the notification centre.
   const pick = await vscode.window.showInformationMessage(
     `WhoPrompted: apply ${plan.changes.length} change(s) shown in the diff tabs? (${files}). Existing files are backed up to ${tilde(BACKUPS)}/ first.`,
     'Apply',

@@ -31,6 +31,8 @@
 6. **Backups.** Before changing an existing file, copy it to `~/.whoprompted/backups/<utc-time>-<file name>`, and append `{original path, backup path, time, created}` to `~/.whoprompted/backups/index.json`.
    A file onboarding creates is logged with `created: true` and no copy, so Restore deletes it.
 7. **Writes** are temp file then rename. Onboarding re-reads each file just before writing and stops for that file if it changed since the preview.
+   **Preview and approval:** each change opens as a read-only diff tab, then one non-modal notification asks "Apply" or "Cancel". It is not modal because a modal would cover the diff tabs the user must read (human-approved, #4, 2026-12-10).
+   Cancel, closing the notification, or never answering writes nothing. If the toast hides, the notification waits in the notification centre (bell in the status bar, or "Notifications: Show Notifications"); it stays until answered or closed.
 8. **Node.js 18 or newer is required** (the floor is the hook's build target, `node18`). The extension looks on `PATH`, then in the usual install folders (Homebrew, `/usr/local/bin`, nvm, fnm, Volta), and reads the version by running `<node> --version` once, without a shell, with a short timeout, off the activation path.
    Without a suitable Node, onboarding writes no hook. ADR 0002's fallback to VS Code's executable with `ELECTRON_RUN_AS_NODE=1` is not built; it waits on #7. Windows gets manual steps until #7 lands. Raising the floor needs a new build target and this line changed together.
 

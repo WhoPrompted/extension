@@ -50,7 +50,7 @@ See [ADR 0002](decisions/0002-stack.md). TypeScript 6.0.3, esbuild 0.28.2, `engi
 ## Contracts
 - Capture: `node dist/hook.js`, JSON event on stdin; prints nothing to stdout or stderr; always exits 0; under 50 ms.
 - Share: `node dist/hook.js share`; prints nothing; always exits 0; never blocks a commit; no network or model calls.
-- Command `whoprompted.manageHooks` ("WhoPrompted: Manage agent hooks"): re-runs onboarding. Nothing is written before the user clicks Apply on a diff preview.
+- Command `whoprompted.manageHooks` ("WhoPrompted: Manage agent hooks"): re-runs onboarding. Nothing is written before the user clicks Apply on a non-modal notification shown next to the diff tabs (Cancel or dismissing it writes nothing; if the toast hides it waits in the notification centre).
 - `~/.whoprompted/`: `hook.js` (copied from the extension on every start, never downgraded), `version`, `backups/<utc-time>-<file name>` and `backups/index.json`
   (a list of `{ original, backup?, time, created }`; `created: true` has no `backup`). Directory mode 700, backups 600.
 - Hook command line, for every agent hook and the git hook: `[ -f "$HOME/.whoprompted/hook.js" ] && [ -x "<node>" ] && "<node>" "$HOME/.whoprompted/hook.js" [share] || true`.
