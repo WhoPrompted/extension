@@ -39,5 +39,17 @@ Versions resolved live on 2026-12-09 (exact pins in `package.json`):
   If either fails, a new ADR moves the hook to a compiled binary. (Amended by ADR 0007: onboarding ships first on macOS and Linux and requires Node.js 18+; Windows gets manual steps until #7 lands.)
 - Hook capture needs Node or VS Code installed; onboarding needs VS Code (or a fork) opened at least once.
 
+## Engine floor (recorded from #20, closed as not needed, 2026-12-10)
+`engines.vscode ^1.108.0` is unchanged: every fork's current stable base is at or above it. Bases checked live by the architect on 2026-12-10:
+
+| Editor | VS Code base | Source |
+|---|---|---|
+| VS Code stable | 1.150.0 | GitHub releases, 2026-12-09 |
+| VSCodium | 1.143.17232 | GitHub releases, 2026-10-28 |
+| Windsurf (now Devin Desktop) | 1.141.2 | changelog, 2026-11-08 |
+| Cursor | 1.128.0 | third-party report (cluesmith/codev#1608), 2026-10-05; not read first-hand |
+
+The type surface passes down to about 1.73, and Node 22 needs 1.101 or newer, so there is room if a fork falls behind. Only VS Code is tested by the maintainer; the forks are covered best-effort through Open VSX. This is a point-in-time check; fork tracking is a non-goal.
+
 ## Confirmation
 Confirmed by Prakash Sewani in the `/bootstrap` session, 2026-12-09 ("Sure"), including Open VSX publishing.

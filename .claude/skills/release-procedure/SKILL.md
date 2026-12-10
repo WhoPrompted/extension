@@ -14,20 +14,29 @@ description: Prepare, ship and verify this project's release (dev -> main). Use 
 - Resolve every tool/action version live while wiring the workflow. Never from memory.
 - This is a **public** project: publish only to public registries/hosting you control, with narrowly scoped credentials, checksums or signatures for downloadable binaries, and provenance where the registry supports it.
 
-## Procedure: DRAFT (not yet shipped; replace with what actually worked on the first release)
+## Prerequisites (human, once, before the first release; ADR 0009)
 
-Stack: VS Code extension, manifest = `package.json` (`version`). No git tag is required by the Marketplace; tag `v<version>` anyway
-only if the release workflow needs it.
+Never paste a token into an issue, a PR, a commit or a chat; it goes only into the secret form.
+
+- **P1. Open VSX namespace.** Create an Open VSX access token (open-vsx.org, signed in with GitHub, Settings, Access Tokens). Then
+  `npx ovsx create-namespace PrakashSewani -p <token>` (the string must match the publisher exactly, case included) and
+  `npx ovsx verify-pat PrakashSewani -p <token>`. For the verified badge, request a claim by opening an issue on `EclipseFdn/open-vsx.org`.
+- **P2. Marketplace token.** An Azure DevOps PAT for the existing publisher `PrakashSewani` (scope: Marketplace, Manage; organization: all accessible).
+- **P3. Repository secrets.** In `WhoPrompted/extension` (Settings, Secrets and variables, Actions) add `VSCE_PAT` and `OVSX_PAT`.
+  Repository secrets are not shared with ClassSpy; add them here.
+
+## Procedure: DRAFT (workflow built in #8, not yet run on a real release; replace with what actually worked)
+
+Stack: VS Code extension, manifest = `package.json` (`version`). Identity `PrakashSewani.whoprompted` on both stores. The tag `v<version>` is required: the publish workflow is triggered by the GitHub release and fails unless the tag equals `v<package.json version>` and its commit is on `main`.
 
 1. Declare patch|minor|major: `npm version <bump> --no-git-tag-version`; add the `CHANGELOG.md` entry.
 2. `node .claude/hooks/run-checks.mjs release`
-3. `npm run package` builds `whoprompted-<version>.vsix` (verified at bootstrap, 2026-12-09: 8 files, ~5 KB).
+3. `npm run package` builds `whoprompted-<version>.vsix` (do not commit it). Optional dry run: Actions, "publish", Run workflow (`workflow_dispatch` only packages and uploads the artifact).
 4. Open the dev -> main promotion PR (merge commit); the human merges it.
-5. Publish (not yet run, credentials not set up):
-   - Marketplace: `npx vsce publish --no-dependencies --packagePath whoprompted-<version>.vsix` with `VSCE_PAT`
-     (publisher `WhoPrompted` must exist first).
-   - Open VSX: `npx ovsx publish whoprompted-<version>.vsix -p $OVSX_PAT`.
-6. Verify from a clean install: `code --install-extension whoprompted-<version>.vsix`, run "WhoPrompted: Show status".
+5. Create the GitHub release `v<version>` on the merged `main` commit (human, or `gh release create v<version> --target main`). Publishing the release starts `.github/workflows/publish.yml`:
+   one job builds the `.vsix`, then `marketplace` and `openvsx` publish that same file. Check both jobs are green. If one fails, re-run only that job (`--skip-duplicate` makes it safe).
+6. Verify from a clean install: first **uninstall any local `WhoPrompted.whoprompted` build** (it is a different extension that registers the same commands),
+   then install `PrakashSewani.whoprompted` from the Marketplace (and the `.vsix` from Open VSX for a fork), and run "WhoPrompted: Manage agent hooks".
 7. Recovery: publish a fixed patch version to both registries and revert the bad change on `main` via PR.
    Unpublish/deprecate options on each registry are unverified: check them before relying on them.
 8. Move shipped issues to stage:released; set the phase back to build.

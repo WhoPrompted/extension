@@ -8,7 +8,11 @@ See which AI agent, model and session wrote each line of code, on hover in VS Co
 
 **Requires Node.js 18 or newer** on the machine where your agent runs: the capture hooks are a Node script. Without it WhoPrompted shows a message and sets up no hooks. Setup is automatic on macOS and Linux; on Windows the extension shows the manual steps below (automatic setup is planned).
 
-Not published yet. It will ship on the VS Code Marketplace and Open VSX.
+Install **WhoPrompted** (`PrakashSewani.whoprompted`) from the Extensions view in VS Code, from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=PrakashSewani.whoprompted), or from [Open VSX](https://open-vsx.org/extension/PrakashSewani/whoprompted) for VSCodium, Cursor and Windsurf (now Devin Desktop). Only VS Code is tested by the maintainer; the forks are best-effort.
+
+**Known limits**
+- Edits made by shell commands (`sed`, scripts, formatters) are not recorded: agents run those without an edit hook.
+- Windows setup is manual for now (automatic setup is planned, #7).
 
 From source: `npm ci && npm run package`, then `code --install-extension whoprompted-<version>.vsix`.
 

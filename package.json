@@ -3,7 +3,7 @@
   "displayName": "WhoPrompted",
   "description": "See which AI agent, model and session wrote each line of code. GitLens, but for agents.",
   "version": "0.0.1",
-  "publisher": "WhoPrompted",
+  "publisher": "PrakashSewani",
   "license": "MIT",
   "icon": "images/icon-256.png",
   "galleryBanner": {
