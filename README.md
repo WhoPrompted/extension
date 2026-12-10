@@ -21,7 +21,7 @@ From source: `npm ci && npm run package`, then `code --install-extension whoprom
 ## Usage
 
 Open a file in a git repository that holds Agent Trace records (committed in `.agent-trace/`, or captured on this machine and not yet committed).
-Hover a line an agent wrote to see the agent, model, short session ID and when, with a **Copy session ID** link for the full ID. The line your
+Hover a line an agent wrote to see the agent, model, session ID and when. On a Claude Code line, **Open session** resumes that session in a VS Code terminal (it needs the `claude` command-line tool; the Claude Code editor extension alone is not enough, and Windows is not supported yet). If the conversation is not on your machine (a teammate recorded it, or Claude Code removed it after its cleanup period), you get one message saying so and can copy the ID instead. Lines from other agents show a **Copy session ID** link. The line your
 cursor is on also gets a faint end-of-line note; turn it off with the setting `whoprompted.annotation.enabled`. Attribution follows
 the line's content, so it survives lines inserted above, moved or copied blocks (both copies show the agent), re-indenting, undo and a restart, and it shows
 on a teammate's clone after commit and pull. A line you change shows nothing; crediting it to you is planned (#15). A line also shows nothing if its record has no per-line hashes

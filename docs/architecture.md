@@ -21,7 +21,7 @@ Data flows one way: **agent hook → spool → git commit → trace packs → ex
      (aborted commit, reset, clean) they return to `pending/`. Duplicates are allowed; readers drop duplicate record ids.
 
    The spool is internal. Readers use the committed packs plus `pending/` and `inflight/`.
-3. **Extension** (`src/extension/`). Today: the read model, the hover and the end-of-line annotation ([ADR 0006](decisions/0006-show-only-hash-verified-ranges.md)).
+3. **Extension** (`src/extension/`). Today: the read model, the hover, the end-of-line annotation ([ADR 0006](decisions/0006-show-only-hash-verified-ranges.md)) and opening a Claude Code session from the hover (`session.ts`, [ADR 0010](decisions/0010-open-claude-code-session-in-terminal.md)).
    Onboarding ([ADR 0007](decisions/0007-onboarding-install-locations.md)) is built for Claude Code. Line following by content is built ([ADR 0008](decisions/0008-match-lines-by-content.md)). Still to come: hook status/remove/restore (#13), crediting human rewrites (#15).
    - `store.ts`: one in-memory index per repository (`Map<repo-relative path, entries>`), found by walking up from the document to `.git`
      (no git process). Sources: `<root>/.agent-trace/*.jsonl` (committed, untrusted: fields are type-checked and capped) and
@@ -66,6 +66,11 @@ Release: `.github/workflows/publish.yml` runs on a published GitHub release `v<v
   the clone's git config (`hook.whoprompted.*`, git 2.54+) or `.git/hooks/pre-commit` (older git, only when none exists and `core.hooksPath` is unset), `.gitignore`, `.gitattributes`.
 - Command `whoprompted.copySessionId`: registered in code only, not in the Command Palette. Its only effect is writing a session ID matching
   `^[A-Za-z0-9._:-]{1,128}$` to the clipboard. It is enabled (`isTrusted.enabledCommands`) on the hover's Markdown string alone; record text is escaped and never builds a link.
+- Command `whoprompted.openSession`: registered in code only. Argument: a session ID; it must be a UUID (checked again in the handler). Steps, in order: Windows shows a fallback message (until #7);
+  `<CLAUDE_CONFIG_DIR or ~/.claude>/projects/*/<id>.jsonl` must exist (names and existence only, the transcript is never read), else "not found on this machine"; `claude` must be found by `find()` in `node.ts`, else "not installed";
+  then `createTerminal({ shellPath: <absolute claude>, shellArgs: ['--resume', id], cwd: <repo root of the active document> })`. Never `sendText`; no shell parses the ID. Both messages offer "Copy session ID".
+  Known gap: an ID held by two or more other projects (none the current one) passes the check, and the CLI prints "No conversation found" in the terminal; no session starts.
+- Hover: exactly one command link, exactly one enabled command. A `claude-code` record with a UUID session shows `Open session` (enables `whoprompted.openSession`, full ID in the text); any other valid ID shows `Copy session ID`; anything else shows no link ([ADR 0010](decisions/0010-open-claude-code-session-in-terminal.md), amends 0006).
 - Setting `whoprompted.annotation.enabled` (boolean, default `true`): the end-of-line annotation. Hover is not affected. Takes effect without reload.
 - Read sources of the extension: `.agent-trace/*.jsonl` (versions `0.1` and `0.1.0`), `<git-dir>/whoprompted/pending/*.json`, `<git-dir>/whoprompted/inflight/*/*.json`. It never writes to them.
 
@@ -73,6 +78,7 @@ Release: `.github/workflows/publish.yml` runs on a published GitHub release `v<v
 - No data leaves the machine; no network calls anywhere.
 - Hooks never add tokens to an agent's context and never block an edit.
 - No config file is changed without the user's approval, a preview and a backup.
+- The extension starts `claude` only on a user click on "Open session", through a terminal with the session ID as an argument and no shell. WhoPrompted itself sends nothing; the resumed conversation is Claude Code's own traffic.
 - Onboarding makes no network calls. Its only processes are `node --version` and `git` (never `git` on Windows, which could resolve a repo-shipped `git.exe`); no agent process is started. Repository files (`.gitignore`, `.gitattributes`, `.claude/settings.local.json`) are never written if they or a parent folder are symlinks or resolve outside the repo; manual steps are shown instead. User-scope symlinks (dotfile managers) are followed and the preview names the target. The extension declares no support for untrusted workspaces (off in Restricted Mode).
 
 ## Decisions
