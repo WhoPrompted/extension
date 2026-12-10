@@ -82,7 +82,7 @@ function lookup(store: Store, doc: vscode.TextDocument, line: number): Entry | u
   const rel = relative(repo.root, doc.uri.fsPath).split('\\').join('/');
   const entries = repo.index.get(rel) ?? [];
   const big = doc.lineCount > MAX_MATCH_LINES;
-  const found = (big ? [] : matchLines(doc, entries)[line] ?? []).map((c) => c.e);
+  const found = (big ? [] : (matchLines(doc, entries)[line] ?? [])).map((c) => c.e);
   found.push(...entries.filter((e) => (big || !e.lines) && e.start <= line + 1 && line + 1 <= e.end && matches(doc, e)));
   const hit = found.reduce<Entry | undefined>((a, b) => (!a || b.ms > a.ms ? b : a), undefined);
   return hit?.ai ? hit : undefined;
@@ -102,7 +102,13 @@ function model(e: Entry): string {
 function ago(ms: number): string {
   const rtf = new Intl.RelativeTimeFormat(vscode.env.language, { numeric: 'auto' });
   const s = (ms - Date.now()) / 1000;
-  const units: [Intl.RelativeTimeFormatUnit, number][] = [['year', 31536000], ['month', 2592000], ['day', 86400], ['hour', 3600], ['minute', 60]];
+  const units: [Intl.RelativeTimeFormatUnit, number][] = [
+    ['year', 31536000],
+    ['month', 2592000],
+    ['day', 86400],
+    ['hour', 3600],
+    ['minute', 60],
+  ];
   for (const [u, n] of units) if (Math.abs(s) >= n) return rtf.format(Math.round(s / n), u);
   return rtf.format(Math.round(s), 'second');
 }
@@ -143,12 +149,15 @@ export function register(store: Store, context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand(COPY_COMMAND, (id: unknown) => {
       if (typeof id === 'string' && SESSION_ID.test(id)) void vscode.env.clipboard.writeText(id);
     }),
-    vscode.languages.registerHoverProvider({ scheme: 'file' }, {
-      provideHover(doc, pos) {
-        const e = lookup(store, doc, pos.line);
-        return e && new vscode.Hover(hoverFor(e));
+    vscode.languages.registerHoverProvider(
+      { scheme: 'file' },
+      {
+        provideHover(doc, pos) {
+          const e = lookup(store, doc, pos.line);
+          return e && new vscode.Hover(hoverFor(e));
+        },
       },
-    }),
+    ),
     store.onDidChange(annotate),
     vscode.window.onDidChangeTextEditorSelection(annotate),
     vscode.window.onDidChangeActiveTextEditor(annotate),

@@ -12,17 +12,23 @@ export interface NodeInfo {
 }
 
 const win = process.platform === 'win32';
-const num = (v: string) => v.replace(/^v/, '').split('.').map((n) => parseInt(n, 10) || 0);
+const num = (v: string) =>
+  v
+    .replace(/^v/, '')
+    .split('.')
+    .map((n) => parseInt(n, 10) || 0);
 const newestFirst = (a: string, b: string) => {
   const x = num(a);
   const y = num(b);
-  return (y[0] - x[0]) || (y[1] - x[1]) || (y[2] - x[2]);
+  return y[0] - x[0] || y[1] - x[1] || y[2] - x[2];
 };
 
 // <base>/<version>/<suffix> for every version folder, newest first (nvm, fnm).
 function versioned(base: string, suffix: string): string[] {
   try {
-    return readdirSync(base).sort(newestFirst).map((v) => join(base, v, suffix));
+    return readdirSync(base)
+      .sort(newestFirst)
+      .map((v) => join(base, v, suffix));
   } catch {
     return [];
   }
@@ -55,9 +61,7 @@ export function find(name: string): string | undefined {
 }
 
 export const versionOf = (path: string) =>
-  new Promise<string | undefined>((resolve) =>
-    execFile(path, ['--version'], { timeout: 5000, windowsHide: true }, (err, out) => resolve(err ? undefined : out.trim())),
-  );
+  new Promise<string | undefined>((resolve) => execFile(path, ['--version'], { timeout: 5000, windowsHide: true }, (err, out) => resolve(err ? undefined : out.trim())));
 
 export async function findNode(): Promise<NodeInfo | undefined> {
   const seen = new Set<string>();

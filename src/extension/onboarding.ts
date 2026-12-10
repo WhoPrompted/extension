@@ -5,8 +5,28 @@ import { basename, isAbsolute, join, relative } from 'node:path';
 import * as vscode from 'vscode';
 import { findRepo } from '../hooks/repo';
 import {
-  applyChanges, BACKUPS, claudeFiles, claudeHasHook, HOOK_HOME, isGitConfig, isWindows, type Item, planClaude, planRemove, planRestore, planSharing,
-  type Plan, readIndex, readText, recordEditor, type Repo, repoInfo, type Scope, status, syncHook, windowsPlan,
+  applyChanges,
+  BACKUPS,
+  claudeFiles,
+  claudeHasHook,
+  HOOK_HOME,
+  isGitConfig,
+  isWindows,
+  type Item,
+  planClaude,
+  planRemove,
+  planRestore,
+  planSharing,
+  type Plan,
+  readIndex,
+  readText,
+  recordEditor,
+  type Repo,
+  repoInfo,
+  type Scope,
+  status,
+  syncHook,
+  windowsPlan,
   outside,
 } from './install';
 import { find, findNode, MIN_NODE, type NodeInfo } from './node';
@@ -30,8 +50,7 @@ const AGENTS = [
   { name: 'GitHub Copilot', supported: false, cli: 'copilot', ext: 'github.copilot-chat' },
 ];
 // Files and PATH only: no agent process is started.
-const detect = () =>
-  AGENTS.filter((a) => (a.cli && find(a.cli)) || (a.dir && existsSync(join(homedir(), a.dir))) || (a.ext && vscode.extensions.getExtension(a.ext)));
+const detect = () => AGENTS.filter((a) => (a.cli && find(a.cli)) || (a.dir && existsSync(join(homedir(), a.dir))) || (a.ext && vscode.extensions.getExtension(a.ext)));
 
 // ---- preview ----
 
@@ -138,7 +157,10 @@ async function runOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo): Prom
   let sharing = false;
   if (repo) {
     const s = await pick(
-      [{ label: 'Yes, set up sharing', description: 'git commit hook for this clone + .gitignore and .gitattributes lines you will commit', value: true }, { label: 'No', value: false }],
+      [
+        { label: 'Yes, set up sharing', description: 'git commit hook for this clone + .gitignore and .gitattributes lines you will commit', value: true },
+        { label: 'No', value: false },
+      ],
       `Share captured records with commits in ${basename(repo.root)}?`,
     );
     if (!s) return;
@@ -174,11 +196,7 @@ async function offerSharing(ctx: vscode.ExtensionContext, node: NodeInfo): Promi
 }
 
 async function offerOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo): Promise<void> {
-  const a = await vscode.window.showInformationMessage(
-    'WhoPrompted can set up capture for your AI coding agents. Every change is shown and backed up before it is applied.',
-    'Set up',
-    'Not now',
-  );
+  const a = await vscode.window.showInformationMessage('WhoPrompted can set up capture for your AI coding agents. Every change is shown and backed up before it is applied.', 'Set up', 'Not now');
   if (a === 'Set up') await runOnboarding(ctx, node);
 }
 
@@ -199,7 +217,13 @@ type ActItem = vscode.QuickPickItem & { act?: Act };
 // The status view reads a Node path out of hook commands, some of them in repository files. It runs that path (`node --version`) only in a
 // trusted workspace, and only if it is absolute and outside every workspace folder and repository, where a clone cannot have put a file.
 function mayRun(repo: Repo | undefined) {
-  const real = (p: string) => { try { return realpathSync(p); } catch { return p; } };
+  const real = (p: string) => {
+    try {
+      return realpathSync(p);
+    } catch {
+      return p;
+    }
+  };
   const roots = [...(vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath), ...(repo ? [repo.root] : [])].map(real);
   return (node: string) => {
     if (!vscode.workspace.isTrusted || !isAbsolute(node)) return false;
@@ -217,7 +241,10 @@ async function removeFlow(ctx: vscode.ExtensionContext, repo: Repo | undefined):
   const items = found.map((s) => ({ label: s.label, description: s.state, detail: s.detail, id: s.id, picked: true }));
   const chosen = await vscode.window.showQuickPick(items, { title: 'Remove which WhoPrompted hooks?', canPickMany: true });
   if (!chosen?.length) return;
-  const plan = await planRemove(chosen.map((c) => c.id as Item), repo);
+  const plan = await planRemove(
+    chosen.map((c) => c.id as Item),
+    repo,
+  );
   if (!plan.changes.length && !plan.manual.length) return void vscode.window.showInformationMessage('WhoPrompted: nothing to remove here.');
   await execute(ctx, plan, false);
 }
