@@ -14,11 +14,11 @@
     "coverage": "npm run coverage"
   },
   "release": {
-    "compile": "",
-    "typecheck": "",
-    "lint": "",
-    "format": "",
-    "test": "",
-    "audit": ""
+    "compile": "npm run build",
+    "typecheck": "npm run typecheck",
+    "lint": "npm run lint",
+    "format": "npm run format:check",
+    "test": "npm test",
+    "audit": "npm audit --omit=dev"
   }
 }

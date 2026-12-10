@@ -4,3 +4,31 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 The release PR updates this file (see the `release-procedure` skill).
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-10
+
+First public release. WhoPrompted shows which AI agent wrote a line of code, which model, and which session, right in the editor.
+
+### Added
+- Capture of Claude Code edits as [Agent Trace](https://agent-trace.dev) records, written by a hook as the agent edits (#2).
+- Hover on an agent-written line shows the agent, model, session ID and when; the line under your cursor also gets a faint end-of-line note (setting `whoprompted.annotation.enabled`) (#3).
+- Attribution follows the line's content, so it survives lines inserted above, moved or copied blocks, re-indenting, undo and a restart, and it shows on a teammate's clone after commit and pull (#5).
+- **Open session** in the hover resumes the Claude Code session in a VS Code terminal (needs the `claude` command-line tool) (#11).
+- Onboarding finds your agents and sets up capture for all projects or one repository. Every change is shown as a diff first and nothing is written until you click Apply (#4).
+- **WhoPrompted: Manage agent hooks** shows the status of the hooks and can Remove or Restore them. Uninstalling the extension removes its hooks at the next editor start (#13).
+- Published to the VS Code Marketplace and Open VSX as `PrakashSewani.whoprompted` (#8).
+
+### Fixed
+- Backup copies of same-named files no longer collide, so uninstall and Remove clean up every clone (#25).
+- On Windows the share step runs git only by absolute path, never a `git.exe` from the repository root (#36).
+- The store listing and README now describe v1 correctly: Claude Code only (#28).
+
+### Known limits
+- Edits made by shell commands (`sed`, scripts, formatters) are not recorded.
+- Windows setup is manual for now (#7).
+- v1 supports Claude Code only; other agents are not recorded.
+- Code written before you set up capture shows no agent.
+- A record with more than about 6,850 separate ranges is dropped (#26).
+
+[Unreleased]: https://github.com/WhoPrompted/extension/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/WhoPrompted/extension/releases/tag/v1.0.0

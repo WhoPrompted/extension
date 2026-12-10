@@ -2,45 +2,46 @@
 
 > Owned by the `release-train-engineer`. Updated as work lands. The GitHub `stage:` labels are the source of truth; this is the readable summary.
 
-- **Phase:** harden
+- **Phase:** release
 - **Stack:** TypeScript VS Code extension + Node hook ([ADR 0002](decisions/0002-stack.md))
 - **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
-Harden pass for v1 done (2026-12-10) in PR #27 (`chore/harden-v1`): QA, security and docs, see *Last hardening report*. The v1 scope (#2 to #5, #8, #11, #13) is merged into `dev` and carries `stage:hardening`. PR #27 is merged and #28 is closed. The two v1 findings that block the release have fixes in review: #36 in PR #37 and #25 in PR #38.
+Release 1.0.0 (`major`, the first public release). The release PR `chore/release-1.0.0` into `dev` bumps `package.json` and `package-lock.json`, writes the `CHANGELOG.md` entry and fills `.claude/checks.json -> release`. The `dev` -> `main` promotion PR follows once it is merged. Shipped: #2 to #5, #8, #11, #13, and the hardening fixes #25, #28, #36 (all merged into `dev`, `stage:hardening` until the release is published).
 
-#9 (product website, code in the private website repo) is done. WhoPrompted/website#4 is merged into the website's `dev`, and #9 is closed. website#2 and #3 are closed; #4 supersedes them. The site deploys only on release day: the deploy refuses while the hover screenshot is a placeholder or either store listing is missing.
+#9 (product website, code in the private website repo) is done. The site deploys only on release day: the deploy refuses while the hover screenshot is a placeholder or either store listing is missing.
 
 ## Queue (ordered)
-1. #36 Windows share step can run a `git.exe` from the repo root (`type:security`, `sev:medium`, v1): `stage:building`, PR #37.
-2. #25 Backup-name collision makes uninstall and Remove skip clones (`type:bug`, `sev:medium`, v1): `stage:building`, PR #38.
-3. `/release` (G4) once both are merged.
+1. Merge the release PR into `dev` (human).
+2. Promotion PR `dev` -> `main` (merge commit), declaring the 1.0.0 bump (human merges).
+3. Create the GitHub release `v1.0.0` on `main`; that starts `.github/workflows/publish.yml`.
 
-Not queued: v1.1 findings #26, #32, #33, #34, #35, and v1.1 ideas #6, #7, #15, #18, #23. v1.2: #17. v2: #30, #31. All `stage:idea`.
+Not queued: v1.1 findings #26, #32, #33, #34, #35 (accepted risks, listed in the changelog and `docs/security.md`), and v1.1 ideas #6, #7, #15, #18, #23. v1.2: #17. v2: #30, #31. All `stage:idea`.
 
-WIP: 2 of 2 in `stage:building`.
+WIP: 0 in `stage:building`.
 
 ## Blocked
-- Release (G4): waits for PR #37 (#36) and PR #38 (#25). Security recommended `block` until #36 is fixed.
+Nothing. Both release blockers (#36, #25) are fixed and merged. G4 (`/release major`) was run on 2026-12-10.
 
 ## Handoff
-Next: `/review 36` and `/review 25`, merge PR #37 and PR #38 into `dev` (they merge cleanly in either order), then `/release`.
+Next, in order (the human):
+1. Merge the release PR (`chore/release-1.0.0` into `dev`; squash is fine).
+2. Merge the promotion PR `dev` -> `main` with a **merge commit** (not squash, or `dev` and `main` diverge).
+3. Create the GitHub release `v1.0.0` targeting `main` (`gh release create v1.0.0 --target main --title v1.0.0 --notes-file <the 1.0.0 changelog entry>`). Publishing it starts `publish.yml`: one job builds the `.vsix`, then `marketplace` and `openvsx` publish that file. Check both jobs are green; re-run only a failed one (`--skip-duplicate` makes that safe).
+4. Verify from a clean install: uninstall any local `WhoPrompted.whoprompted` build first, install `PrakashSewani.whoprompted` from the Marketplace (and the Open VSX build in a fork), run "WhoPrompted: Manage agent hooks".
+5. Release day for #9: the hover screenshot, the Cloudflare token and the website repo secrets, then deploy the website.
+6. Then DevOps/Release moves shipped issues to `stage:released`, replaces the DRAFT in the `release-procedure` skill with what actually worked, and the phase goes back to `build`.
 
-Before the release, check by hand in an Extension Development Host. These flows have no automated test (ADR 0012):
+Manual checks with no automated test (ADR 0012); run them in an Extension Development Host before step 3 if not done:
 - #3: a new edit shows within about 1 s in a repo whose `.git/whoprompted` did not exist yet, and in a worktree.
 - #4: onboarding offer, Node-missing message, scope and sharing pickers, diff tabs, Apply, and a second run that reports nothing to change.
-- #5: the `TESTING.md` checklist in the sibling `../playground` repo (real multi-session, multi-model records).
-- #11: hover a Claude Code line with a local session and click Open session. The terminal resumes it in the repo root. A record whose ID has no transcript shows "not found on this machine". With `claude` off PATH it shows "not installed".
-- #13: Manage agent hooks (status, Remove and Restore diffs). Then uninstall the extension and restart the editor to see the hooks go. VS Code runs `vscode:uninstall` only at the next start, and only when no version is left.
+- #5: the `TESTING.md` checklist in `../playground`.
+- #11: hover a Claude Code line with a local session and click Open session; a record with no transcript shows "not found on this machine"; with `claude` off PATH it shows "not installed".
+- #13: Manage agent hooks (status, Remove and Restore diffs), then uninstall the extension and restart the editor to see the hooks go.
 
-Prerequisites for #8 (P1 to P3 in `.claude/skills/release-procedure/SKILL.md`): the Open VSX namespace `PrakashSewani` exists. It stays unverified until the claim EclipseFdn/open-vsx.org#17039 is granted. The `VSCE_PAT` and `OVSX_PAT` repo secrets are set. Uninstall any local `WhoPrompted.whoprompted` build before testing the published one.
+Prerequisites for #8 (P1 to P3 in `.claude/skills/release-procedure/SKILL.md`): the Open VSX namespace `PrakashSewani` exists and stays unverified until EclipseFdn/open-vsx.org#17039 is granted. The `VSCE_PAT` and `OVSX_PAT` repo secrets are set.
 
-Release day for #9: the human's hover screenshot, plus the Cloudflare token and the website repo secrets.
-
-For `/release`:
-- `.claude/checks.json -> release` is still empty, so only the secret scan runs.
-- CHANGELOG `[Unreleased]` is empty; the release PR writes it.
-- `vsce package` points README images at `raw/HEAD`, which is `dev`.
+Release checks: `.claude/checks.json -> release` now runs build, typecheck, lint, format, test and `npm audit --omit=dev` plus the secret scan. The audit is the production-dependency audit on purpose: the two open Dependabot alerts (#34) are dev-only and unreachable, so a full audit would fail on them. `vsce package` points README images at `raw/HEAD`, which is `dev`.
 
 ## Last hardening report
 QA (2026-12-10). Tooling: ADR 0012 (`node:test` on an esbuild bundle, ESLint + typescript-eslint, Prettier). `node .claude/hooks/run-checks.mjs harden` passes on Node 26 and on Node 22.24; also run with a `git` shim reporting 2.43 (CI-like, pre-2.54 hook form).
