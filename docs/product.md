@@ -17,7 +17,7 @@ the session that wrote a confusing block, compare code quality across models, or
 The guiding principle: instead of debugging the code, you debug the session that generated it. A line therefore keeps pointing at the agent and session that produced it until a person changes it.
 
 ## Goals
-- Hover shows agent, model, session ID and relative time for any agent-written line, plus a faint end-of-line annotation.
+- Hover shows agent, model, session ID and relative time for any agent-written line, plus a faint end-of-line annotation. On a Claude Code line the hover's action is **Open session**: it resumes that session in a VS Code terminal with the Claude Code command-line tool (the `claude` command; the editor extension alone is not enough). If the session's conversation is not on this machine (recorded elsewhere, or removed by Claude Code's cleanup) or `claude` is not installed, one message says so and offers to copy the ID. Other agents keep **Copy session ID** ([ADR 0010](decisions/0010-open-claude-code-session-in-terminal.md)). Not on Windows until #7.
 - Capture works whether the agent runs inside VS Code or in a terminal with VS Code closed.
 - One-click onboarding: detect installed agents, preview and back up each config change, install hooks only after approval
   (user scope or this repo only). It ships for Claude Code first and grows agent by agent as each capture adapter lands. Node.js 18+ is required
@@ -62,7 +62,7 @@ Decided in [ADR 0003](decisions/0003-trace-store-in-repository.md) and [ADR 0004
 - Hook runtime: decided in ADR 0002 (Node script); Node.js 18+ is required ([ADR 0007](decisions/0007-onboarding-install-locations.md)). The Windows and no-Node spikes (#7) gate automatic Windows setup and any no-Node fallback.
 - Model source for Copilot, Devin, Amp, Cline, Kiro (needs hands-on tests).
 - Shell-command edits (`sed`, scripts, formatters) bypass edit hooks and are not recorded yet: accept the gap or diff the tree at `Stop`. Still open.
-- Which agents support "open session" from the hover: Claude Code first, in v1 (#11); other agents keep "Copy session ID" until decided per agent.
+- Which other agents support "open session" from the hover: Claude Code is done (#11, terminal only; an editor-panel path for people with only the Claude Code extension is a possible v1.1 idea); other agents keep "Copy session ID" until decided per agent.
 - Marketplace and Open VSX name availability: decided (2026-12-10). `whoprompted` is free on both stores; published as `PrakashSewani.whoprompted` ([ADR 0009](decisions/0009-publish-identity-and-release-workflow.md)).
 
 ## Companion website

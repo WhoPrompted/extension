@@ -3,6 +3,7 @@ import { relative } from 'node:path';
 import * as vscode from 'vscode';
 import { hash, isStrong, lineHash } from '../hooks/spool';
 import { resolveTurn } from '../hooks/transcript';
+import { OPEN_COMMAND, UUID } from './session';
 import type { Entry, Store } from './store';
 
 export const COPY_COMMAND = 'whoprompted.copySessionId';
@@ -106,14 +107,18 @@ function ago(ms: number): string {
   return rtf.format(Math.round(s), 'second');
 }
 
-// Record text is untrusted: appendText escapes it, the link label is fixed, and only COPY_COMMAND is enabled (ADR 0006).
+// Record text is untrusted: appendText escapes it, the link label is fixed, and exactly one command is enabled:
+// Open session (Claude Code, UUID session) or Copy session ID (ADR 0006, 0010).
 function hoverFor(e: Entry): vscode.MarkdownString {
   const md = new vscode.MarkdownString();
   md.supportHtml = false;
-  md.isTrusted = { enabledCommands: [COPY_COMMAND] };
-  md.appendText([agentName(e.tool), model(e), ...(e.session ? [`session ${e.session.slice(0, 8)}`] : []), ago(e.ms)].join(' · '));
-  if (e.session && SESSION_ID.test(e.session))
-    md.appendMarkdown(`\n\n[Copy session ID](command:${COPY_COMMAND}?${encodeURIComponent(JSON.stringify([e.session]))})`);
+  const open = e.tool === 'claude-code' && !!e.session && UUID.test(e.session);
+  md.appendText([agentName(e.tool), model(e), ...(e.session ? [`session ${open ? e.session : e.session.slice(0, 8)}`] : []), ago(e.ms)].join(' · '));
+  const command = open ? OPEN_COMMAND : COPY_COMMAND;
+  if (e.session && (open || SESSION_ID.test(e.session))) {
+    md.isTrusted = { enabledCommands: [command] };
+    md.appendMarkdown(`\n\n[${open ? 'Open session' : 'Copy session ID'}](command:${command}?${encodeURIComponent(JSON.stringify([e.session]))})`);
+  }
   return md;
 }
 
