@@ -27,8 +27,8 @@
   "contributes": {
     "commands": [
       {
-        "command": "whoprompted.hello",
-        "title": "WhoPrompted: Show status"
+        "command": "whoprompted.manageHooks",
+        "title": "WhoPrompted: Manage agent hooks"
       }
     ],
     "configuration": {
