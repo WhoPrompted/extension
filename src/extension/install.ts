@@ -153,6 +153,7 @@ export async function planClaude(node: string, scope: Scope, repo?: Repo): Promi
   const refuse = (why: string) => (plan.manual.push(claudeManual(file, why, command)), plan);
   try {
     if (!safeNode(node)) return refuse('the Node.js path has characters a shell line cannot hold safely');
+    let exclude: Change | undefined; // offered only once the settings file itself passes every check below
     if (scope === 'repo') {
       if ((await git(repo!.root, 'ls-files', '--error-unmatch', '--', LOCAL_SETTINGS)).ok) {
         return refuse('git tracks this file, so teammates without WhoPrompted would get the hook');
@@ -160,7 +161,7 @@ export async function planClaude(node: string, scope: Scope, repo?: Repo): Promi
       if (!(await git(repo!.root, 'check-ignore', '-q', '--', LOCAL_SETTINGS)).ok) {
         const ex = await gitPath(repo!.root, 'info/exclude');
         const exBefore = await read(ex);
-        plan.changes.push({ label: `Keep ${LOCAL_SETTINGS} out of git (info/exclude, not committed)`, file: ex, before: exBefore, after: addLine(exBefore, '/' + LOCAL_SETTINGS) });
+        exclude = { label: `Keep ${LOCAL_SETTINGS} out of git (info/exclude, not committed)`, file: ex, before: exBefore, after: addLine(exBefore, '/' + LOCAL_SETTINGS) };
       }
     }
     if (scope === 'repo' && (await escapesRepo(repo!.root, file))) return refuse(symlinkWhy);
@@ -181,6 +182,7 @@ export async function planClaude(node: string, scope: Scope, repo?: Repo): Promi
       return refuse('its "hooks" section has an unexpected shape');
     }
     const list: unknown[] = (data.hooks.PostToolUse ??= []);
+    if (exclude) plan.changes.push(exclude);
     if (list.some(hasOurs)) return plan; // already set up
     list.push(entry(command));
     // A user-scope symlink (dotfile manager) is followed on write; the preview says where it leads.

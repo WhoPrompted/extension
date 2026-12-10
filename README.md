@@ -6,7 +6,7 @@ See which AI agent, model and session wrote each line of code, on hover in VS Co
 
 ## Install
 
-**Requires Node.js 18 or newer** on the machine where your agent runs: the capture hooks are a Node script. Without it WhoPrompted shows a message and installs nothing. Setup is automatic on macOS and Linux; on Windows the extension shows the manual steps below (automatic setup is planned).
+**Requires Node.js 18 or newer** on the machine where your agent runs: the capture hooks are a Node script. Without it WhoPrompted shows a message and sets up no hooks. Setup is automatic on macOS and Linux; on Windows the extension shows the manual steps below (automatic setup is planned).
 
 Not published yet. It will ship on the VS Code Marketplace and Open VSX.
 
@@ -23,7 +23,7 @@ no longer matches what the record describes (you edited it, or it has unsaved ch
 
 On first start (and any time via the Command Palette: **WhoPrompted: Manage agent hooks**) the extension finds your agents, asks whether capture should run
 for all projects or this repository only, and offers to set up sharing for the current repository. It shows every change as a diff first, and writes
-nothing until you click Apply. Files it changes are backed up to `~/.whoprompted/backups/` before (with an `index.json` log), and writes are atomic. It never edits a settings file
+nothing until you click Apply. The one exception is the extension's own copy of `hook.js` and its `version` file in `~/.whoprompted/` (macOS and Linux), which it keeps current on every start; no setting, hook or repository file is touched before Apply. Files it changes are backed up to `~/.whoprompted/backups/` before (with an `index.json` log), and writes are atomic. It never edits a settings file
 that git tracks, a husky/lefthook/pre-commit-framework file, or anything it cannot parse; in those cases it shows manual steps instead. Hooks run from a copy of
 `hook.js` in `~/.whoprompted/`, which the extension keeps current, so updating the extension never breaks them. Only Claude Code is supported so far.
 
@@ -31,7 +31,7 @@ that git tracks, a husky/lefthook/pre-commit-framework file, or anything it cann
 
 Capture records which lines Claude Code wrote, with its model and session, as [Agent Trace](https://agent-trace.dev) records. It prints nothing,
 adds nothing to the agent's context and makes no network calls. Two parts: a Claude Code hook that records each edit, and a git hook that
-shares the records with your commits. Both use `hook.js`; below, `/abs/path/to/hook.js` is its absolute path (`~/.whoprompted/hook.js` once the extension has run, or `dist/hook.js` after `npm ci && npm run build`).
+shares the records with your commits. Both use `hook.js`; below, `/abs/path/to/hook.js` is its absolute path: `~/.whoprompted/hook.js` on macOS and Linux once the extension has run, or `dist/hook.js` after `npm ci && npm run build`. **On Windows** nothing is copied to `~/.whoprompted/`: use the `dist/hook.js` inside the installed extension's folder (the "Set up" steps the extension shows name the exact path). That path changes when the extension updates, so update the hook entries after each update.
 
 **1. Claude Code hook (per user).** Add to `~/.claude/settings.json` or the repo's `.claude/settings.local.json`. Do not put it in committed
 project settings: teammates without WhoPrompted would get a failing hook.
