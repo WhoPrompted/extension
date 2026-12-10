@@ -76,13 +76,14 @@ async function escapesRepo(root: string, file: string): Promise<boolean> {
       throw e;
     }
   }
-  const rel = relative(await realpath(root), await realpath(file));
-  return rel.startsWith('..') || isAbsolute(rel);
+  return outside(relative(await realpath(root), await realpath(file)));
 }
+// A relative() result that leaves its base. Not startsWith('..'): a folder named `..x` is still inside.
+export const outside = (rel: string) => rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel);
 // True if `file`, or a folder above it, is a symlink. Folders from the home folder down (or from the root, for a file outside home): the
 // system's own links above that (/var, /home) are not ours to judge. A failure to look counts as a symlink.
 export async function behindSymlink(file: string): Promise<boolean> {
-  const start = relative(homedir(), file).startsWith('..') ? parse(file).root : homedir();
+  const start = outside(relative(homedir(), file)) ? parse(file).root : homedir();
   let cur = start;
   for (const part of relative(start, file).split(sep)) {
     cur = join(cur, part);

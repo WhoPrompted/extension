@@ -7,6 +7,7 @@ import { findRepo } from '../hooks/repo';
 import {
   applyChanges, BACKUPS, claudeFiles, claudeHasHook, HOOK_HOME, isGitConfig, isWindows, type Item, planClaude, planRemove, planRestore, planSharing,
   type Plan, readIndex, readText, recordEditor, type Repo, repoInfo, type Scope, status, syncHook, windowsPlan,
+  outside,
 } from './install';
 import { find, findNode, MIN_NODE, type NodeInfo } from './node';
 
@@ -202,7 +203,7 @@ function mayRun(repo: Repo | undefined) {
   return (node: string) => {
     if (!vscode.workspace.isTrusted || !isAbsolute(node)) return false;
     const n = real(node);
-    return roots.every((r) => relative(r, n).startsWith('..') || isAbsolute(relative(r, n)));
+    return roots.every((r) => outside(relative(r, n)));
   };
 }
 
