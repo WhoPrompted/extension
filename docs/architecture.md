@@ -57,7 +57,7 @@ See [ADR 0002](decisions/0002-stack.md). TypeScript 6.0.3, esbuild 0.28.2, `engi
 | `npm run format:check` / `npm run format` | Prettier check / write |
 | `npm run package` | `vsce package --no-dependencies` → one universal `.vsix` |
 
-Release: `.github/workflows/publish.yml` runs on a published GitHub release `v<version>` whose commit is on `main`. It packages one `.vsix`, then two independent jobs publish that same file to the VS Code Marketplace (`VSCE_PAT`) and Open VSX (`OVSX_PAT`), both with `--skip-duplicate`. Identity `PrakashSewani.whoprompted`: [ADR 0009](decisions/0009-publish-identity-and-release-workflow.md).
+Release: `.github/workflows/publish.yml` runs on a published GitHub release `v<version>` whose commit is on `main`. It packages one `.vsix`, then two independent jobs publish that same file to the VS Code Marketplace (`VSCE_PAT`) and Open VSX (`OVSX_PAT`), both with `--skip-duplicate`. Until Open VSX grants the `PrakashSewani` namespace (EclipseFdn/open-vsx.org#17039), the `openvsx` job fails by design; `marketplace` is unaffected. Identity `PrakashSewani.whoprompted`: [ADR 0009](decisions/0009-publish-identity-and-release-workflow.md).
 
 ## Contracts
 - Capture: `node dist/hook.js`, JSON event on stdin; prints nothing to stdout or stderr; always exits 0; under 50 ms.
