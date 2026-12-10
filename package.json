@@ -51,16 +51,23 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint src scripts eslint.config.mjs",
+    "format": "prettier --write src scripts eslint.config.mjs",
+    "format:check": "prettier --check src scripts eslint.config.mjs",
     "package": "vsce package --no-dependencies",
     "vscode:prepublish": "npm run build",
     "vscode:uninstall": "node ./dist/uninstall.js"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@types/node": "22.20.7",
     "@types/vscode": "1.108.0",
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
+    "eslint": "10.16.0",
     "ovsx": "1.4.0",
-    "typescript": "6.0.3"
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0"
   }
 }

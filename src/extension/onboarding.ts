@@ -153,6 +153,7 @@ async function runOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo): Prom
   }
   const plans = await Promise.all([scope ? planClaude(node.path, scope, repo) : undefined, sharing && repo ? planSharing(node.path, repo) : undefined]);
   const plan: Plan = { changes: [], manual: [] };
+  // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- comma expression, kept as written
   for (const p of plans) if (p) (plan.changes.push(...p.changes), plan.manual.push(...p.manual));
   await execute(ctx, plan);
 }
