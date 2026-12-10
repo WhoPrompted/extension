@@ -14,6 +14,19 @@ Thanks for helping. This project is MIT-licensed with **no CLA**: by contributin
 - Maintainers may be using an AI-assisted workflow described in `AGENTS.md`; the same expectations apply to everyone.
 - Never commit secrets. A local `secret-scan` hook runs for contributors using Claude Code; CI also checks.
 
+## Running the checks
+Needs Node 22 or newer and `git` on your `PATH`. `npm ci` first. CI runs `node .claude/hooks/run-checks.mjs`, which runs the commands for the current phase from `.claude/checks.json`.
+
+| Command | What it does |
+|---|---|
+| `npm run build` / `npm run typecheck` | Bundle `dist/` / type-check `src` and `test` |
+| `npm test` | Build, then run all tests (`node:test`; see [ADR 0012](docs/decisions/0012-test-and-lint-tooling.md)) |
+| `npm run coverage` | Same, with Node's coverage report for `src/` |
+| `npm run lint` | ESLint |
+| `npm run format` / `npm run format:check` | Prettier, write / check |
+
+Tests are hermetic: `test/setup.ts` points `HOME` and git's config at a temp folder before anything loads, and the end-to-end tests run the built `dist/hook.js` and `dist/uninstall.js` against temp repositories. Never point a test at your real home folder. The hover and onboarding screens are checked by hand in an Extension Development Host (checklist in `docs/status.md`).
+
 ## Reporting security issues
 Do **not** open a public issue. See [SECURITY.md](SECURITY.md).
 

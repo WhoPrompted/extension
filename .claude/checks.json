@@ -6,12 +6,12 @@
     "typecheck": "npm run typecheck"
   },
   "harden": {
-    "compile": "",
-    "typecheck": "",
-    "lint": "",
-    "format": "",
-    "test": "",
-    "coverage": ""
+    "compile": "npm run build",
+    "typecheck": "npm run typecheck",
+    "lint": "npm run lint",
+    "format": "npm run format:check",
+    "test": "npm test",
+    "coverage": "npm run coverage"
   },
   "release": {
     "compile": "",

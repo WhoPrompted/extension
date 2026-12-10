@@ -31,7 +31,7 @@ Data flows one way: **agent hook → spool → git commit → trace packs → ex
      (cached) it hashes every buffer line the same way and looks it up among the file's record line hashes. A strong line (a letter or digit) matches anywhere in the file;
      a weak line (blank, `}`) matches only as the next or previous line of a matched line of the same range, in order. Records without `line_hashes` keep the
      whole-range check: the range's `sha256:` `content_hash` must equal the hash of the same lines in the open buffer at the recorded position ([ADR 0006](decisions/0006-show-only-hash-verified-ranges.md)).
-     The newest matching record wins and is shown only for `ai` contributors. Measured cost of matching a whole file (Node, per document version): about 12 ms at 10,000 lines, about 70 ms at 100,000. Files over 50,000 lines (`MAX_MATCH_LINES`) skip per-line matching and use the whole-range check for every record. The hover shows agent, model, short session ID and relative time;
+     The newest matching record wins and is shown only for `ai` contributors. Measured cost of matching a whole file (Node 26, per document version, 2026-12-10): about 6 ms at 10,000 lines and 34 ms at 50,000, the cap; it grows linearly, so about 70 ms at 100,000 if it were not capped. Files over 50,000 lines (`MAX_MATCH_LINES`) skip per-line matching and use the whole-range check for every record. The hover shows agent, model, short session ID and relative time;
      a spool record's model is read from the session transcript at hover time (`src/hooks/transcript.ts`, shared with share), else "model unknown".
      The annotation shows the same without the model, on the cursor line only.
    - `node.ts`: finds Node.js 18+ (PATH, Homebrew, `/usr/local/bin`, nvm, fnm, Volta) by running `node --version` once. Silent at every start.
@@ -50,7 +50,11 @@ See [ADR 0002](decisions/0002-stack.md). TypeScript 6.0.3, esbuild 0.28.2, `engi
 | Command | What it does |
 |---|---|
 | `npm run build` | Bundles `dist/extension.js` (node22), `dist/uninstall.js` (node22) and `dist/hook.js` (node18) |
-| `npm run typecheck` | `tsc --noEmit` |
+| `npm run typecheck` | `tsc --noEmit` (covers `src` and `test`) |
+| `npm test` | Builds, then bundles `test/*.test.ts` and runs them with `node:test` (needs `git`); `vscode` is replaced by `test/vscode-stub.ts` |
+| `npm run coverage` | Same, with Node's built-in coverage report for `src/` |
+| `npm run lint` | ESLint (typescript-eslint) over `src`, `test`, `scripts` |
+| `npm run format:check` / `npm run format` | Prettier check / write |
 | `npm run package` | `vsce package --no-dependencies` → one universal `.vsix` |
 
 Release: `.github/workflows/publish.yml` runs on a published GitHub release `v<version>` whose commit is on `main`. It packages one `.vsix`, then two independent jobs publish that same file to the VS Code Marketplace (`VSCE_PAT`) and Open VSX (`OVSX_PAT`), both with `--skip-duplicate`. Identity `PrakashSewani.whoprompted`: [ADR 0009](decisions/0009-publish-identity-and-release-workflow.md).

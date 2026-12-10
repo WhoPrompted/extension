@@ -15,3 +15,4 @@ One file per decision: `NNNN-kebab-title.md`. Write them with the `adr` skill. A
 | [0009](0009-publish-identity-and-release-workflow.md) | Publish as `PrakashSewani.whoprompted` to both stores from one VSIX built on a GitHub release from `main` | accepted |
 | [0010](0010-open-claude-code-session-in-terminal.md) | Open a Claude Code session by starting the CLI directly with a checked UUID, in a VS Code terminal (amends 0006) | accepted |
 | [0011](0011-uninstall-removes-recorded-hooks.md) | On uninstall, the last editor with WhoPrompted removes the hooks recorded in the backup index (amends 0007) | accepted |
+| [0012](0012-test-and-lint-tooling.md) | Test with node:test on an esbuild bundle, lint with ESLint and typescript-eslint, format with Prettier | accepted |
