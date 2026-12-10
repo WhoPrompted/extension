@@ -27,8 +27,11 @@ Needs Node 22 or newer and `git` on your `PATH`. `npm ci` first. CI runs `node .
 
 Tests are hermetic: `test/setup.ts` points `HOME` and git's config at a temp folder before anything loads, and the end-to-end tests run the built `dist/hook.js` and `dist/uninstall.js` against temp repositories. Never point a test at your real home folder. The hover and onboarding screens are checked by hand in an Extension Development Host (checklist in `docs/status.md`).
 
+## Reviewing pull requests (maintainers)
+Trace packs (`.agent-trace/*.jsonl`) are the only files in a pull request that the extension reads as untrusted input. In repositories that use WhoPrompted they are marked `-diff linguist-generated`, so GitHub collapses them. Open the `.agent-trace/` folder in an outside PR on purpose. A crafted pack can stall the extension (#32). The threat model is in [docs/security.md](docs/security.md).
+
 ## Reporting security issues
-Do **not** open a public issue. See [SECURITY.md](SECURITY.md).
+Do **not** open a public issue. See [SECURITY.md](SECURITY.md); for what the extension trusts and what it does not, see [docs/security.md](docs/security.md).
 
 ## Conduct
 See [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
