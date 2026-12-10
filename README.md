@@ -16,8 +16,11 @@ From source: `npm ci && npm run package`, then `code --install-extension whoprom
 
 Open a file in a git repository that holds Agent Trace records (committed in `.agent-trace/`, or captured on this machine and not yet committed).
 Hover a line an agent wrote to see the agent, model, short session ID and when, with a **Copy session ID** link for the full ID. The line your
-cursor is on also gets a faint end-of-line note; turn it off with the setting `whoprompted.annotation.enabled`. A line shows nothing if its content
-no longer matches what the record describes (you edited it, or it has unsaved changes), or if the record has no `sha256:` content hash. Following moved lines is not built yet.
+cursor is on also gets a faint end-of-line note; turn it off with the setting `whoprompted.annotation.enabled`. Attribution follows
+the line's content, so it survives lines inserted above, moved or copied blocks (both copies show the agent), re-indenting, undo and a restart, and it shows
+on a teammate's clone after commit and pull. A line you change shows nothing; crediting it to you is planned (#15). A line also shows nothing if its record has no per-line hashes
+and the range no longer matches as a whole (records from other tools, or whose file could not be read), or if the buffer has unsaved changes to it. A line you type that
+is identical to an agent's line (ignoring whitespace) shows the agent, as a copy would. Blank and punctuation-only lines such as `}` follow only the lines next to them.
 
 ### Set up capture (Claude Code)
 

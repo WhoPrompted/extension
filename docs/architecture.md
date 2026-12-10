@@ -13,6 +13,8 @@ Data flows one way: **agent hook → spool → git commit → trace packs → ex
    One [Agent Trace](https://agent-trace.dev) record per edit, in two stages:
    - **Capture** writes one file per edit to the local spool, `<git-dir>/whoprompted/pending/<tool_use_id>.json` (temp file, then rename).
      The `+` lines of the event's `structuredPatch` (all lines of the response `content` for a Write create) give the line numbers; it reads the edited file once and hashes those real lines ([ADR 0005](decisions/0005-capture-hashes-the-edited-file.md), because the patch turns tabs into spaces). If the file can't be read, the range is kept without `content_hash`. It starts no process.
+     It also hashes every line of each range ([ADR 0008](decisions/0008-match-lines-by-content.md)): the first 16 hex characters of SHA-256 over the line with all whitespace removed, stored as `line_hashes` (one array per range, in order). A record covering more than 20,000 lines (`MAX_HASHED_LINES`) is written without `line_hashes`, so the pack line stays far below the store's 1,000,000-byte cap; it falls back to the whole-range check below.
+     Share copies `line_hashes` to the pack record's `metadata["io.github.whoprompted"].line_hashes`, the only place Agent Trace allows vendor data. `content_hash` is unchanged.
    - **Share** (`hook.js share`, from the clone's git `pre-commit` hook) takes the spool records whose file is staged, looks up each edit's
      model in the session transcript by `tool_use_id`, writes one new gitignored `.agent-trace/<utc-time>-<random>.jsonl` pack and stages it with `git add -f`.
      Records move to `whoprompted/inflight/<pack>/` and are deleted only once a commit holds the pack; if the pack is unstaged or gone
@@ -20,13 +22,16 @@ Data flows one way: **agent hook → spool → git commit → trace packs → ex
 
    The spool is internal. Readers use the committed packs plus `pending/` and `inflight/`.
 3. **Extension** (`src/extension/`). Today: the read model, the hover and the end-of-line annotation ([ADR 0006](decisions/0006-show-only-hash-verified-ranges.md)).
-   Onboarding ([ADR 0007](decisions/0007-onboarding-install-locations.md)) is built for Claude Code. Still to come: line remapping by content hash, hook status/remove/restore (#13).
+   Onboarding ([ADR 0007](decisions/0007-onboarding-install-locations.md)) is built for Claude Code. Line following by content is built ([ADR 0008](decisions/0008-match-lines-by-content.md)). Still to come: hook status/remove/restore (#13), crediting human rewrites (#15).
    - `store.ts`: one in-memory index per repository (`Map<repo-relative path, entries>`), found by walking up from the document to `.git`
      (no git process). Sources: `<root>/.agent-trace/*.jsonl` (committed, untrusted: fields are type-checked and capped) and
-     `<git-dir>/whoprompted/pending/*.json` plus `inflight/*/*.json`. Deduplicated by record `id`, the committed copy wins.
+     `<git-dir>/whoprompted/pending/*.json` plus `inflight/*/*.json`. `line_hashes` is type-checked (16 hex characters each) and capped to the range's line count. Deduplicated by record `id`, the committed copy wins.
      File watchers over those folders rebuild the index after a ~200 ms debounce (a new edit shows within about 1 s).
-   - `attribution.ts`: a range is shown only if its `content_hash` is `sha256:` and equals the hash of the same lines in the open buffer (cached per
-     document version). The newest verified range wins and is shown only for `ai` contributors. The hover shows agent, model, short session ID and relative time;
+   - `attribution.ts`: matches by content, nothing about positions is stored ([ADR 0008](decisions/0008-match-lines-by-content.md)). Per document version
+     (cached) it hashes every buffer line the same way and looks it up among the file's record line hashes. A strong line (a letter or digit) matches anywhere in the file;
+     a weak line (blank, `}`) matches only as the next or previous line of a matched line of the same range, in order. Records without `line_hashes` keep the
+     whole-range check: the range's `sha256:` `content_hash` must equal the hash of the same lines in the open buffer at the recorded position ([ADR 0006](decisions/0006-show-only-hash-verified-ranges.md)).
+     The newest matching record wins and is shown only for `ai` contributors. Measured cost of matching a whole file (Node, per document version): about 12 ms at 10,000 lines, about 70 ms at 100,000. Files over 50,000 lines (`MAX_MATCH_LINES`) skip per-line matching and use the whole-range check for every record. The hover shows agent, model, short session ID and relative time;
      a spool record's model is read from the session transcript at hover time (`src/hooks/transcript.ts`, shared with share), else "model unknown".
      The annotation shows the same without the model, on the cursor line only.
    - `node.ts`: finds Node.js 18+ (PATH, Homebrew, `/usr/local/bin`, nvm, fnm, Volta) by running `node --version` once. Silent at every start.

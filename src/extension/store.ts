@@ -11,6 +11,7 @@ export interface Entry {
   start: number;
   end: number;
   hash?: string;
+  lines?: string[]; // per-line hashes (ADR 0008); without them the range is matched whole, at its position
   ai: boolean;
   tool: string;
   model?: string; // from the record; a spool record gets it from its transcript at hover time
@@ -22,12 +23,19 @@ const MAX_LINE = 1_000_000; // skip absurd pack lines instead of parsing them
 const str = (v: unknown) => (typeof v === 'string' ? v.slice(0, 200) : undefined);
 const int = (v: unknown) => (Number.isSafeInteger(v) && (v as number) > 0 ? (v as number) : undefined);
 
-function addRange(out: Map<string, Entry[]>, file: string, e: Omit<Entry, 'start' | 'end' | 'hash'>, r: any) {
+// Untrusted: keep only well-formed hashes, no more than the range has lines.
+function lineHashes(v: unknown, count: number): string[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const l = v.slice(0, count);
+  return l.length && l.every((h) => typeof h === 'string' && /^[0-9a-f]{16}$/.test(h)) ? l : undefined;
+}
+
+function addRange(out: Map<string, Entry[]>, file: string, e: Omit<Entry, 'start' | 'end' | 'hash' | 'lines'>, r: any, lines: unknown) {
   const start = int(r?.start_line);
   const end = int(r?.end_line);
   if (!start || !end || end < start) return;
   const list = out.get(file) ?? [];
-  list.push({ ...e, start, end, hash: str(r.content_hash) });
+  list.push({ ...e, start, end, hash: str(r.content_hash), lines: lineHashes(lines, end - start + 1) });
   out.set(file, list);
 }
 
@@ -36,13 +44,15 @@ function fromPack(rec: any, seen: Set<string>, out: Map<string, Entry[]>) {
   const ms = Date.parse(rec.timestamp);
   if (Number.isNaN(ms) || !Array.isArray(rec.files)) return;
   seen.add(rec.id);
-  const base = { ms, tool: str(rec.tool?.name) ?? 'unknown', session: str(rec.metadata?.[META_KEY]?.session_id) };
+  const meta = rec.metadata?.[META_KEY];
+  const base = { ms, tool: str(rec.tool?.name) ?? 'unknown', session: str(meta?.session_id) };
+  let n = 0; // line_hashes is aligned with the record's ranges in order, across files and conversations
   for (const f of rec.files) {
     if (typeof f?.path !== 'string' || !Array.isArray(f.conversations)) continue;
     for (const c of f.conversations) {
       if (!Array.isArray(c?.ranges)) continue;
       const e = { ...base, ai: c.contributor?.type === 'ai', model: str(c.contributor?.model_id) };
-      for (const r of c.ranges) addRange(out, f.path, e, r);
+      for (const r of c.ranges) addRange(out, f.path, e, r, Array.isArray(meta?.line_hashes) ? meta.line_hashes[n++] : undefined);
     }
   }
 }
@@ -55,7 +65,7 @@ function fromPending(p: any, seen: Set<string>, out: Map<string, Entry[]>) {
   const ok = [p.transcript_path, p.tool_use_id, p.agent_id ?? ''].every((v) => typeof v === 'string');
   const pending = ok ? (p as Pending) : undefined;
   const e = { ms, ai: true, tool: 'claude-code', session: str(p.session_id), pending };
-  for (const r of p.ranges) addRange(out, p.file, e, r);
+  p.ranges.forEach((r: any, i: number) => addRange(out, p.file, e, r, Array.isArray(p.line_hashes) ? p.line_hashes[i] : undefined));
 }
 
 const names = (dir: string) => readdir(dir).catch(() => [] as string[]);

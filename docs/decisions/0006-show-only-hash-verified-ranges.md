@@ -1,6 +1,6 @@
 # 0006. The extension shows a range only when its content hash matches the open document
 
-- Status: accepted
+- Status: accepted; records with `line_hashes` are matched by content, not by position, by [ADR 0008](0008-match-lines-by-content.md). The whole-range rule below still applies to records without them.
 - Date: 2026-12-10
 - Issue: #3
 
@@ -25,8 +25,8 @@
 - **Resolve spool models while indexing.** That re-reads multi-MB transcripts on every edit, and a lagging transcript leaves the model unknown until the next edit.
 
 ## Consequences
-- Attribution is never shown for content it does not describe. #5 adds remapping on top of the same hash rule.
-- Any edit inside a range hides the whole range until #5.
+- Attribution is never shown for content it does not describe. ADR 0008 (#5) adds per-line matching for records that carry `line_hashes`.
+- Any edit inside a range hides the whole range, for records without `line_hashes` (ADR 0008 narrows this to the changed lines).
 - Records without a sha256 hash (unreadable files, other producers) are invisible. #6 must write sha256 hashes in the same format.
 - Watch: hashing cost per hover in large files (cache per document version), and the number of pack files at startup.
 

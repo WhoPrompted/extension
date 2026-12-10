@@ -1,6 +1,6 @@
 # 0003. Share trace records through the repository as write-once files added at commit time
 
-- Status: accepted; the capture read and hash rules are amended by [ADR 0005](0005-capture-hashes-the-edited-file.md)
+- Status: accepted; the capture read and hash rules are amended by [ADR 0005](0005-capture-hashes-the-edited-file.md); the record gains per-line hashes by [ADR 0008](0008-match-lines-by-content.md)
 - Date: 2026-12-09
 - Issue: #2
 
@@ -47,6 +47,7 @@ Packs are never edited after commit. Readers use the committed packs plus the lo
 - `contributor` is `{type: "ai", model_id: "anthropic/<id>"}`, with `model_id` omitted when unknown.
 - `metadata["io.github.whoprompted"].session_id` holds the session.
 - Each range has `content_hash` set to `"sha256:<hex>"`: a hash of its lines joined by `\n`, with any trailing `\r` removed. (ADR 0005: the lines come from the edited file, not the event's patch, which turns tabs into spaces.)
+- ADR 0008: `metadata["io.github.whoprompted"].line_hashes` holds, per range in order, one hash per line (first 16 hex characters of SHA-256 over the line with all whitespace removed).
 - A record never contains source text or an absolute path. The spool may hold local-only fields (`tool_use_id`, `transcript_path`); the share step strips them.
 
 ## Alternatives considered
