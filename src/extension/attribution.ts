@@ -8,6 +8,9 @@ import type { Entry, Store } from './store';
 export const COPY_COMMAND = 'whoprompted.copySessionId';
 export const SESSION_ID = /^[A-Za-z0-9._:-]{1,128}$/;
 
+// Matching hashes every buffer line per keystroke (about 35 ms at 50,000 lines). Bigger files use the whole-range check (ADR 0006).
+export const MAX_MATCH_LINES = 50_000;
+
 // Per document version, so typing re-hashes only the entries under the cursor.
 const verified = new WeakMap<vscode.TextDocument, WeakMap<Entry, { version: number; ok: boolean }>>();
 
@@ -77,8 +80,9 @@ function lookup(store: Store, doc: vscode.TextDocument, line: number): Entry | u
   if (!repo) return undefined;
   const rel = relative(repo.root, doc.uri.fsPath).split('\\').join('/');
   const entries = repo.index.get(rel) ?? [];
-  const found = (matchLines(doc, entries)[line] ?? []).map((c) => c.e);
-  found.push(...entries.filter((e) => !e.lines && e.start <= line + 1 && line + 1 <= e.end && matches(doc, e)));
+  const big = doc.lineCount > MAX_MATCH_LINES;
+  const found = (big ? [] : matchLines(doc, entries)[line] ?? []).map((c) => c.e);
+  found.push(...entries.filter((e) => (big || !e.lines) && e.start <= line + 1 && line + 1 <= e.end && matches(doc, e)));
   const hit = found.reduce<Entry | undefined>((a, b) => (!a || b.ms > a.ms ? b : a), undefined);
   return hit?.ai ? hit : undefined;
 }

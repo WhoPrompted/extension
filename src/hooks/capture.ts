@@ -37,6 +37,10 @@ function ranges(tool: string, input: any, res: any): { start: number; end: numbe
   return out;
 }
 
+// ~20 bytes per hash: 20,000 lines is ~400 KB, well under the store's 1,000,000-byte pack line cap (a longer pack line is skipped whole).
+// Above it the record is written without line_hashes and falls back to ADR 0006's whole-range check.
+export const MAX_HASHED_LINES = 20_000;
+
 // Hash the file's real lines. If the file can't be read or no longer has those lines (a parallel edit moved them),
 // content_hash is left out: no hash is better than one that can never verify. The range itself is still recorded.
 function withHashes(file: string, r: { start: number; end: number }[]): { ranges: Range[]; lineHashes?: string[][] } {
@@ -54,7 +58,7 @@ function withHashes(file: string, r: { start: number; end: number }[]): { ranges
       ...(ok(end) ? { content_hash: hash(lines!.slice(start - 1, end)) } : {}),
     })),
     // Aligned with ranges; [] where the lines are unavailable (ADR 0008).
-    ...(lines ? { lineHashes: r.map(({ start, end }) => (ok(end) ? lines!.slice(start - 1, end).map(lineHash) : [])) } : {}),
+    ...(lines && r.reduce((n, { start, end }) => n + end - start + 1, 0) <= MAX_HASHED_LINES ? { lineHashes: r.map(({ start, end }) => (ok(end) ? lines!.slice(start - 1, end).map(lineHash) : [])) } : {}),
   };
 }
 

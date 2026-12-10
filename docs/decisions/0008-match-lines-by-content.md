@@ -18,6 +18,7 @@
    - A **weak** line (blank or punctuation only, such as `}`) matches only by extending a run: it is attributed when the buffer line next to it is matched to the neighbouring line of the same range, in the original order.
    - Among the records that match a line, the newest wins and is shown only if its contributor is `ai` (ADR 0006 precedence, unchanged).
 3. **Records without `line_hashes`** (other producers, pre-#5 spool) keep ADR 0006's exact whole-range check at the recorded position.
+4. **Limits.** Capture omits `line_hashes` for a record covering more than 20,000 lines (`MAX_HASHED_LINES`; about 400 KB of hashes, so the pack line stays under the store's 1,000,000-byte cap and is not dropped). The extension skips per-line matching for open files over 50,000 lines (`MAX_MATCH_LINES`; about 35 ms per document version) and uses rule 3's whole-range check for every record. Both fall back to ADR 0006 behaviour.
 
 Nothing is stored about positions, so the same rule gives the same answer in the unsaved buffer, after a restart and on any clone (AC1, AC10), on both halves of a copy (AC3), and again after an undo (AC5).
 
