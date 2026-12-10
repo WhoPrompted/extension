@@ -1,11 +1,12 @@
 // Import this FIRST in every test file. It points HOME and every config location at a throwaway folder before any
 // src/ module is loaded (install.ts reads homedir() at import time), so no test can touch the real home or the real git config.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 export const SANDBOX = realpathSync(mkdtempSync(join(tmpdir(), 'whoprompted-test-')));
+process.on('exit', () => rmSync(SANDBOX, { recursive: true, force: true }));
 export const HOME = join(SANDBOX, 'home');
 mkdirSync(HOME, { recursive: true });
 writeFileSync(join(SANDBOX, 'empty-gitconfig'), '');
