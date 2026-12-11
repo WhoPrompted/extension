@@ -181,6 +181,32 @@ test('line hashes are written up to MAX_HASHED_LINES and left out above it, cont
   assert.match(byFile['over.txt'].ranges[0].content_hash, /^sha256:[0-9a-f]{64}$/);
 });
 
+test('above MAX_HASHED_LINES content_hash still follows the file: kept for a re-indent, omitted for a rewritten line (#45 AC8)', () => {
+  const root = repo();
+  const n = MAX_HASHED_LINES + 1;
+  const agent = Array.from({ length: n }, (_, i) => `line ${i}`);
+  const run = (name: string, fileLines: string[]) => {
+    const file = join(root, `${name}.txt`);
+    put(file, fileLines.join('\n') + '\n');
+    capture(event({ tool: 'Write', file, create: true, content: agent.join('\n') + '\n', toolUseId: `toolu_${name}` }));
+    return records(root).find((r) => r.file === `${name}.txt`);
+  };
+  const same = run('same', agent);
+  const indented = run(
+    'indented',
+    agent.map((l) => '  ' + l),
+  );
+  const rewritten = run(
+    'rewritten',
+    agent.map((l, i) => (i === n - 1 ? 'changed' : l)),
+  );
+  assert.equal(same.line_hashes, undefined);
+  assert.equal(same.ranges[0].content_hash, hash(agent));
+  assert.equal(indented.line_hashes, undefined);
+  assert.equal(indented.ranges[0].content_hash, hash(agent.map((l) => '  ' + l)));
+  assert.equal(rewritten.ranges[0].content_hash, undefined);
+});
+
 test('record holds no source text and no absolute path (#2 AC11); a hostile tool_use_id stays inside the spool folder', () => {
   const root = repo();
   const file = join(root, 'src', 'secret.ts');

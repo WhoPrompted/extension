@@ -59,18 +59,19 @@ function withHashes(file: string, spans: Span[]): { ranges: Range[]; lineHashes?
   } catch {
     // unreadable: content_hash omitted
   }
-  const agent = spans.map((s) => s.text.map(lineHash));
-  const same = (s: Span, i: number) => {
-    const mine = lines?.slice(s.start - 1, s.end).map(lineHash);
-    return !!mine && mine.length === agent[i].length && mine.every((h, j) => h === agent[i][j]);
+  // Compare whitespace-stripped text, not SHA hashes: lineHash equality without hashing every line above the cap (AC8).
+  const key = (l: string) => l.replace(/\s+/g, '');
+  const same = (s: Span) => {
+    const mine = lines?.slice(s.start - 1, s.end);
+    return !!mine && mine.length === s.text.length && mine.every((l, j) => key(l) === key(s.text[j]));
   };
   return {
-    ranges: spans.map((s, i) => ({
+    ranges: spans.map((s) => ({
       start_line: s.start,
       end_line: s.end,
-      ...(same(s, i) ? { content_hash: hash(lines!.slice(s.start - 1, s.end)) } : {}),
+      ...(same(s) ? { content_hash: hash(lines!.slice(s.start - 1, s.end)) } : {}),
     })),
-    ...(agent.reduce((n, h) => n + h.length, 0) <= MAX_HASHED_LINES ? { lineHashes: agent } : {}),
+    ...(spans.reduce((n, s) => n + s.text.length, 0) <= MAX_HASHED_LINES ? { lineHashes: spans.map((s) => s.text.map(lineHash)) } : {}),
   };
 }
 
