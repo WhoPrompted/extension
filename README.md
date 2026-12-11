@@ -15,32 +15,44 @@ Install **WhoPrompted** (`PrakashSewani.whoprompted`) from the Extensions view i
 - Windows setup is manual for now (automatic setup is planned, #7).
 - v1 supports Claude Code only. Other agents are not recorded.
 - Code written before you set up capture shows no agent.
+- A record with more than about 6,850 separate ranges is dropped (#26).
 
 From source: `npm ci && npm run package`, then `code --install-extension whoprompted-<version>.vsix`.
 
 ## Usage
 
 Open a file in a git repository that holds Agent Trace records (committed in `.agent-trace/`, or captured on this machine and not yet committed).
-Hover a line an agent wrote to see the agent, model, session ID and when. On a Claude Code line, **Open session** resumes that session in a VS Code terminal (it needs the `claude` command-line tool; the Claude Code editor extension alone is not enough, and Windows is not supported yet). If the conversation is not on your machine (a teammate recorded it, or Claude Code removed it after its cleanup period), you get one message saying so and can copy the ID instead. Lines from other agents show a **Copy session ID** link. The line your
-cursor is on also gets a faint end-of-line note; turn it off with the setting `whoprompted.annotation.enabled`. Attribution follows
-the line's content, so it survives lines inserted above, moved or copied blocks (both copies show the agent), re-indenting, undo and a restart, and it shows
-on a teammate's clone after commit and pull. A line you change shows nothing; crediting it to you is planned (#15). A line also shows nothing if its record has no per-line hashes
-and the range no longer matches as a whole (records from other tools, or whose file could not be read), or if the buffer has unsaved changes to it. A line you type that
-is identical to an agent's line (ignoring whitespace) shows the agent, as a copy would. Blank and punctuation-only lines such as `}` follow only the lines next to them, so a range made only of such lines shows no agent.
+
+Hover a line an agent wrote to see the agent, model, session ID and when. The line your cursor is on also gets a faint end-of-line note; turn it off with the setting `whoprompted.annotation.enabled`.
+
+On a Claude Code line, **Open session** resumes that session in a VS Code terminal. It needs the `claude` command-line tool (the Claude Code editor extension alone is not enough), and Windows is not supported yet. If the conversation is not on your machine (a teammate recorded it, or Claude Code removed it after its cleanup period), you get one message saying so and can copy the ID instead. Lines from other agents show a **Copy session ID** link.
+
+Attribution follows the line's content. It survives lines inserted above, moved or copied blocks (both copies show the agent), re-indenting, undo and a restart. It shows on a teammate's clone after commit and pull. It follows a line within its file: renaming the file or moving code to another file drops it.
+
+When a line shows nothing:
+- You changed it. Crediting it to you is planned (#15).
+- The buffer has unsaved changes to it.
+- Its record has no per-line hashes (one from another tool) and the whole range no longer matches at its recorded position.
+- The file could not be read when the edit was captured.
+- It is blank or punctuation-only, such as `}`, and not next to a matched line: these follow only the lines beside them, so a range made only of such lines shows no agent.
+
+A line you type that is identical to an agent's line (ignoring whitespace) shows the agent, as a copy would.
 
 ### Set up capture (Claude Code)
 
-On first start (and any time via the Command Palette: **WhoPrompted: Manage agent hooks**) the extension finds your agents, asks whether capture should run
-for all projects or this repository only, and offers to set up sharing for the current repository. It shows every change as a diff first, and writes
-nothing until you click Apply. The one exception is the extension's own copy of `hook.js` and its `version` file in `~/.whoprompted/` (macOS and Linux), which it keeps current on every start; no setting, hook or repository file is touched before Apply. Files it changes are backed up to `~/.whoprompted/backups/` before (with an `index.json` log), and writes are atomic. It never edits a settings file
-that git tracks, a husky/lefthook/pre-commit-framework file, or anything it cannot parse; in those cases it shows manual steps instead. Hooks run from a copy of
-`hook.js` in `~/.whoprompted/`, which the extension keeps current, so updating the extension never breaks them. Only Claude Code is supported so far.
+On first start (and any time via the Command Palette: **WhoPrompted: Manage agent hooks**) the extension finds your agents and asks whether capture should run for all projects or this repository only. It also offers to set up sharing for the current repository. It shows every change as a diff first and writes nothing until you click Apply.
+
+Three things are kept current on every start, before you click anything, all in `~/.whoprompted/` (macOS and Linux): the extension's own copy of `hook.js` (with a small `package.json` that marks it CommonJS, so a `"type": "module"` package.json in a parent folder cannot break it), a `version` file, and the `editors.json` list of editors that have WhoPrompted. No setting, hook or repository file is touched before Apply.
+
+Files it changes are backed up to `~/.whoprompted/backups/` first (with an `index.json` log), and writes are atomic. It never edits a settings file that git tracks, a husky/lefthook/pre-commit-framework file, or anything it cannot parse. In those cases it shows manual steps instead.
+
+Hooks run from the copy of `hook.js` in `~/.whoprompted/`, so updating the extension never breaks them. Claude Code's settings are read from `$CLAUDE_CONFIG_DIR` when that is set to an absolute path, otherwise from `~/.claude`. Setting up again replaces a WhoPrompted hook whose Node.js was removed or moved. Only Claude Code is supported so far.
 
 ### Check, remove or restore hooks
 
 **WhoPrompted: Manage agent hooks** shows what is installed (all projects, this repository, this clone's git hook), flags a hook that cannot run (for example the Node.js it points to was removed), and offers **Remove** and **Restore from a backup**. Both show a diff first and write nothing until you click Apply. Remove takes out only what WhoPrompted added; the committed `.gitignore` and `.gitattributes` lines stay. Restore puts a backed-up file back exactly (restoring a clone's git config also reverts any remotes or upstreams changed since; Remove is the narrower way). Restore refuses a file that is, or sits under, a symlink, and says so. On Windows the view reads the Claude Code settings files only and Remove shows manual steps.
 
-**Uninstalling the extension** removes the hooks WhoPrompted set up, in every clone it recorded, and deletes `~/.whoprompted/hook.js`, so hooks you added by hand stop running too. VS Code does this when the editor next starts, and only once no other editor on your machine still has WhoPrompted; until then the hooks keep running. Backups and `.agent-trace/` records are kept. Nothing is cleaned on Windows. Without a message, it skips any file that is, or sits under, a symlink: a repository reached through a symlinked folder (for example `~/code` linked to `/Volumes/x`), or one under `/tmp` on macOS. Remove those hooks by hand (see Manual setup).
+**Uninstalling the extension** removes the hooks WhoPrompted set up, in every clone it recorded, and deletes `~/.whoprompted/hook.js` (and its `package.json`), so hooks you added by hand stop running too. VS Code does this when the editor next starts, and only once no other editor on your machine still has WhoPrompted; until then the hooks keep running. Backups and `.agent-trace/` records are kept. Nothing is cleaned on Windows. Without a message, it skips any file that is, or sits under, a symlink: a repository reached through a symlinked folder (for example `~/code` linked to `/Volumes/x`), or one under `/tmp` on macOS. Remove those hooks by hand (see Manual setup).
 
 ### Manual setup (Windows, or if you prefer to do it by hand)
 
@@ -48,7 +60,7 @@ Capture records which lines Claude Code wrote, with its model and session, as [A
 adds nothing to the agent's context and makes no network calls. Two parts: a Claude Code hook that records each edit, and a git hook that
 shares the records with your commits. Both use `hook.js`; below, `/abs/path/to/hook.js` is its absolute path: `~/.whoprompted/hook.js` on macOS and Linux once the extension has run, or `dist/hook.js` after `npm ci && npm run build`. **On Windows** nothing is copied to `~/.whoprompted/`: use the `dist/hook.js` inside the installed extension's folder (the "Set up" steps the extension shows name the exact path). That path changes when the extension updates, so update the hook entries after each update.
 
-**1. Claude Code hook (per user).** Add to `~/.claude/settings.json` or the repo's `.claude/settings.local.json`. Do not put it in committed
+**1. Claude Code hook (per user).** Add to `~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR/settings.json`, if you set that) or the repo's `.claude/settings.local.json`. Do not put it in committed
 project settings: teammates without WhoPrompted would get a failing hook.
 
 ```json
@@ -93,19 +105,3 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Security issues: [SECURITY.md](SECURITY.
 ## License
 
 [MIT](LICENSE)
-
-## How this repo is run
-
-Work flows through GitHub Issues with human-approved gates, built by a small team of Claude Code agents, feature-first. See
-[`AGENTS.md`](AGENTS.md) for the contract and [`docs/workflow.md`](docs/workflow.md) for the flow.
-
-| Command | What it does |
-|---|---|
-| `/idea <text>` | Capture an idea as an issue |
-| `/plan <#>` | **G1.** Approve the idea; plan drafted and architect-reviewed |
-| `/approve <#>` | **G2.** Accept the reviewed plan; it is queued |
-| `/build <#>` | Implement on a feature branch, PR into `dev` |
-| `/review <#>` | Review the PR against the plan; you merge (**G3**) |
-| `/harden` | Switch to hardening: tests, security, docs |
-| `/release` | **G4.** Version, changelog, `dev` to `main` |
-| `/phase`, `/status` | Show or switch the phase; cheap status board |

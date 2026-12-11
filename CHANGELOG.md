@@ -5,6 +5,26 @@ The release PR updates this file (see the `release-procedure` skill).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-11
+
+A patch release: bug fixes and internal checks, no new features and no change to the record format.
+
+### Changed
+- The store listing has search keywords and the categories AI and Visualization, and its README links point at `main` (#44).
+- The README states that attribution follows a line within its file (renaming or moving code to another file drops it), and describes more exactly when records from other tools show (#44).
+- Records on your machine can now name the agent that wrote them. A record with no agent name is still read as Claude Code, so nothing changes today; it keeps a later version, which records other agents, from being shown as Claude Code in an older install (#51).
+
+### Fixed
+- When a formatter or another editor changed the file before capture ran, the lines it moved could show the agent as their author. Capture now records the agent's own lines, so only lines the agent wrote are attributed (#45).
+- After `git commit <path>` or `git commit --only <path>`, the next ordinary commit no longer deletes the trace pack, and the attribution it holds is kept (#46).
+- Setting up again now replaces a WhoPrompted hook whose Node.js was removed or moved (for example after an nvm upgrade), in Claude Code settings and in the git hook, instead of saying "Nothing to change". The status view already marks such a hook as broken (#47).
+- A `package.json` with `"type": "module"` in a folder above `~/.whoprompted/` no longer breaks the hook: the extension writes `~/.whoprompted/package.json` marking it CommonJS, and uninstall removes it (#48).
+- Setup, status, Remove and Open session now use the same Claude Code config folder: `$CLAUDE_CONFIG_DIR` when absolute, otherwise `~/.claude`. The hook was written to `~/.claude/settings.json` even when Claude Code reads another folder (#49).
+- The manual Windows git hook line ends with `|| true`, so a missing `hook.js` or Node never blocks a commit.
+
+### Internal
+- Every pull request into `main` and every publish now runs the full release checks, and the actions in the workflows are pinned by commit SHA (#52, #35).
+
 ## [1.0.0] - 2026-12-10
 
 First public release. WhoPrompted shows which AI agent wrote a line of code, which model, and which session, right in the editor.

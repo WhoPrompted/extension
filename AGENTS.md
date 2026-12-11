@@ -52,6 +52,21 @@ Read it before doing anything; it decides what you may spend effort on.
 Subagents cannot call other subagents, so **the main session orchestrates**: each command delegates exactly one step to exactly
 one agent, then stops at the next gate and reports. Details: `docs/workflow.md`.
 
+### Commands
+
+These used to be in the README; they live here because the README is the public store page (see *Marketplace listing*).
+
+| Command | What it does |
+|---|---|
+| `/idea <text>` | Capture an idea as an issue |
+| `/plan <#>` | **G1.** Approve the idea; plan drafted and architect-reviewed |
+| `/approve <#>` | **G2.** Accept the reviewed plan; it is queued |
+| `/build <#>` | Implement on a feature branch, PR into `dev` |
+| `/review <#>` | Review the PR against the plan; you merge (**G3**) |
+| `/harden` | Switch to hardening: tests, security, docs |
+| `/release` | **G4.** Version, changelog, `dev` to `main` |
+| `/phase`, `/status` | Show or switch the phase; cheap status board |
+
 ## Roles
 
 | Agent | Model | Does | Phase |
@@ -86,6 +101,29 @@ Use the built-in `Explore` agent for read-only codebase discovery. One discovery
   `CHANGELOG.md`, and carries every doc the release makes stale. Every merge to `main` is a release.
 - The version source of truth is the stack's manifest; a git tag is created only where the ecosystem requires one.
 
+## Marketplace listing (README.md and package.json)
+
+`README.md`, `CHANGELOG.md` and the listing fields of `package.json` are published as the store page on the VS Code Marketplace and Open VSX
+with every release. Treat them as user-facing product copy.
+
+- **README is for users only:** what it does, install, usage, setup, limits, contributing and licence links. Agent workflow, slash commands,
+  phases, gates, internal checklists and maintainer notes go in `AGENTS.md`, `docs/workflow.md`, `docs/status.md` or `CONTRIBUTING.md`, never the README.
+- **README claims must match the code.** A change that alters behaviour a README sentence describes updates that sentence in the same PR.
+  Known limits stay listed (the *Known limits* list and the "shows nothing" cases under *Usage*).
+- **Links and images:** relative links are rewritten by `vsce` against `main` (`--githubBranch main` in the `package` script), so a link
+  only works on the store page once its target is on `main`. Images in the README must be PNG or JPEG: `vsce` refuses SVG images there except from known badge services. The banner is `images/readme-banner.png`.
+- **`categories`:** values from the Marketplace's list only (currently AI, Azure, Chat, Data Science, Debuggers, Extension Packs, Education,
+  Formatters, Keymaps, Language Packs, Linters, Machine Learning, Notebooks, Programming Languages, SCM Providers, Snippets, Testing, Themes,
+  Visualization, Other). `vsce` does not validate them; the Marketplace does, at publish. Keep 1 to 3 that describe what the extension does
+  (now `AI`, `Visualization`). Do not add `Other` next to a real category.
+- **`keywords`:** at most 30 (the Marketplace rejects more at publish). Lower case, words people type into the Extensions search. Only name
+  agents and tools that are actually supported: when a new agent ships (for example Codex or Cursor), add its name in that release; never add
+  another company's brand for something WhoPrompted does not support (no `copilot`, `cursor`, `codex`, `gitlens` until they are supported).
+- **`displayName` and `description`** are the search title and summary. Change them only with the human's approval, in the release PR.
+- **Before every release**, check the listing as part of `/release`: run `npx vsce ls --no-dependencies` (only `dist/`, README, CHANGELOG,
+  LICENSE, `package.json` and the icon may ship), `npm run package`, and open the `.vsix`'s `extension.vsixmanifest` to confirm `Tags` and
+  `Categories` are filled. After publishing, look at the live Marketplace page once (title, icon, banner, links, tags).
+
 ## Public repository rules
 
 This repository is **public and MIT-licensed** (no CLA, no open-core). Everything committed is world-readable forever.
@@ -118,3 +156,4 @@ touches are updated in the same PR · `docs/status.md` is current · the final r
 ## Working preferences
 
 <!-- One dated line each. Added when the human states a durable preference. -->
+- 2026-12-11: Tests gate PRs into `main` and every publish; PRs into `dev` keep only the phase's checks (#52).

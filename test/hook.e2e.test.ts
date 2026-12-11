@@ -1,9 +1,10 @@
 // End to end against the real built artefacts: dist/hook.js (capture + share) installed by the real onboarding code into a temp HOME and a temp repository.
 import './setup';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { HOME } from './setup';
 import { test } from 'node:test';
 import { applyChanges, hookLine, HOOK_HOME, planClaude, planSharing, repoInfo, syncHook } from '../src/extension/install';
 import { event, git, node, put, repo, resetHome, tmp, tryGit, withOldGit } from './helpers';
@@ -24,6 +25,19 @@ test('hook.js capture: edit event on stdin writes one spool record, prints nothi
   assert.equal(r.stdout, '');
   assert.equal(r.stderr, '');
   assert.equal(pending(root).length, 1);
+});
+
+test('a parent package.json with "type": "module" does not break the installed hook (#48)', async () => {
+  resetHome();
+  writeFileSync(join(HOME, 'package.json'), '{"type":"module"}');
+  await syncHook(ROOT, '0.0.1');
+  const root = repo();
+  put(join(root, 'a.ts'), 'one\ntwo\n');
+  const input = JSON.stringify(event({ tool: 'Edit', file: join(root, 'a.ts'), patch: [{ newStart: 2, lines: [' one', '+two'] }] }));
+  const r = node(join(HOOK_HOME, 'hook.js'), [], { cwd: root, input });
+  assert.equal(r.status, 0);
+  assert.equal(r.stderr, '');
+  assert.equal(pending(root).length, 1, 'the edit was captured');
 });
 
 test('hook.js never fails or prints on garbage input, empty input, or an unwritable spool (#2 AC9)', () => {
@@ -129,4 +143,109 @@ test('the hook line is inert when hook.js or node is gone: exit 0, no output (AD
     assert.equal(r.status, 0);
     assert.equal(r.stdout + r.stderr, '');
   }
+});
+
+// A pre-commit script that runs the real share step, as the installed git hook does.
+function sharingRepo() {
+  const root = repo();
+  const hook = join(root, '.git', 'hooks', 'pre-commit');
+  put(hook, `#!/bin/sh\n"${process.execPath}" "${HOOK}" share || true\n`);
+  chmodSync(hook, 0o755);
+  return root;
+}
+
+for (const [label, flags, withPath] of [
+  ['git commit <path>', [], true],
+  ['git commit --only <path>', ['--only'], true],
+  ['git commit -a', ['-a'], false],
+] as const) {
+  test(`${label} keeps the pack: the next plain commit does not delete it (#46)`, () => {
+    const root = sharingRepo();
+    put(join(root, 'a.ts'), 'old\n');
+    git(root, 'add', 'a.ts');
+    git(root, 'commit', '-q', '-m', 'a');
+    put(join(root, 'a.ts'), 'new\n');
+    node(HOOK, [], { cwd: root, input: JSON.stringify(event({ tool: 'Write', file: join(root, 'a.ts'), create: true, content: 'new\n' })) });
+    git(root, 'commit', '-q', ...flags, '-m', 'partial', ...(withPath ? ['a.ts'] : []));
+    const pack = git(root, 'ls-tree', '-r', '--name-only', 'HEAD', '--', '.agent-trace');
+    assert.match(pack, /\.agent-trace\/.+\.jsonl$/);
+    put(join(root, 'b.ts'), 'b\n');
+    git(root, 'add', 'b.ts');
+    git(root, 'commit', '-q', '-m', 'plain');
+    assert.equal(git(root, 'ls-tree', '-r', '--name-only', 'HEAD', '--', '.agent-trace'), pack);
+    assert.equal(git(root, 'status', '--porcelain'), '');
+  });
+}
+
+test('two partial commits in a row, then a plain one: the pack survives (#46)', () => {
+  const root = sharingRepo();
+  put(join(root, 'a.ts'), 'old\n');
+  git(root, 'add', 'a.ts');
+  git(root, 'commit', '-q', '-m', 'a');
+  put(join(root, 'a.ts'), 'new\n');
+  node(HOOK, [], { cwd: root, input: JSON.stringify(event({ tool: 'Write', file: join(root, 'a.ts'), create: true, content: 'new\n' })) });
+  git(root, 'commit', '-q', '-m', 'p1', 'a.ts');
+  put(join(root, 'a.ts'), 'newer\n');
+  git(root, 'commit', '-q', '-m', 'p2', 'a.ts');
+  git(root, 'commit', '-q', '--allow-empty', '-m', 'plain');
+  assert.match(git(root, 'ls-tree', '-r', '--name-only', 'HEAD', '--', '.agent-trace'), /\.agent-trace\/.+\.jsonl$/);
+  assert.equal(git(root, 'status', '--porcelain'), '');
+});
+
+const writeA = (root: string) => node(HOOK, [], { cwd: root, input: JSON.stringify(event({ tool: 'Write', file: join(root, 'a.ts'), create: true, content: 'new\n' })) });
+const packIn = (root: string, rev: string) => git(root, 'ls-tree', '-r', '--name-only', rev, '--', '.agent-trace');
+const inflight = (root: string) => {
+  const d = join(git(root, 'rev-parse', '--absolute-git-dir'), 'whoprompted', 'inflight');
+  return existsSync(d) ? readdirSync(d) : [];
+};
+
+test('a linked worktree: git commit <path> then a plain commit keeps the pack, in the worktree own index (#46)', () => {
+  const root = sharingRepo();
+  put(join(root, 'a.ts'), 'old\n');
+  git(root, 'add', 'a.ts');
+  git(root, 'commit', '-q', '-m', 'a');
+  const wt = join(tmp('wt'), 'w');
+  git(root, 'worktree', 'add', '-q', '-b', 'side', wt);
+  put(join(wt, 'a.ts'), 'new\n');
+  writeA(wt);
+  git(wt, 'commit', '-q', '-m', 'partial', 'a.ts');
+  const pack = packIn(wt, 'HEAD');
+  assert.match(pack, /\.agent-trace\/.+\.jsonl$/);
+  put(join(wt, 'b.ts'), 'b\n');
+  git(wt, 'add', 'b.ts');
+  git(wt, 'commit', '-q', '-m', 'plain');
+  assert.equal(packIn(wt, 'HEAD'), pack);
+  assert.equal(git(wt, 'status', '--porcelain'), '');
+  assert.deepEqual(inflight(wt), []); // records cleared once the pack was safely staged
+});
+
+test('a custom GIT_INDEX_FILE: the commit still carries the pack, nothing is lost, a later default-index commit heals (#46 review note)', () => {
+  const root = sharingRepo();
+  put(join(root, 'a.ts'), 'old\n');
+  git(root, 'add', 'a.ts');
+  git(root, 'commit', '-q', '-m', 'a');
+  put(join(root, 'a.ts'), 'new\n');
+  writeA(root);
+  const idx = join(tmp('idx'), 'custom-index'); // basename is not "index"
+  const env = { ...process.env, GIT_INDEX_FILE: idx };
+  const run = (...args: string[]) => execFileSync('git', args, { cwd: root, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  run('read-tree', 'HEAD');
+  run('add', 'a.ts');
+  run('commit', '-q', '-m', 'custom');
+  const pack = packIn(root, 'HEAD');
+  assert.match(pack, /\.agent-trace\/.+\.jsonl$/);
+  // the next hook run sees HEAD holding a pack the real index lacks and cannot re-stage it through a non-default index:
+  // it keeps the records (unusual setup, small leak) instead of dropping them
+  run('commit', '-q', '--allow-empty', '-m', 'custom 2');
+  assert.equal(packIn(root, 'HEAD'), pack);
+  // a plain commit with the default index re-stages the pack and clears the records
+  git(root, 'commit', '-q', '--allow-empty', '-m', 'plain');
+  assert.equal(packIn(root, 'HEAD'), pack);
+  assert.deepEqual(inflight(root), []);
+});
+
+test('scripts/smoke-hook.mjs, the Node 18 check CI runs on PRs into main, passes against the built hook (#52 AC4)', () => {
+  const r = node(join(ROOT, 'scripts', 'smoke-hook.mjs'), [], { cwd: ROOT });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /smoke-hook: ok on Node/);
 });

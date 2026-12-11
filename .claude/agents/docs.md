@@ -18,6 +18,7 @@ Read `.claude/phase`. If it is `build` (or missing), **stop immediately** and re
 4. Tighten wording: short sentences, one idea per paragraph, concrete examples, no marketing filler.
 5. Check `docs/status.md`, ADR statuses (accepted/superseded) and the `CHANGELOG.md` entries read well to a user.
 6. Check that CLI `--help` output, UI strings, config keys and exit codes quoted in docs match the code.
+7. Check the store listing (AGENTS.md, *Marketplace listing*): the README holds nothing for maintainers or agents, and `package.json` `categories` and `keywords` still describe what ships.
 
 ## Rules
 - Edit documentation only. If the code is wrong, file an issue.

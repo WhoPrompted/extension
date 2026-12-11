@@ -7,6 +7,7 @@ import { findRepo } from '../hooks/repo';
 import {
   applyChanges,
   BACKUPS,
+  claudeDir,
   claudeFiles,
   claudeHasHook,
   HOOK_HOME,
@@ -43,14 +44,23 @@ const tilde = (p: string) => p.replace(homedir(), '~');
 
 // P0 agents (docs/product.md). Only `supported` ones can be selected; the rest are listed when detected (#6 adds them).
 const AGENTS = [
-  { name: 'Claude Code', supported: true, cli: 'claude', dir: '.claude', ext: 'anthropic.claude-code' },
+  {
+    name: 'Claude Code',
+    supported: true,
+    cli: 'claude',
+    ext: 'anthropic.claude-code',
+    get dir() {
+      return claudeDir(); // absolute: honours CLAUDE_CONFIG_DIR (#49)
+    },
+  },
   { name: 'Codex CLI', supported: false, cli: 'codex', dir: '.codex' },
   { name: 'opencode', supported: false, cli: 'opencode', dir: join('.config', 'opencode') },
   { name: 'pi', supported: false, cli: 'pi', dir: '.pi' },
   { name: 'GitHub Copilot', supported: false, cli: 'copilot', ext: 'github.copilot-chat' },
 ];
 // Files and PATH only: no agent process is started.
-const detect = () => AGENTS.filter((a) => (a.cli && find(a.cli)) || (a.dir && existsSync(join(homedir(), a.dir))) || (a.ext && vscode.extensions.getExtension(a.ext)));
+export const detect = () =>
+  AGENTS.filter((a) => (a.cli && find(a.cli)) || (a.dir && existsSync(isAbsolute(a.dir) ? a.dir : join(homedir(), a.dir))) || (a.ext && vscode.extensions.getExtension(a.ext)));
 
 // ---- preview ----
 

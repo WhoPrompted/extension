@@ -103,14 +103,20 @@ const cmpVersion = (a: string, b: string) => {
   return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
 };
 
+// hook.js is CommonJS. A parent folder's package.json with "type": "module" (often ~/package.json) would make Node load it as ESM and fail (#48);
+// this file, next to the bundle, says what it is. The bundle keeps its name: its path is already written into users' settings and git hooks.
+const HOOK_PACKAGE = '{"type":"commonjs"}\n';
+export const HOOK_PACKAGE_FILE = join(HOOK_HOME, 'package.json');
+
 export async function syncHook(extensionPath: string, version: string): Promise<void> {
   const src = await readFile(join(extensionPath, 'dist', 'hook.js'), 'utf8');
   const dest = join(HOOK_HOME, 'hook.js');
   const verFile = join(HOOK_HOME, 'version');
-  const [cur, curVer] = await Promise.all([read(dest), read(verFile)]);
+  const [cur, curVer, pkg] = await Promise.all([read(dest), read(verFile), read(HOOK_PACKAGE_FILE)]);
   if (curVer && cmpVersion(curVer.trim(), version) > 0) return; // another editor has a newer extension: never downgrade
-  if (cur === src && curVer?.trim() === version) return;
+  if (cur === src && curVer?.trim() === version && pkg === HOOK_PACKAGE) return;
   await mkdir(HOOK_HOME, { recursive: true, mode: 0o700 });
+  if (pkg !== HOOK_PACKAGE) await writeAtomic(HOOK_PACKAGE_FILE, HOOK_PACKAGE); // before hook.js: never a moment where the new bundle has no marker
   if (cur !== src) await writeAtomic(dest, src);
   await writeAtomic(verFile, version + '\n');
 }
@@ -153,7 +159,27 @@ export function claudeHasHook(text: string | undefined): boolean {
     return false;
   }
 }
-export const claudeFiles = (repo?: Repo) => [join(homedir(), '.claude', 'settings.json'), ...(repo ? [join(repo.root, LOCAL_SETTINGS)] : [])];
+// Claude Code's config folder: $CLAUDE_CONFIG_DIR when absolute (a relative one would resolve against the cwd), else ~/.claude. One rule for setup,
+// status, remove and Open session; read on every call, so a change in the environment is honoured.
+export function claudeDir(): string {
+  const env = process.env.CLAUDE_CONFIG_DIR;
+  return env && isAbsolute(env) ? env : join(homedir(), '.claude');
+}
+export const claudeFiles = (repo?: Repo) => [join(claudeDir(), 'settings.json'), ...(repo ? [join(repo.root, LOCAL_SETTINGS)] : [])];
+
+// The Node a WhoPrompted hook command points to, if the shell guard names one and that file is no longer executable (#47).
+function nodeGone(command: string): boolean {
+  if (win) return false;
+  const node = /\[ -x "([^"]+)" \]/.exec(command)?.[1];
+  if (!node) return false;
+  try {
+    accessSync(node, constants.X_OK);
+    return false;
+  } catch {
+    return true;
+  }
+}
+const staleHook = (h: any) => typeof h?.command === 'string' && h.command.includes(MARK) && nodeGone(h.command);
 
 // ---- manual steps ----
 
@@ -173,7 +199,7 @@ export function windowsPlan(node: string, hookPath: string, claude: Scope | unde
   const line = (share: boolean) => `"${node.replace(/\\/g, '/')}" "${hook}"${share ? ' share' : ''}`;
   const manual = ['> Automatic setup on Windows is not built yet. These steps are manual, and the path to `hook.js` changes when the extension updates.'];
   if (claude) manual.push(claudeManual(claude === 'user' ? claudeFiles()[0] : join(repo?.root ?? '<repo>', LOCAL_SETTINGS), 'Windows', line(false)));
-  if (repo) manual.push(gitManual('Windows', line(true)), ignoreManual(repo.root));
+  if (repo) manual.push(gitManual('Windows', `${line(true)} || true`), ignoreManual(repo.root)); // never block a commit
   return { changes: [], manual };
 }
 
@@ -214,10 +240,16 @@ export async function planClaude(node: string, scope: Scope, repo?: Repo): Promi
     if (!isObj(data.hooks) || (data.hooks.PostToolUse != null && !Array.isArray(data.hooks.PostToolUse))) {
       return refuse('its "hooks" section has an unexpected shape');
     }
-    const list: unknown[] = (data.hooks.PostToolUse ??= []);
+    const list: any[] = (data.hooks.PostToolUse ??= []);
     if (exclude) plan.changes.push(exclude);
-    if (list.some(hasOurs)) return plan; // already set up
-    list.push(entry(command));
+    if (list.some(hasOurs) && !list.some((e) => hasOurs(e) && e.hooks.some(staleHook))) return plan; // already set up, and its Node still exists
+    // Replace our entry whose Node is gone (#47); the user's own hooks, in the same entry or beside it, stay.
+    const kept = list.flatMap((e: any) => {
+      if (!hasOurs(e)) return [e];
+      const hooks = e.hooks.filter((h: any) => !staleHook(h));
+      return hooks.length ? [{ ...e, hooks }] : [];
+    });
+    data.hooks.PostToolUse = kept.some(hasOurs) ? kept : [...kept, entry(command)];
     // A user-scope symlink (dotfile manager) is followed on write; the preview says where it leads.
     const real = scope === 'user' ? await realpath(file).catch(() => file) : file;
     plan.changes.push({
@@ -257,18 +289,27 @@ export async function planSharing(node: string, repo: Repo): Promise<Plan> {
     }
     const script = join(await gitPath(repo.root, 'hooks'), 'pre-commit');
     const existing = await read(script);
-    if ((await git(repo.root, 'config', '--local', '--get', 'hook.whoprompted.command')).ok || existing?.includes(BEGIN)) return plan;
+    const inCfg = await git(repo.root, 'config', '--local', '--get', 'hook.whoprompted.command');
+    const lines = existing?.split('\n') ?? [];
+    const b = lines.findIndex((l) => l.trim() === BEGIN);
+    const e = lines.findIndex((l, i) => i > b && l.trim() === END);
+    if (inCfg.ok || b >= 0) {
+      // Already set up. Only a command whose Node is gone is replaced (#47), in the form it is in.
+      if (inCfg.ok ? !nodeGone(inCfg.out) : e < 0 || !nodeGone(lines.slice(b, e).join('\n'))) return plan;
+    }
     const v = /(\d+)\.(\d+)/.exec((await git(repo.root, '--version')).out);
-    if (v && (+v[1] > 2 || (+v[1] === 2 && +v[2] >= 54))) {
+    if (inCfg.ok || (b < 0 && v && (+v[1] > 2 || (+v[1] === 2 && +v[2] >= 54)))) {
       // Config hook: runs next to husky, lefthook, pre-commit and core.hooksPath without touching them.
       const cfg = await gitPath(repo.root, 'config');
       const before = (await read(cfg)) ?? '';
       const quoted = '"' + line.replace(/[\\"]/g, '\\$&') + '"';
+      const section = `[hook "whoprompted"]\n\tcommand = ${quoted}\n\tevent = pre-commit`;
       plan.changes.push({
-        label: 'Git config: run the share step at commit (this clone only)',
+        label: `Git config: run the share step at commit (this clone only)${inCfg.ok ? ', with the current Node.js' : ''}`,
         file: cfg,
         before,
-        after: addLine(before, `[hook "whoprompted"]\n\tcommand = ${quoted}\n\tevent = pre-commit`),
+        // `git config` below replaces the value; this text is the preview, and the new command is the only line that differs.
+        after: inCfg.ok ? replaceCommand(before, quoted) : addLine(before, section),
         run: async () => {
           for (const args of [
             ['hook.whoprompted.command', line],
@@ -278,6 +319,9 @@ export async function planSharing(node: string, repo: Repo): Promise<Plan> {
           }
         },
       });
+    } else if (b >= 0) {
+      lines.splice(b, e - b + 1, BEGIN, line, END);
+      plan.changes.push({ label: 'Git pre-commit hook (this clone only), with the current Node.js', file: script, before: existing, after: lines.join('\n') });
     } else if (!(await git(repo.root, 'config', '--get', 'core.hooksPath')).ok && existing === undefined) {
       plan.changes.push({ label: 'Git pre-commit hook (this clone only)', file: script, before: undefined, after: `#!/bin/sh\n${BEGIN}\n${line}\n${END}\n`, mode: 0o755 });
     } else {
@@ -409,6 +453,15 @@ export function stripBlock(text: string): string | undefined {
   return lines.join('\n');
 }
 const SECTION = '[hook "whoprompted"]';
+// The text of a git config with the `command` line of our section replaced (the preview of what `git config` will write).
+function replaceCommand(text: string, quoted: string): string {
+  const lines = text.split('\n');
+  const i = lines.findIndex((l) => l.trim() === SECTION);
+  for (let j = i + 1; i >= 0 && j < lines.length && !lines[j].trim().startsWith('['); j++) {
+    if (/^\s*command\s*=/.test(lines[j])) lines[j] = `\tcommand = ${quoted}`;
+  }
+  return lines.join('\n');
+}
 function dropSection(text: string): string | undefined {
   const lines = text.split('\n');
   const i = lines.findIndex((l) => l.trim() === SECTION);
@@ -447,7 +500,7 @@ export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
   if (win) {
     plan.manual.push(
       '> Automatic removal on Windows is not built yet, and nothing was changed. Delete these by hand:\n\n' +
-        "- in `~/.claude/settings.json` or `<repo>/.claude/settings.local.json`: the `PostToolUse` entry whose command runs WhoPrompted's `hook.js`\n" +
+        `- in \`${claudeFiles()[0].replace(homedir(), '~')}\` or \`<repo>/.claude/settings.local.json\`: the \`PostToolUse\` entry whose command runs WhoPrompted's \`hook.js\`\n` +
         '- in the pre-commit hook of each clone: the line that runs `hook.js share`',
     );
     return plan;

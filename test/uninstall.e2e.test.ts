@@ -67,6 +67,7 @@ describe('dist/uninstall.js end to end', () => {
     if (existsSync(o.script)) assert.ok(!readFileSync(o.script, 'utf8').includes('whoprompted'));
     assert.equal(existsSync(join(HOOK_HOME, 'hook.js')), false);
     assert.equal(existsSync(join(HOOK_HOME, 'version')), false);
+    assert.equal(existsSync(join(HOOK_HOME, 'package.json')), false, 'the commonjs marker goes with hook.js (#48)');
     assert.ok(readdirSync(BACKUPS).length > backupsBefore, 'a backup is taken before each removal');
     assert.ok((await readIndex()).length > 0);
     assert.equal(readFileSync(join(o.root, '.gitignore'), 'utf8'), ignore);
@@ -83,10 +84,15 @@ describe('dist/uninstall.js end to end', () => {
     const info = (await repoInfo(second))!;
     const r = await applyChanges((await planSharing(NODE, info)).changes);
     assert.deepEqual(r.failed, []);
-    assert.ok(gitHook(second).length > 0);
+    // git 2.54+ gets a config hook; older git gets a pre-commit script (ADR 0012: do not assume the form)
+    const secondScript = join(second, '.git', 'hooks', 'pre-commit');
+    const ours = (f: string) => existsSync(f) && readFileSync(f, 'utf8').includes('whoprompted');
+    assert.ok(gitHook(second).length > 0 || ours(secondScript));
     assert.equal(o.run().status, 0);
     assert.equal(gitHook(o.root), '');
     assert.equal(gitHook(second), '');
+    assert.ok(!ours(o.script));
+    assert.ok(!ours(secondScript));
   });
 
   test('another editor that still has WhoPrompted keeps every hook; its own uninstall does the clean-up later (#13 AC9)', async () => {

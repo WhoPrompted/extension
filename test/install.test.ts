@@ -1,22 +1,27 @@
 import './setup';
 import assert from 'node:assert/strict';
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { beforeEach, test, describe } from 'node:test';
+import { afterEach, beforeEach, test, describe } from 'node:test';
 import {
   applyChanges,
   BACKUPS,
   behindSymlink,
   type Change,
+  claudeFiles,
   claudeHasHook,
   EDITORS,
   HOOK_HOME,
   hookLine,
+  isGitConfig,
   outside,
+  HOOK_PACKAGE_FILE,
   planClaude,
+  planRemove,
   planSharing,
   recordEditor,
   repoInfo,
+  status,
   syncHook,
   windowsPlan,
 } from '../src/extension/install';
@@ -34,6 +39,7 @@ describe('install (plan and write)', () => {
   };
 
   beforeEach(resetHome);
+  afterEach(() => delete process.env.CLAUDE_CONFIG_DIR);
 
   // ---- containment helpers (#13) ----
 
@@ -99,6 +105,14 @@ describe('install (plan and write)', () => {
     assert.equal(readFileSync(ver, 'utf8'), '1.10.0\n');
   });
 
+  test('syncHook writes ~/.whoprompted/package.json as commonjs, also when hook.js is already current (#48)', async () => {
+    await syncHook(extension('1.2.0'), '1.2.0');
+    assert.deepEqual(readJson(HOOK_PACKAGE_FILE), { type: 'commonjs' });
+    rmSync(HOOK_PACKAGE_FILE);
+    await syncHook(extension('1.2.0'), '1.2.0'); // same version and bundle: still restores the marker
+    assert.deepEqual(readJson(HOOK_PACKAGE_FILE), { type: 'commonjs' });
+  });
+
   test('recordEditor remembers the extensions folder once, keeps others, and recovers from a corrupt file (ADR 0011)', async () => {
     const a = extension('1.0.0');
     const b = extension('1.0.0');
@@ -143,6 +157,33 @@ describe('install (plan and write)', () => {
     assert.deepEqual(again.changes, []);
     assert.deepEqual(again.manual, []);
     assert.equal(readFileSync(settingsFile, 'utf8'), once);
+  });
+
+  test("planClaude replaces our entry when its Node is gone, keeps the user's hooks, and leaves a working entry alone (#47)", async () => {
+    const gone = join(tmp('gone'), 'node');
+    const mine = { matcher: 'Bash', hooks: [{ type: 'command', command: 'echo mine' }] };
+    const shared = {
+      matcher: 'Edit|Write',
+      hooks: [
+        { type: 'command', command: 'echo also mine' },
+        { type: 'command', command: hookLine(gone, false) },
+      ],
+    };
+    put(settingsFile, JSON.stringify({ hooks: { PostToolUse: [mine, shared] } }));
+    assert.equal((await status())[0].state, 'broken');
+    const plan = await planClaude(NODE, 'user');
+    assert.equal(plan.changes.length, 1);
+    await apply(plan.changes);
+    const list = readJson(settingsFile).hooks.PostToolUse;
+    assert.deepEqual(list[0], mine);
+    assert.deepEqual(list[1].hooks, [shared.hooks[0]]);
+    assert.equal(list.length, 3);
+    assert.equal(list[2].hooks[0].command, hookLine(NODE, false));
+    assert.equal(JSON.stringify(list).includes(gone), false);
+    assert.deepEqual((await planClaude(NODE, 'user')).changes, []); // repaired: nothing more to change
+    // a hand-written entry without the shell guard names no Node: left alone
+    put(settingsFile, JSON.stringify({ hooks: { PostToolUse: [{ hooks: [{ type: 'command', command: 'node ~/.whoprompted/hook.js' }] }] } }));
+    assert.deepEqual((await planClaude(NODE, 'user')).changes, []);
   });
 
   test('planClaude refuses, with manual steps, for files it cannot edit safely (#4 AC8)', async () => {
@@ -238,6 +279,62 @@ describe('install (plan and write)', () => {
     assert.deepEqual(again.manual, []);
   });
 
+  test('planSharing replaces a git hook whose Node is gone, in config form and in script form, and leaves a working one alone (#47)', async () => {
+    const gone = join(tmp('gone'), 'node');
+    const root = repo();
+    const info = (await repoInfo(root))!;
+    git(root, 'config', '--local', 'hook.whoprompted.command', hookLine(gone, true));
+    git(root, 'config', '--local', 'hook.whoprompted.event', 'pre-commit');
+    const plan = await planSharing(NODE, info);
+    const cfg = plan.changes.find((c) => isGitConfig(c.file))!;
+    assert.ok(cfg.after.includes(NODE) && !cfg.after.includes(gone), 'the preview shows the new command');
+    await apply(plan.changes);
+    assert.equal(git(root, 'config', '--local', '--get', 'hook.whoprompted.command'), hookLine(NODE, true));
+    assert.equal(git(root, 'config', '--local', '--get-all', 'hook.whoprompted.command'), hookLine(NODE, true));
+    assert.deepEqual(
+      (await planSharing(NODE, info)).changes.filter((c) => isGitConfig(c.file)),
+      [],
+    );
+
+    await withOldGit(async () => {
+      const old = repo();
+      const oldInfo = (await repoInfo(old))!;
+      const script = join(old, '.git', 'hooks', 'pre-commit');
+      put(script, `#!/bin/sh\necho before\n# >>> whoprompted\n${hookLine(gone, true)}\n# <<< whoprompted\necho after\n`);
+      const p = await planSharing(NODE, oldInfo);
+      assert.deepEqual(
+        p.manual.filter((m) => m.includes('Git hook')),
+        [],
+      );
+      await apply(p.changes.filter((c) => c.file === script));
+      assert.equal(readFileSync(script, 'utf8'), `#!/bin/sh\necho before\n# >>> whoprompted\n${hookLine(NODE, true)}\n# <<< whoprompted\necho after\n`);
+      assert.deepEqual(
+        (await planSharing(NODE, oldInfo)).changes.filter((c) => c.file === script),
+        [],
+      );
+    });
+  });
+
+  test('CLAUDE_CONFIG_DIR is the one config folder for setup, status and remove; a relative value falls back to ~/.claude (#49)', async () => {
+    const dir = tmp('claude-config');
+    process.env.CLAUDE_CONFIG_DIR = dir;
+    assert.equal(claudeFiles()[0], join(dir, 'settings.json'));
+    await apply((await planClaude(NODE, 'user')).changes);
+    assert.ok(claudeHasHook(readFileSync(join(dir, 'settings.json'), 'utf8')));
+    assert.equal(existsSync(settingsFile), false, 'nothing is written to ~/.claude');
+    put(join(HOOK_HOME, 'hook.js'), '//');
+    assert.equal((await status())[0].state, 'installed');
+    const removal = await planRemove(['claude-user']);
+    assert.deepEqual(
+      removal.changes.map((c) => c.file),
+      [join(dir, 'settings.json')],
+    );
+
+    process.env.CLAUDE_CONFIG_DIR = 'relative/dir';
+    assert.equal(claudeFiles()[0], settingsFile);
+    assert.equal((await status())[0].state, 'not installed');
+  });
+
   test('planSharing keeps an existing .gitignore line set, and refuses a symlinked .gitignore (#4 AC8)', async () => {
     const root = repo({ 'README.md': 'x\n', '.gitignore': 'node_modules\n' });
     const info = (await repoInfo(root))!;
@@ -300,7 +397,7 @@ describe('install (plan and write)', () => {
   test('windowsPlan writes nothing and lists manual steps (#4 AC3)', () => {
     const plan = windowsPlan('C:\\node\\node.exe', 'C:\\ext\\dist\\hook.js', 'user', { root: 'C:\\r', commonDir: 'C:\\r\\.git' });
     assert.deepEqual(plan.changes, []);
-    assert.ok(plan.manual.join('\n').includes('"C:/node/node.exe" "C:/ext/dist/hook.js" share'));
+    assert.ok(plan.manual.join('\n').includes('"C:/node/node.exe" "C:/ext/dist/hook.js" share || true'));
   });
 
   // ---- writing: backups, drift, failures (#4 AC7, AC13) ----
