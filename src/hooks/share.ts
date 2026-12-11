@@ -3,7 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { find } from '../extension/node';
 import { META_KEY, PACK_DIR, type Pending } from './spool';
 import { resolveTurn } from './transcript';
@@ -12,7 +12,7 @@ import { resolveTurn } from './transcript';
 // is run only by an absolute path found in absolute PATH entries. No git found: share does nothing.
 export const gitPath = (win = process.platform === 'win32') => (win ? find('git') : 'git');
 let GIT = 'git';
-const git = (args: string[]) => spawnSync(GIT, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+const git = (args: string[], env?: NodeJS.ProcessEnv) => spawnSync(GIT, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, ...env } });
 
 function toRecord(p: Pending) {
   const t = resolveTurn(p);
@@ -49,8 +49,14 @@ export function share(): void {
     for (const name of readdirSync(inflight)) {
       const rel = `${PACK_DIR}/${name}.jsonl`;
       const dir = join(inflight, name);
-      if (git(['cat-file', '-e', `HEAD:${rel}`]).status === 0) rmSync(dir, { recursive: true, force: true });
-      else if (git(['ls-files', '--cached', '--', rel]).stdout.trim())
+      if (git(['cat-file', '-e', `HEAD:${rel}`]).status === 0) {
+        // `git commit <path>` runs this hook against a temporary index: the pack reached the commit but not the real
+        // index, and the next plain commit would delete it (#46). Re-stage it there, keeping the records until it is.
+        const missing = !git(['ls-files', '--cached', '--', rel], { GIT_INDEX_FILE: join(gitDir, 'index') }).stdout.trim() && existsSync(join(root, rel));
+        const plain = !process.env.GIT_INDEX_FILE || basename(process.env.GIT_INDEX_FILE) === 'index';
+        if (missing && (!plain || git(['add', '-f', '--', rel]).status !== 0)) continue;
+        rmSync(dir, { recursive: true, force: true });
+      } else if (git(['ls-files', '--cached', '--', rel]).stdout.trim())
         continue; // staged, its commit is still to come
       else {
         mkdirSync(pending, { recursive: true });
