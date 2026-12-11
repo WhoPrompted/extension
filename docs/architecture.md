@@ -63,7 +63,7 @@ See [ADR 0002](decisions/0002-stack.md). TypeScript 6.0.3, esbuild 0.28.2, `engi
 | `npm run format:check` / `npm run format` | Prettier check / write |
 | `npm run package` | `vsce package --no-dependencies --githubBranch main` → one universal `.vsix`; README links resolve against `main` |
 
-Release: `.github/workflows/publish.yml` runs on a published GitHub release `v<version>` whose commit is on `main`. It packages one `.vsix`, then two independent jobs publish that same file to the VS Code Marketplace (`VSCE_PAT`) and Open VSX (`OVSX_PAT`), both with `--skip-duplicate`. Identity `PrakashSewani.whoprompted`: [ADR 0009](decisions/0009-publish-identity-and-release-workflow.md).
+Release: `.github/workflows/publish.yml` runs on a published GitHub release `v<version>` whose commit is on `main`. The `package` job first runs the full `release` checks (`node .claude/hooks/run-checks.mjs release`; it holds no secrets), then packages one `.vsix`; a failing check stops both store jobs, which need `package`. Two independent jobs then publish that same file to the VS Code Marketplace (`VSCE_PAT`) and Open VSX (`OVSX_PAT`), both with `--skip-duplicate`. Identity `PrakashSewani.whoprompted`: [ADR 0009](decisions/0009-publish-identity-and-release-workflow.md). CI on a PR into `main` runs the same `release` suite and a Node 18 run of `dist/hook.js`; `main` requires both: [ADR 0014](decisions/0014-full-checks-gate-main-and-publish.md).
 
 ## Contracts
 - Capture: `node dist/hook.js`, JSON event on stdin; prints nothing to stdout or stderr; always exits 0; under 50 ms.

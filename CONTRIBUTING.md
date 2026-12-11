@@ -15,7 +15,7 @@ Thanks for helping. This project is MIT-licensed with **no CLA**: by contributin
 - Never commit secrets. A local `secret-scan` hook runs for contributors using Claude Code; CI also checks.
 
 ## Running the checks
-Needs Node 22 or newer and `git` on your `PATH`. `npm ci` first. CI runs `node .claude/hooks/run-checks.mjs`, which runs the commands for the current phase from `.claude/checks.json`.
+Needs Node 22 or newer and `git` on your `PATH`. `npm ci` first. CI runs `node .claude/hooks/run-checks.mjs`, which runs the commands for the current phase from `.claude/checks.json`. A pull request into `main` always runs the full `release` suite (build, typecheck, lint, format, tests, audit) plus a Node 18 run of the built hook, whatever the phase ([ADR 0014](docs/decisions/0014-full-checks-gate-main-and-publish.md)); run `node .claude/hooks/run-checks.mjs release` locally to see what it will do.
 
 | Command | What it does |
 |---|---|

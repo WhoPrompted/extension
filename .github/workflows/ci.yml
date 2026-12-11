@@ -2,8 +2,11 @@ name: ci
 
 # Phase-aware: runs exactly what `.claude/checks.json` configures for the phase in `.claude/phase`
 # (build = compile + typecheck + secret scan; harden/release add tests, lint, etc.).
-# Action versions below were resolved live when the template was generated (actions/checkout v7.0.1, actions/setup-node v7.2.0 on 2026-12-09).
-# Re-resolve them (`gh api repos/<owner>/<repo>/releases/latest --jq .tag_name`) when you touch this file.
+# ADR 0014: a PR into `main` always runs the `release` phase (full suite + audit), whatever `.claude/phase` says,
+# and also runs `hook-node18`. `main` branch protection requires exactly these two job names: do not rename `checks` or `hook-node18`
+# (a rename silently un-requires the check and leaves PRs waiting on "Expected"). Setup: docs/workflow.md.
+# Actions are pinned by full commit SHA (#35), resolved live on 2026-12-11. To upgrade: `gh api repos/<owner>/<repo>/releases/latest --jq .tag_name`,
+# then `gh api repos/<owner>/<repo>/git/ref/tags/<tag>`; if `.object.type` is `tag`, dereference it with `.../git/tags/<sha>` to get the commit.
 on:
   pull_request:
     branches: [dev, main]
@@ -21,12 +24,33 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # Empty falls back to `.claude/phase`, so runs on dev behave as before.
+      PHASE: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && 'release' || '' }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - name: Run phase checks
-        run: node .claude/hooks/run-checks.mjs
+        run: node .claude/hooks/run-checks.mjs $PHASE
+
+  # Node 18 is the documented minimum for dist/hook.js (ADR 0002); the suite above runs Node 22 only.
+  hook-node18:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22 # the build tooling needs Node 22; switch to 18 only to run the built hook
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 18
+      - run: node scripts/smoke-hook.mjs
