@@ -17,3 +17,4 @@ One file per decision: `NNNN-kebab-title.md`. Write them with the `adr` skill. A
 | [0011](0011-uninstall-removes-recorded-hooks.md) | On uninstall, the last editor with WhoPrompted removes the hooks recorded in the backup index (amends 0007) | accepted |
 | [0012](0012-test-and-lint-tooling.md) | Test with node:test on an esbuild bundle, lint with ESLint and typescript-eslint, format with Prettier | accepted |
 | [0014](0014-full-checks-gate-main-and-publish.md) | The full `release` checks gate every PR into `main` and every publish, whatever the phase; `main` requires them with no admin bypass | accepted |
+| [0015](0015-local-record-names-its-agent.md) | A local record names its agent in `tool.name`; absent means Claude Code | accepted |

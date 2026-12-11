@@ -20,6 +20,12 @@ Data flows one way: **agent hook → spool → git commit → trace packs → ex
      Records move to `whoprompted/inflight/<pack>/` and are deleted only once a commit holds the pack; if the pack is unstaged or gone
      (aborted commit, reset, clean) they return to `pending/`. Duplicates are allowed; readers drop duplicate record ids.
 
+   **Local record agent field** ([ADR 0015](decisions/0015-local-record-names-its-agent.md)). A spool record may carry `tool: { "name": "<agent>" }`, the same path as a committed record's `tool.name`.
+   Values: `claude-code`, `codex` (Codex CLI), `opencode`, `pi`, `copilot` (agent mode and CLI); a valid value matches `^[a-z0-9][a-z0-9-]{0,31}$`, and later agents add their slug here.
+   The field is optional and absent means `claude-code` (the Claude Code hook does not write it; every other adapter must). Readers show any valid value, with no allow-list;
+   a `tool` that is not an object, or a `tool.name` that is missing or not of that shape, reads as `unknown`, never `claude-code`.
+   Only `claude-code` records get the transcript model lookup and Open session; other agents show "model unknown" and Copy session ID. Share does not yet copy it to the pack (#54, #6).
+
    The spool is internal. Readers use the committed packs plus `pending/` and `inflight/`.
 3. **Extension** (`src/extension/`). Today: the read model, the hover, the end-of-line annotation ([ADR 0006](decisions/0006-show-only-hash-verified-ranges.md)) and opening a Claude Code session from the hover (`session.ts`, [ADR 0010](decisions/0010-open-claude-code-session-in-terminal.md)).
    Onboarding ([ADR 0007](decisions/0007-onboarding-install-locations.md)) is built for Claude Code. Line following by content is built ([ADR 0008](decisions/0008-match-lines-by-content.md)). Hook status, remove, restore and uninstall clean-up are built ([ADR 0011](decisions/0011-uninstall-removes-recorded-hooks.md)). Still to come: crediting human rewrites (#15).
