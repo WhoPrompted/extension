@@ -1,6 +1,6 @@
 # 0005. Capture hashes the edited file's real lines; the event's patch gives line numbers only
 
-- Status: accepted
+- Status: accepted; the line hashes now come from the agent's own lines, and the range hash is written only when the file still holds them, by [ADR 0013](0013-capture-hashes-the-agents-lines.md)
 - Date: 2026-12-10
 - Issue: #2
 

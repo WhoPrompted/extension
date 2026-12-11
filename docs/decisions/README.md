@@ -8,7 +8,7 @@ One file per decision: `NNNN-kebab-title.md`. Write them with the `adr` skill. A
 | [0002](0002-stack.md) | Stack: TypeScript VS Code extension + Node capture hook | accepted |
 | [0003](0003-trace-store-in-repository.md) | Share trace records through the repository as write-once files added at commit time | accepted |
 | [0004](0004-claude-code-model-from-transcript.md) | Take each Claude Code edit's model from the session transcript, else unknown | accepted |
-| [0005](0005-capture-hashes-the-edited-file.md) | Capture hashes the edited file's real lines; the patch gives line numbers only (amends 0003) | accepted |
+| [0005](0005-capture-hashes-the-edited-file.md) | Capture hashes the edited file's real lines; the event's patch gives line numbers only (amends 0003; amended by 0013) | accepted |
 | [0006](0006-show-only-hash-verified-ranges.md) | The extension shows a range only when its content hash matches the open document | accepted |
 | [0007](0007-onboarding-install-locations.md) | Install hooks from one stable per-user folder, and mark every line onboarding adds (amends 0002) | accepted |
 | [0008](0008-match-lines-by-content.md) | Attribute lines by matching per-line content hashes anywhere in the file, not by recorded position (amends 0003, 0006) | accepted |

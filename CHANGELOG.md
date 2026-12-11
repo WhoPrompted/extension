@@ -6,8 +6,9 @@ The release PR updates this file (see the `release-procedure` skill).
 ## [Unreleased]
 
 ### Changed
-- The store listing has search keywords and the categories AI and Visualization, and its README links point at `main`.
-- The README states that attribution follows a line within its file (renaming or moving code to another file drops it), and describes more exactly when records from other tools show.
+- The store listing has search keywords and the categories AI and Visualization, and its README links point at `main` (#44).
+- The README states that attribution follows a line within its file (renaming or moving code to another file drops it), and describes more exactly when records from other tools show (#44).
+- Records on your machine can now name the agent that wrote them. A record with no agent name is still read as Claude Code, so nothing changes today; it keeps a later version, which records other agents, from being shown as Claude Code in an older install (#51).
 
 ### Fixed
 - When a formatter or another editor changed the file before capture ran, the lines it moved could show the agent as their author. Capture now records the agent's own lines, so only lines the agent wrote are attributed (#45).

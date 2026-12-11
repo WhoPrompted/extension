@@ -8,7 +8,7 @@ Thanks for helping. This project is MIT-licensed with **no CLA**: by contributin
 2. Check `docs/product.md` for non-goals. A change that contradicts them needs a discussion first.
 
 ## Pull requests
-- Branch from `dev` (`feat/<issue>-slug`, `fix/<issue>-slug`) and open the PR **into `dev`**, never `main`.
+- Branch from `dev` (`feat/<issue>-slug`, `fix/<issue>-slug`, `chore/slug`) and open the PR **into `dev`**, never `main`.
 - Link the issue, describe what changed and what you ran, and update the docs the change touches **in the same PR**.
 - Keep the PR to one reviewable change. No unrelated refactors or formatting churn.
 - Maintainers may be using an AI-assisted workflow described in `AGENTS.md`; the same expectations apply to everyone.
@@ -24,6 +24,7 @@ Needs Node 22 or newer and `git` on your `PATH`. `npm ci` first. CI runs `node .
 | `npm run coverage` | Same, with Node's coverage report for `src/` |
 | `npm run lint` | ESLint |
 | `npm run format` / `npm run format:check` | Prettier, write / check |
+| `node scripts/smoke-hook.mjs` | After `npm run build`: run `dist/hook.js` capture and share once in a temp repo and HOME. CI runs it on Node 18 |
 
 Tests are hermetic: `test/setup.ts` points `HOME` and git's config at a temp folder before anything loads, and the end-to-end tests run the built `dist/hook.js` and `dist/uninstall.js` against temp repositories. Never point a test at your real home folder. The hover and onboarding screens are checked by hand in an Extension Development Host (checklist in `docs/status.md`).
 
