@@ -2,52 +2,45 @@
 
 > Owned by the `release-train-engineer`. Updated as work lands. The GitHub `stage:` labels are the source of truth; this is the readable summary.
 
-- **Phase:** build
+- **Phase:** release
 - **Stack:** TypeScript VS Code extension + Node hook ([ADR 0002](decisions/0002-stack.md))
 - **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
-**1.0.1**, a patch from the 1.0 review (2026-12-11): milestone `v1.0.1` with #35, #45 to #49, #51 and #52, plus #44 (store listing, already on `dev`). Not ready to release: follow the order under *Handoff*.
+**1.0.1** release (patch, 2026-12-11): the release PR (`chore/release-1.0.1` into `dev`) bumps the version and the changelog; then the `dev` -> `main` promotion PR. Nothing is published until the human merges the promotion PR with a **merge commit** and creates the GitHub release.
 
-1.0.0 is released (2026-12-10, `major`, the first public release).
-- GitHub release `v1.0.0` on `main` (76c1c4f). The `publish.yml` run 48604809616 is green: `package`, `marketplace`, `openvsx`.
-- The Marketplace file is byte-identical to the CI artifact (sha256 `8b10e3a9…`).
-- Marketplace: published; Microsoft is verifying the new extension, so VS Code cannot install it yet.
-- Open VSX: uploaded. It lists once the namespace claim (EclipseFdn/open-vsx.org#17039) is granted.
-- Shipped, `stage:released`: #2 to #5, #8, #11, #13, and the hardening fixes #25, #28, #36.
+Shipped in 1.0.1: #45 to #49 (fixes), #51 and #52 (enablers), #35 (security), #44 (store listing). All were `stage:hardening`; they move to `stage:released` after publish.
+
+1.0.0 is released (2026-12-10, `major`, the first public release): GitHub release `v1.0.0` on `main` (76c1c4f), `publish.yml` run 48604809616 green, Marketplace file byte-identical to the CI artifact. Marketplace: published, Microsoft is verifying the new extension (VS Code cannot install it yet). Open VSX: uploaded, lists once the namespace claim is granted.
 
 #9 (product website, code in the private website repo) is done. The site deploys only on release day: the deploy refuses while the hover screenshot is a placeholder or either store listing is missing.
 
 ## Queue (ordered)
-1. #60 merges `main` back into `dev` with no file changes. Merge it with a **merge commit** (`gh pr merge 60 --merge`). #43 was squash-merged too, so the first back-merge did not take, and the next promotion would conflict.
-2. 1.0.1, in the order under *Handoff*. Approved (2026-12-11), build in this order: **#51** (value 4, size S, unblocks #54 and #6), then **#52** (value 4, size M). No dependencies on each other or on #45. Still `stage:planned` or earlier: #45 (needs `/plan`) and the harden-phase bugs.
-3. Website release day for #9, once both listings are live.
-4. v1.1, after 1.0.1 ships.
+1. Merge the 1.0.1 release PR into `dev` (squash is fine), then open the `dev` -> `main` promotion PR. Merge it with a **merge commit** (`gh pr merge <n> --merge`), never squash.
+2. The first PR into `main` runs `checks` and `hook-node18` for the first time (ADR 0014). After both have reported, the human sets branch protection on `main` (`docs/workflow.md`).
+3. After the merge: `gh release create v1.0.1` (publishes to both stores), verify, move shipped issues to `stage:released`, `/phase build`.
+4. Website release day for #9, once both listings are live.
+5. v1.1: next.
 
 Not queued, all `stage:idea`:
 - v1.1: #6, #7, #15, #18, #23, #26, #32, #33, #34.
-- v1.2: #17. v2: #30, #39, #40.
+- v1.2: #17, #69, #70, #72. v2: #30, #39, #40.
 - No milestone yet: #50, #53, #54, #55, #56, #57, #58, #59 (from the 1.0 review) and #31 (parked).
 
-WIP: 0 of 2 in `stage:building`; #51 and #52 are `stage:approved`.
+WIP: 0 of 2 in `stage:building`.
 
 ## Blocked
 - Open VSX listing: waits for the namespace claim EclipseFdn/open-vsx.org#17039.
 - Marketplace install: waits for Microsoft's verification of the new extension.
 
 ## Handoff
-Next, in order. The human runs every gate and phase command; agents stop at each one. Do not bump the version or open the `dev` -> `main` PR before step 6.
-1. Merge #60 with a **merge commit** and check `git merge-base --is-ancestor origin/main origin/dev`. Merge the 1.0.1 docs PR.
-2. `/phase build`, so the phase no longer reads `release`. Then `/plan 45`, `/plan 51`, `/plan 52`, `/approve 51`, `/approve 52`. #45 gets a plan because it amends ADR 0005. The other bugs need none: in `harden`, `/build` fixes a `type:bug` or `type:security` issue directly (`docs/workflow.md`).
-3. `/build 51`, `/build 52` (enablers cannot be built in `harden`), `/review` each, merge.
-4. `/phase harden`, then `/build` 45, 46, 47, 48, 49 and 35, two at a time (WIP limit), each with a regression test. `/review` each, merge.
-5. After #52 merges and its two jobs have reported once on a PR into `main`, the repo setting it needs (admin, not a file): `main` requires the `checks` status check and allows no bypass (`enforce_admins` is off today).
-6. `/harden` (QA, security and docs over all of 1.0.1), then `/release` (`patch`, 1.0.1).
-7. When the Marketplace has verified the extension: uninstall any local `WhoPrompted.whoprompted` build, install `PrakashSewani.whoprompted`, and run "WhoPrompted: Manage agent hooks". Do the manual checks below once against the published build.
-8. Website release day (#9): the hover screenshot, the Cloudflare token and the website repo secrets, then deploy.
-9. `/phase build` to start v1.1.
-
-`/goal` fits one stretch between two gates, with a condition a command can check. For example, after step 2: "PRs into dev are open for #51 and #52 and their CI checks pass". Not the whole release: the gates stop it.
+Next, in order. The human runs every merge and phase command; agents stop at each one.
+1. Merge the 1.0.1 release PR into `dev`. Merge the promotion PR `dev` -> `main` with `gh pr merge <n> --merge` (a merge commit). Check `git merge-base --is-ancestor origin/dev origin/main`.
+2. Look at `checks` and `hook-node18` on the promotion PR. When both have reported, set branch protection on `main` (#52 AC7; the `gh api` command is in `docs/workflow.md`).
+3. After `main` has the merge: `gh release create v1.0.1 --target <main merge sha> --title v1.0.1 --notes-file <the 1.0.1 CHANGELOG entry>`. It starts `publish.yml`; check the `package`, `marketplace` and `openvsx` jobs and that the Marketplace file matches the CI artifact (`release-procedure` step 6).
+4. When the Marketplace has verified the extension: uninstall any local `WhoPrompted.whoprompted` build, install `PrakashSewani.whoprompted`, and run "WhoPrompted: Manage agent hooks". Do the manual checks below once against the published build.
+5. Website release day (#9): the hover screenshot, the Cloudflare token and the website repo secrets, then deploy.
+6. `/phase build` to start v1.1.
 
 Manual checks with no automated test (ADR 0012), once against the published build:
 - #3: a new edit shows within about 1 s in a repo whose `.git/whoprompted` did not exist yet, and in a worktree.
@@ -87,6 +80,8 @@ Security (2026-12-11, release 1.0.1; the 1.0.0 report is in git history). Threat
   - Repository settings: secret scanning, push protection and private vulnerability reporting are on.
 - **Gap:** `main` has no required status checks yet (#52 AC7, a human step). `publish.yml` runs the full checks itself.
 - **Not checked:** Windows, a real VS Code host, a `publish.yml` run, and Node 18 locally.
+
+Docs (2026-12-11, release 1.0.1): README Usage and Set up reworded and Known limits completed; CHANGELOG gains #51; ADR 0005 status and index note ADR 0013; smoke command documented; listing check passed (Tags, Categories, links); README manual setup run end to end in a temp HOME.
 
 Docs (2026-12-10).
 - #28 fixed: the README "Turn it off" text and the banner now match v1 (Claude Code only, no agent logo). The PNG was re-rendered from the SVG with resvg and the Inter and DejaVu fonts.
