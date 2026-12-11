@@ -14,6 +14,7 @@ export interface Pending {
   tool_use_id: string;
   transcript_path: string;
   agent_id?: string;
+  tool?: { name: string }; // the agent that wrote it (ADR 0015); capture does not write it, absent means claude-code
   file: string; // relative to the repository root, forward slashes
   ranges: Range[];
   line_hashes?: string[][]; // per range, one lineHash per line (ADR 0008); omitted when the file could not be read
