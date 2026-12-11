@@ -32,7 +32,7 @@ Stack: VS Code extension, manifest = `package.json` (`version`). Identity `Praka
 
 1. Declare patch|minor|major: `npm version <bump> --no-git-tag-version`; add the `CHANGELOG.md` entry.
 2. `node .claude/hooks/run-checks.mjs release`
-3. `npm run package` builds `whoprompted-<version>.vsix` (do not commit it). Optional dry run: Actions, "publish", Run workflow (`workflow_dispatch` only packages and uploads the artifact).
+3. `npm run package` builds `whoprompted-<version>.vsix` (do not commit it). Check the listing before you go on (AGENTS.md, *Marketplace listing*): `npx vsce ls --no-dependencies` lists only `dist/`, README, CHANGELOG, LICENSE, `package.json` and the icon; the `.vsix`'s `extension.vsixmanifest` has `Tags` and `Categories` filled; the README has no maintainer-only section. Optional dry run: Actions, "publish", Run workflow (`workflow_dispatch` only packages and uploads the artifact).
 4. Open the dev -> main promotion PR; the human merges it with a **merge commit**. The 1.0.0 promotion (#42) was squash-merged by mistake, so `main` left `dev`'s history.
    The fix was a back-merge PR (`main` into `dev`, merge commit, no file changes). If the web UI fails or defaults to squash, use
    `gh api -X PUT repos/WhoPrompted/extension/pulls/<n>/merge -f merge_method=merge -f sha=<dev head sha>`. Check with `git merge-base --is-ancestor origin/dev origin/main`.

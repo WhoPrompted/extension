@@ -5,6 +5,13 @@ The release PR updates this file (see the `release-procedure` skill).
 
 ## [Unreleased]
 
+### Changed
+- The store listing has search keywords and the categories AI and Visualization, and its README links point at `main`.
+- The README states that attribution follows a line within its file (renaming or moving code to another file drops it), and describes more exactly when records from other tools show.
+
+### Fixed
+- The manual Windows git hook line ends with `|| true`, so a missing `hook.js` or Node never blocks a commit.
+
 ## [1.0.0] - 2026-12-10
 
 First public release. WhoPrompted shows which AI agent wrote a line of code, which model, and which session, right in the editor.

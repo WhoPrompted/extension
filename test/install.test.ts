@@ -300,7 +300,7 @@ describe('install (plan and write)', () => {
   test('windowsPlan writes nothing and lists manual steps (#4 AC3)', () => {
     const plan = windowsPlan('C:\\node\\node.exe', 'C:\\ext\\dist\\hook.js', 'user', { root: 'C:\\r', commonDir: 'C:\\r\\.git' });
     assert.deepEqual(plan.changes, []);
-    assert.ok(plan.manual.join('\n').includes('"C:/node/node.exe" "C:/ext/dist/hook.js" share'));
+    assert.ok(plan.manual.join('\n').includes('"C:/node/node.exe" "C:/ext/dist/hook.js" share || true'));
   });
 
   // ---- writing: backups, drift, failures (#4 AC7, AC13) ----

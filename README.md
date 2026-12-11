@@ -24,15 +24,14 @@ Open a file in a git repository that holds Agent Trace records (committed in `.a
 Hover a line an agent wrote to see the agent, model, session ID and when. On a Claude Code line, **Open session** resumes that session in a VS Code terminal (it needs the `claude` command-line tool; the Claude Code editor extension alone is not enough, and Windows is not supported yet). If the conversation is not on your machine (a teammate recorded it, or Claude Code removed it after its cleanup period), you get one message saying so and can copy the ID instead. Lines from other agents show a **Copy session ID** link. The line your
 cursor is on also gets a faint end-of-line note; turn it off with the setting `whoprompted.annotation.enabled`. Attribution follows
 the line's content, so it survives lines inserted above, moved or copied blocks (both copies show the agent), re-indenting, undo and a restart, and it shows
-on a teammate's clone after commit and pull. A line you change shows nothing; crediting it to you is planned (#15). A line also shows nothing if its record has no per-line hashes
-and the range no longer matches as a whole (records from other tools, or whose file could not be read), or if the buffer has unsaved changes to it. A line you type that
+on a teammate's clone after commit and pull. A line you change shows nothing; crediting it to you is planned (#15). Attribution follows a line within its file: renaming the file or moving code to another file drops it. A record without per-line hashes (one from another tool) shows only while its whole range still matches at its recorded position, and an edit whose file could not be read when it was captured shows nothing; a line also shows nothing if the buffer has unsaved changes to it. A line you type that
 is identical to an agent's line (ignoring whitespace) shows the agent, as a copy would. Blank and punctuation-only lines such as `}` follow only the lines next to them, so a range made only of such lines shows no agent.
 
 ### Set up capture (Claude Code)
 
 On first start (and any time via the Command Palette: **WhoPrompted: Manage agent hooks**) the extension finds your agents, asks whether capture should run
 for all projects or this repository only, and offers to set up sharing for the current repository. It shows every change as a diff first, and writes
-nothing until you click Apply. The one exception is the extension's own copy of `hook.js` and its `version` file in `~/.whoprompted/` (macOS and Linux), which it keeps current on every start; no setting, hook or repository file is touched before Apply. Files it changes are backed up to `~/.whoprompted/backups/` before (with an `index.json` log), and writes are atomic. It never edits a settings file
+nothing until you click Apply. The exceptions are the extension's own copy of `hook.js`, its `version` file and the `editors.json` list of editors that have WhoPrompted, all in `~/.whoprompted/` (macOS and Linux), which it keeps current on every start; no setting, hook or repository file is touched before Apply. Files it changes are backed up to `~/.whoprompted/backups/` before (with an `index.json` log), and writes are atomic. It never edits a settings file
 that git tracks, a husky/lefthook/pre-commit-framework file, or anything it cannot parse; in those cases it shows manual steps instead. Hooks run from a copy of
 `hook.js` in `~/.whoprompted/`, which the extension keeps current, so updating the extension never breaks them. Only Claude Code is supported so far.
 
@@ -93,19 +92,3 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Security issues: [SECURITY.md](SECURITY.
 ## License
 
 [MIT](LICENSE)
-
-## How this repo is run
-
-Work flows through GitHub Issues with human-approved gates, built by a small team of Claude Code agents, feature-first. See
-[`AGENTS.md`](AGENTS.md) for the contract and [`docs/workflow.md`](docs/workflow.md) for the flow.
-
-| Command | What it does |
-|---|---|
-| `/idea <text>` | Capture an idea as an issue |
-| `/plan <#>` | **G1.** Approve the idea; plan drafted and architect-reviewed |
-| `/approve <#>` | **G2.** Accept the reviewed plan; it is queued |
-| `/build <#>` | Implement on a feature branch, PR into `dev` |
-| `/review <#>` | Review the PR against the plan; you merge (**G3**) |
-| `/harden` | Switch to hardening: tests, security, docs |
-| `/release` | **G4.** Version, changelog, `dev` to `main` |
-| `/phase`, `/status` | Show or switch the phase; cheap status board |

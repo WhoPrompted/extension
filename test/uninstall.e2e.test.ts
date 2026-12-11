@@ -83,10 +83,15 @@ describe('dist/uninstall.js end to end', () => {
     const info = (await repoInfo(second))!;
     const r = await applyChanges((await planSharing(NODE, info)).changes);
     assert.deepEqual(r.failed, []);
-    assert.ok(gitHook(second).length > 0);
+    // git 2.54+ gets a config hook; older git gets a pre-commit script (ADR 0012: do not assume the form)
+    const secondScript = join(second, '.git', 'hooks', 'pre-commit');
+    const ours = (f: string) => existsSync(f) && readFileSync(f, 'utf8').includes('whoprompted');
+    assert.ok(gitHook(second).length > 0 || ours(secondScript));
     assert.equal(o.run().status, 0);
     assert.equal(gitHook(o.root), '');
     assert.equal(gitHook(second), '');
+    assert.ok(!ours(o.script));
+    assert.ok(!ours(secondScript));
   });
 
   test('another editor that still has WhoPrompted keeps every hook; its own uninstall does the clean-up later (#13 AC9)', async () => {
