@@ -7,6 +7,8 @@
 - **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
+**1.0.1**, a patch from the 1.0 review (2026-12-11): milestone `v1.0.1` with #35, #45 to #49, #51 and #52, plus #44 (store listing, already on `dev`). Not ready to release: follow the order under *Handoff*.
+
 1.0.0 is released (2026-12-10, `major`, the first public release).
 - GitHub release `v1.0.0` on `main` (76c1c4f). The `publish.yml` run 48604809616 is green: `package`, `marketplace`, `openvsx`.
 - The Marketplace file is byte-identical to the CI artifact (sha256 `8b10e3a9…`).
@@ -17,11 +19,15 @@
 #9 (product website, code in the private website repo) is done. The site deploys only on release day: the deploy refuses while the hover screenshot is a placeholder or either store listing is missing.
 
 ## Queue (ordered)
-1. The post-release PR (`chore/post-release-1.0.0`): it merges `main` back into `dev`. Merge it with a **merge commit**. The promotion PR #42 was squash-merged, so `main`'s head is not in `dev`'s history, and the next promotion would conflict.
-2. Website release day for #9, once both listings are live.
-3. `/phase build` (human) to start v1.1.
+1. #60 merges `main` back into `dev` with no file changes. Merge it with a **merge commit** (`gh pr merge 60 --merge`). #43 was squash-merged too, so the first back-merge did not take, and the next promotion would conflict.
+2. 1.0.1, in the order under *Handoff*.
+3. Website release day for #9, once both listings are live.
+4. v1.1, after 1.0.1 ships.
 
-Not queued: v1.1 findings #26, #32, #33, #34, #35 (accepted risks, listed in the changelog and `docs/security.md`), and v1.1 ideas #6, #7, #15, #18, #23. v1.2: #17. v2: #30, #31. All `stage:idea`.
+Not queued, all `stage:idea`:
+- v1.1: #6, #7, #15, #18, #23, #26, #32, #33, #34.
+- v1.2: #17. v2: #30, #39, #40.
+- No milestone yet: #50, #53, #54, #55, #56, #57, #58, #59 (from the 1.0 review) and #31 (parked).
 
 WIP: 0 in `stage:building`.
 
@@ -30,11 +36,18 @@ WIP: 0 in `stage:building`.
 - Marketplace install: waits for Microsoft's verification of the new extension.
 
 ## Handoff
-Next, in order (the human):
-1. Merge the post-release PR with a **merge commit**. If the web UI fails or defaults to squash, use `gh api -X PUT repos/WhoPrompted/extension/pulls/<n>/merge -f merge_method=merge -f sha=<head sha>`. Check afterwards with `git merge-base --is-ancestor origin/main origin/dev`.
-2. When the Marketplace has verified the extension: uninstall any local `WhoPrompted.whoprompted` build, install `PrakashSewani.whoprompted`, and run "WhoPrompted: Manage agent hooks". Do the manual checks below once against the published build.
-3. Website release day (#9): the hover screenshot, the Cloudflare token and the website repo secrets, then deploy.
-4. `/phase build` to start the next cycle.
+Next, in order. The human runs every gate and phase command; agents stop at each one. Do not bump the version or open the `dev` -> `main` PR before step 6.
+1. Merge #60 with a **merge commit** and check `git merge-base --is-ancestor origin/main origin/dev`. Merge the 1.0.1 docs PR.
+2. `/phase build`, so the phase no longer reads `release`. Then `/plan 45`, `/plan 51`, `/plan 52`, `/approve 51`, `/approve 52`. #45 gets a plan because it amends ADR 0005. The other bugs need none: in `harden`, `/build` fixes a `type:bug` or `type:security` issue directly (`docs/workflow.md`).
+3. `/build 51`, `/build 52` (enablers cannot be built in `harden`), `/review` each, merge.
+4. `/phase harden`, then `/build` 45, 46, 47, 48, 49 and 35, two at a time (WIP limit), each with a regression test. `/review` each, merge.
+5. After #52 merges, the repo setting it needs (admin, not a file): `main` requires the `checks` status check and allows no bypass (`enforce_admins` is off today).
+6. `/harden` (QA, security and docs over all of 1.0.1), then `/release` (`patch`, 1.0.1).
+7. When the Marketplace has verified the extension: uninstall any local `WhoPrompted.whoprompted` build, install `PrakashSewani.whoprompted`, and run "WhoPrompted: Manage agent hooks". Do the manual checks below once against the published build.
+8. Website release day (#9): the hover screenshot, the Cloudflare token and the website repo secrets, then deploy.
+9. `/phase build` to start v1.1.
+
+`/goal` fits one stretch between two gates, with a condition a command can check. For example, after step 2: "PRs into dev are open for #51 and #52 and their CI checks pass". Not the whole release: the gates stop it.
 
 Manual checks with no automated test (ADR 0012), once against the published build:
 - #3: a new edit shows within about 1 s in a repo whose `.git/whoprompted` did not exist yet, and in a worktree.

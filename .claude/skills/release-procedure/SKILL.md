@@ -34,7 +34,7 @@ Stack: VS Code extension, manifest = `package.json` (`version`). Identity `Praka
 2. `node .claude/hooks/run-checks.mjs release`
 3. `npm run package` builds `whoprompted-<version>.vsix` (do not commit it). Check the listing before you go on (AGENTS.md, *Marketplace listing*): `npx vsce ls --no-dependencies` lists only `dist/`, README, CHANGELOG, LICENSE, `package.json` and the icon; the `.vsix`'s `extension.vsixmanifest` has `Tags` and `Categories` filled; the README has no maintainer-only section. Optional dry run: Actions, "publish", Run workflow (`workflow_dispatch` only packages and uploads the artifact).
 4. Open the dev -> main promotion PR; the human merges it with a **merge commit**. The 1.0.0 promotion (#42) was squash-merged by mistake, so `main` left `dev`'s history.
-   The fix was a back-merge PR (`main` into `dev`, merge commit, no file changes). If the web UI fails or defaults to squash, use
+   The first back-merge (#43) was squash-merged too and did not fix it; the fix is #60 (`main` into `dev`, merge commit, no file changes). If the web UI fails or defaults to squash, use
    `gh api -X PUT repos/WhoPrompted/extension/pulls/<n>/merge -f merge_method=merge -f sha=<dev head sha>`. Check with `git merge-base --is-ancestor origin/dev origin/main`.
 5. `gh release create v<version> --target <main merge sha> --title v<version> --notes-file <the CHANGELOG entry>` starts `.github/workflows/publish.yml`:
    `package` builds the `.vsix`, then `marketplace` and `openvsx` publish that same file (about a minute for 1.0.0). If one fails, re-run only that job (`--skip-duplicate` makes it safe).
