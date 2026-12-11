@@ -10,6 +10,7 @@ The release PR updates this file (see the `release-procedure` skill).
 - The README states that attribution follows a line within its file (renaming or moving code to another file drops it), and describes more exactly when records from other tools show.
 
 ### Fixed
+- When a formatter or another editor changed the file before capture ran, the lines it moved could show the agent as their author. Capture now records the agent's own lines, so only lines the agent wrote are attributed (#45).
 - The manual Windows git hook line ends with `|| true`, so a missing `hook.js` or Node never blocks a commit.
 
 ## [1.0.0] - 2026-12-10

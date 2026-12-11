@@ -97,7 +97,7 @@ test('nothing is recorded for deletions, other tools, other events, outside a re
   assert.equal(existsSync(join(loose, '.git')), false);
 });
 
-test('lines that moved or a missing file: the range is kept, the hashes are left out (no hash beats one that never verifies)', () => {
+test('lines that moved or a missing file: the range is kept, content_hash is left out, line hashes still come from the agent (#45, ADR 0013)', () => {
   const root = repo();
   const file = join(root, 'short.ts');
   put(file, 'only one line\n'); // two lines after split, the patch claims line 5
@@ -107,8 +107,61 @@ test('lines that moved or a missing file: the range is kept, the hashes are left
   assert.equal(recs.length, 2);
   for (const r of recs) {
     assert.equal(r.ranges[0].content_hash, undefined);
-    assert.deepEqual(r.line_hashes ?? [[]], [[]]);
+    assert.deepEqual(r.line_hashes, [[lineHash('x')]]);
   }
+});
+
+// #45: a formatter hook runs in parallel with capture, so the file may already differ from what the agent wrote.
+const AGENT = ['alpha();', 'beta();', 'gamma();'];
+const HEAD = Array.from({ length: 9 }, (_, i) => `head ${i + 1};`);
+const patchAt10 = { newStart: 9, lines: [' head 9;', ...AGENT.map((l) => '+' + l), ' tail;'] };
+const only = (root: string) => {
+  assert.equal(records(root).length, 1);
+  return records(root)[0];
+};
+
+test("lines inserted above before capture: line hashes are the agent's lines, content_hash is omitted (#45 AC10)", () => {
+  const root = repo();
+  const file = join(root, 'a.ts');
+  // the patch says lines 10-12; a formatter added 3 lines above first, so those positions now hold head 7..9
+  put(file, ['new 1;', 'new 2;', 'new 3;', ...HEAD, ...AGENT, 'tail;'].join('\n') + '\n');
+  capture(event({ tool: 'Edit', file, patch: [patchAt10] }));
+  const r = only(root);
+  assert.deepEqual([r.ranges[0].start_line, r.ranges[0].end_line], [10, 12]);
+  assert.equal(r.ranges[0].content_hash, undefined);
+  assert.deepEqual(r.line_hashes, [AGENT.map(lineHash)]);
+});
+
+test("a formatter that re-indented the lines: still the agent's hashes, content_hash is the file's exact hash (#45 AC10)", () => {
+  const root = repo();
+  const file = join(root, 'a.ts');
+  const indented = AGENT.map((l) => '    ' + l);
+  put(file, [...HEAD, ...indented, 'tail;'].join('\n') + '\n');
+  capture(event({ tool: 'Edit', file, patch: [patchAt10] }));
+  const r = only(root);
+  assert.deepEqual(r.line_hashes, [AGENT.map(lineHash)]);
+  assert.equal(r.ranges[0].content_hash, hash(indented));
+});
+
+test("a formatter that rewrote one line: the agent's hashes stay, so that line matches nothing; content_hash is omitted (#45 AC10)", () => {
+  const root = repo();
+  const file = join(root, 'a.ts');
+  put(file, [...HEAD, 'alpha();', 'beta(1);', 'gamma();', 'tail;'].join('\n') + '\n');
+  capture(event({ tool: 'Edit', file, patch: [patchAt10] }));
+  const r = only(root);
+  assert.deepEqual(r.line_hashes, [AGENT.map(lineHash)]);
+  assert.ok(!r.line_hashes[0].includes(lineHash('beta(1);')));
+  assert.equal(r.ranges[0].content_hash, undefined);
+});
+
+test("an untouched tab-indented edit: the patch shows spaces, content_hash is still the file's exact hash (#45 AC10, ADR 0005)", () => {
+  const root = repo();
+  const file = join(root, 'tabs.go');
+  put(file, 'func f() {\n\treturn 1\n}\n');
+  capture(event({ tool: 'Edit', file, patch: [{ newStart: 1, lines: [' func f() {', '+  return 1', ' }'] }] }));
+  const r = only(root);
+  assert.equal(r.ranges[0].content_hash, hash(['\treturn 1']));
+  assert.deepEqual(r.line_hashes, [[lineHash('\treturn 1')]]);
 });
 
 test('line hashes are written up to MAX_HASHED_LINES and left out above it, content_hash stays (#5)', () => {

@@ -148,6 +148,31 @@ describe('attribution', () => {
     assert.ok(hover(doc, 7)); // the closing "}" next to a matched line
   });
 
+  // #45: capture hashes the agent's lines and drops content_hash when the file shifted before it ran.
+  const AGENT = ['alpha();', 'beta();', 'gamma();'];
+  const HEAD = Array.from({ length: 9 }, (_, i) => `head ${i + 1};`);
+  const shifted = (o: { start: number; hash?: string } = { start: 10 }) => entry(AGENT, { start: o.start, hash: o.hash });
+
+  test("lines inserted above before capture: the agent's lines at their new place are attributed, the old positions are not (#45 AC10)", () => {
+    index.set('a.ts', [shifted({ start: 10 })]); // as capture writes it: positions 10-12, no content_hash
+    setup();
+    const doc = fakeDoc(['new 1;', 'new 2;', 'new 3;', ...HEAD, ...AGENT, 'tail;']);
+    for (const i of [12, 13, 14]) assert.ok(hover(doc, i), `line ${i + 1}`);
+    for (const i of [6, 7, 8]) assert.equal(hover(doc, i), undefined, `line ${i + 1}`);
+  });
+
+  test('a formatter re-indent keeps the lines attributed; a rewritten line loses only itself (#45 AC10)', () => {
+    index.set('a.ts', [shifted()]);
+    setup();
+    const reindented = fakeDoc([...HEAD, ...AGENT.map((l) => '    ' + l), 'tail;']);
+    for (const i of [9, 10, 11]) assert.ok(hover(reindented, i), `line ${i + 1}`);
+    const rewritten = fakeDoc([...HEAD, 'alpha();', 'beta(1);', 'gamma();', 'tail;'], 2);
+    assert.ok(hover(rewritten, 9));
+    assert.equal(hover(rewritten, 10), undefined);
+    assert.ok(hover(rewritten, 11));
+    for (const i of [0, 8, 12]) assert.equal(hover(rewritten, i), undefined, `line ${i + 1}`);
+  });
+
   test('cut and paste elsewhere keeps it; a copy is attributed on both places (#5 AC2, AC3)', () => {
     index.set('a.ts', [entry(BLOCK)]);
     setup();
