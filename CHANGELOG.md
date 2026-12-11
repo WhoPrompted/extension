@@ -11,6 +11,7 @@ The release PR updates this file (see the `release-procedure` skill).
 
 ### Fixed
 - When a formatter or another editor changed the file before capture ran, the lines it moved could show the agent as their author. Capture now records the agent's own lines, so only lines the agent wrote are attributed (#45).
+- After `git commit <path>` or `git commit --only <path>`, the next ordinary commit no longer deletes the trace pack, and the attribution it holds is kept (#46).
 - The manual Windows git hook line ends with `|| true`, so a missing `hook.js` or Node never blocks a commit.
 
 ## [1.0.0] - 2026-12-10

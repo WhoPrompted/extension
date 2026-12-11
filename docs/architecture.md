@@ -18,7 +18,8 @@ Data flows one way: **agent hook → spool → git commit → trace packs → ex
    - **Share** (`hook.js share`, from the clone's git `pre-commit` hook) takes the spool records whose file is staged, looks up each edit's
      model in the session transcript by `tool_use_id`, writes one new gitignored `.agent-trace/<utc-time>-<random>.jsonl` pack and stages it with `git add -f`.
      Records move to `whoprompted/inflight/<pack>/` and are deleted only once a commit holds the pack; if the pack is unstaged or gone
-     (aborted commit, reset, clean) they return to `pending/`. Duplicates are allowed; readers drop duplicate record ids.
+     (aborted commit, reset, clean) they return to `pending/`. `git commit <path>` runs the hook against a temporary index, so the pack reaches
+     that commit but not the real index; a later share run (a plain commit) stages it there too before the records are dropped (#46). Duplicates are allowed; readers drop duplicate record ids.
 
    **Local record agent field** ([ADR 0015](decisions/0015-local-record-names-its-agent.md)). A spool record may carry `tool: { "name": "<agent>" }`, the same path as a committed record's `tool.name`.
    Values: `claude-code`, `codex` (Codex CLI), `opencode`, `pi`, `copilot` (agent mode and CLI); a valid value matches `^[a-z0-9][a-z0-9-]{0,31}$`, and later agents add their slug here.
