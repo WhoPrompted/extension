@@ -33,7 +33,7 @@ On first start (and any time via the Command Palette: **WhoPrompted: Manage agen
 for all projects or this repository only, and offers to set up sharing for the current repository. It shows every change as a diff first, and writes
 nothing until you click Apply. The exceptions are the extension's own copy of `hook.js`, its `version` file and the `editors.json` list of editors that have WhoPrompted, all in `~/.whoprompted/` (macOS and Linux), which it keeps current on every start; no setting, hook or repository file is touched before Apply. Files it changes are backed up to `~/.whoprompted/backups/` before (with an `index.json` log), and writes are atomic. It never edits a settings file
 that git tracks, a husky/lefthook/pre-commit-framework file, or anything it cannot parse; in those cases it shows manual steps instead. Hooks run from a copy of
-`hook.js` in `~/.whoprompted/`, which the extension keeps current, so updating the extension never breaks them. Only Claude Code is supported so far.
+`hook.js` in `~/.whoprompted/`, which the extension keeps current, so updating the extension never breaks them. Setting up again replaces a WhoPrompted hook whose Node.js was removed or moved. Only Claude Code is supported so far.
 
 ### Check, remove or restore hooks
 

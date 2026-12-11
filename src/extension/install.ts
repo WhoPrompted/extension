@@ -155,6 +155,20 @@ export function claudeHasHook(text: string | undefined): boolean {
 }
 export const claudeFiles = (repo?: Repo) => [join(homedir(), '.claude', 'settings.json'), ...(repo ? [join(repo.root, LOCAL_SETTINGS)] : [])];
 
+// The Node a WhoPrompted hook command points to, if the shell guard names one and that file is no longer executable (#47).
+function nodeGone(command: string): boolean {
+  if (win) return false;
+  const node = /\[ -x "([^"]+)" \]/.exec(command)?.[1];
+  if (!node) return false;
+  try {
+    accessSync(node, constants.X_OK);
+    return false;
+  } catch {
+    return true;
+  }
+}
+const staleHook = (h: any) => typeof h?.command === 'string' && h.command.includes(MARK) && nodeGone(h.command);
+
 // ---- manual steps ----
 
 const fence = (lang: string, body: string) => '```' + lang + '\n' + body + '\n```';
@@ -214,10 +228,16 @@ export async function planClaude(node: string, scope: Scope, repo?: Repo): Promi
     if (!isObj(data.hooks) || (data.hooks.PostToolUse != null && !Array.isArray(data.hooks.PostToolUse))) {
       return refuse('its "hooks" section has an unexpected shape');
     }
-    const list: unknown[] = (data.hooks.PostToolUse ??= []);
+    const list: any[] = (data.hooks.PostToolUse ??= []);
     if (exclude) plan.changes.push(exclude);
-    if (list.some(hasOurs)) return plan; // already set up
-    list.push(entry(command));
+    if (list.some(hasOurs) && !list.some((e) => hasOurs(e) && e.hooks.some(staleHook))) return plan; // already set up, and its Node still exists
+    // Replace our entry whose Node is gone (#47); the user's own hooks, in the same entry or beside it, stay.
+    const kept = list.flatMap((e: any) => {
+      if (!hasOurs(e)) return [e];
+      const hooks = e.hooks.filter((h: any) => !staleHook(h));
+      return hooks.length ? [{ ...e, hooks }] : [];
+    });
+    data.hooks.PostToolUse = kept.some(hasOurs) ? kept : [...kept, entry(command)];
     // A user-scope symlink (dotfile manager) is followed on write; the preview says where it leads.
     const real = scope === 'user' ? await realpath(file).catch(() => file) : file;
     plan.changes.push({
@@ -257,18 +277,27 @@ export async function planSharing(node: string, repo: Repo): Promise<Plan> {
     }
     const script = join(await gitPath(repo.root, 'hooks'), 'pre-commit');
     const existing = await read(script);
-    if ((await git(repo.root, 'config', '--local', '--get', 'hook.whoprompted.command')).ok || existing?.includes(BEGIN)) return plan;
+    const inCfg = await git(repo.root, 'config', '--local', '--get', 'hook.whoprompted.command');
+    const lines = existing?.split('\n') ?? [];
+    const b = lines.findIndex((l) => l.trim() === BEGIN);
+    const e = lines.findIndex((l, i) => i > b && l.trim() === END);
+    if (inCfg.ok || b >= 0) {
+      // Already set up. Only a command whose Node is gone is replaced (#47), in the form it is in.
+      if (inCfg.ok ? !nodeGone(inCfg.out) : e < 0 || !nodeGone(lines.slice(b, e).join('\n'))) return plan;
+    }
     const v = /(\d+)\.(\d+)/.exec((await git(repo.root, '--version')).out);
-    if (v && (+v[1] > 2 || (+v[1] === 2 && +v[2] >= 54))) {
+    if (inCfg.ok || (b < 0 && v && (+v[1] > 2 || (+v[1] === 2 && +v[2] >= 54)))) {
       // Config hook: runs next to husky, lefthook, pre-commit and core.hooksPath without touching them.
       const cfg = await gitPath(repo.root, 'config');
       const before = (await read(cfg)) ?? '';
       const quoted = '"' + line.replace(/[\\"]/g, '\\$&') + '"';
+      const section = `[hook "whoprompted"]\n\tcommand = ${quoted}\n\tevent = pre-commit`;
       plan.changes.push({
-        label: 'Git config: run the share step at commit (this clone only)',
+        label: `Git config: run the share step at commit (this clone only)${inCfg.ok ? ', with the current Node.js' : ''}`,
         file: cfg,
         before,
-        after: addLine(before, `[hook "whoprompted"]\n\tcommand = ${quoted}\n\tevent = pre-commit`),
+        // `git config` below replaces the value; this text is the preview, and the new command is the only line that differs.
+        after: inCfg.ok ? replaceCommand(before, quoted) : addLine(before, section),
         run: async () => {
           for (const args of [
             ['hook.whoprompted.command', line],
@@ -278,6 +307,9 @@ export async function planSharing(node: string, repo: Repo): Promise<Plan> {
           }
         },
       });
+    } else if (b >= 0) {
+      lines.splice(b, e - b + 1, BEGIN, line, END);
+      plan.changes.push({ label: 'Git pre-commit hook (this clone only), with the current Node.js', file: script, before: existing, after: lines.join('\n') });
     } else if (!(await git(repo.root, 'config', '--get', 'core.hooksPath')).ok && existing === undefined) {
       plan.changes.push({ label: 'Git pre-commit hook (this clone only)', file: script, before: undefined, after: `#!/bin/sh\n${BEGIN}\n${line}\n${END}\n`, mode: 0o755 });
     } else {
@@ -409,6 +441,15 @@ export function stripBlock(text: string): string | undefined {
   return lines.join('\n');
 }
 const SECTION = '[hook "whoprompted"]';
+// The text of a git config with the `command` line of our section replaced (the preview of what `git config` will write).
+function replaceCommand(text: string, quoted: string): string {
+  const lines = text.split('\n');
+  const i = lines.findIndex((l) => l.trim() === SECTION);
+  for (let j = i + 1; i >= 0 && j < lines.length && !lines[j].trim().startsWith('['); j++) {
+    if (/^\s*command\s*=/.test(lines[j])) lines[j] = `\tcommand = ${quoted}`;
+  }
+  return lines.join('\n');
+}
 function dropSection(text: string): string | undefined {
   const lines = text.split('\n');
   const i = lines.findIndex((l) => l.trim() === SECTION);

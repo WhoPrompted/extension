@@ -12,11 +12,13 @@ import {
   EDITORS,
   HOOK_HOME,
   hookLine,
+  isGitConfig,
   outside,
   planClaude,
   planSharing,
   recordEditor,
   repoInfo,
+  status,
   syncHook,
   windowsPlan,
 } from '../src/extension/install';
@@ -145,6 +147,33 @@ describe('install (plan and write)', () => {
     assert.equal(readFileSync(settingsFile, 'utf8'), once);
   });
 
+  test("planClaude replaces our entry when its Node is gone, keeps the user's hooks, and leaves a working entry alone (#47)", async () => {
+    const gone = join(tmp('gone'), 'node');
+    const mine = { matcher: 'Bash', hooks: [{ type: 'command', command: 'echo mine' }] };
+    const shared = {
+      matcher: 'Edit|Write',
+      hooks: [
+        { type: 'command', command: 'echo also mine' },
+        { type: 'command', command: hookLine(gone, false) },
+      ],
+    };
+    put(settingsFile, JSON.stringify({ hooks: { PostToolUse: [mine, shared] } }));
+    assert.equal((await status())[0].state, 'broken');
+    const plan = await planClaude(NODE, 'user');
+    assert.equal(plan.changes.length, 1);
+    await apply(plan.changes);
+    const list = readJson(settingsFile).hooks.PostToolUse;
+    assert.deepEqual(list[0], mine);
+    assert.deepEqual(list[1].hooks, [shared.hooks[0]]);
+    assert.equal(list.length, 3);
+    assert.equal(list[2].hooks[0].command, hookLine(NODE, false));
+    assert.equal(JSON.stringify(list).includes(gone), false);
+    assert.deepEqual((await planClaude(NODE, 'user')).changes, []); // repaired: nothing more to change
+    // a hand-written entry without the shell guard names no Node: left alone
+    put(settingsFile, JSON.stringify({ hooks: { PostToolUse: [{ hooks: [{ type: 'command', command: 'node ~/.whoprompted/hook.js' }] }] } }));
+    assert.deepEqual((await planClaude(NODE, 'user')).changes, []);
+  });
+
   test('planClaude refuses, with manual steps, for files it cannot edit safely (#4 AC8)', async () => {
     const cases: [string, string][] = [
       ['comments', '{\n  // my note\n  "a": 1\n}'],
@@ -236,6 +265,42 @@ describe('install (plan and write)', () => {
     const again = await planSharing(NODE, info);
     assert.deepEqual(again.changes, []);
     assert.deepEqual(again.manual, []);
+  });
+
+  test('planSharing replaces a git hook whose Node is gone, in config form and in script form, and leaves a working one alone (#47)', async () => {
+    const gone = join(tmp('gone'), 'node');
+    const root = repo();
+    const info = (await repoInfo(root))!;
+    git(root, 'config', '--local', 'hook.whoprompted.command', hookLine(gone, true));
+    git(root, 'config', '--local', 'hook.whoprompted.event', 'pre-commit');
+    const plan = await planSharing(NODE, info);
+    const cfg = plan.changes.find((c) => isGitConfig(c.file))!;
+    assert.ok(cfg.after.includes(NODE) && !cfg.after.includes(gone), 'the preview shows the new command');
+    await apply(plan.changes);
+    assert.equal(git(root, 'config', '--local', '--get', 'hook.whoprompted.command'), hookLine(NODE, true));
+    assert.equal(git(root, 'config', '--local', '--get-all', 'hook.whoprompted.command'), hookLine(NODE, true));
+    assert.deepEqual(
+      (await planSharing(NODE, info)).changes.filter((c) => isGitConfig(c.file)),
+      [],
+    );
+
+    await withOldGit(async () => {
+      const old = repo();
+      const oldInfo = (await repoInfo(old))!;
+      const script = join(old, '.git', 'hooks', 'pre-commit');
+      put(script, `#!/bin/sh\necho before\n# >>> whoprompted\n${hookLine(gone, true)}\n# <<< whoprompted\necho after\n`);
+      const p = await planSharing(NODE, oldInfo);
+      assert.deepEqual(
+        p.manual.filter((m) => m.includes('Git hook')),
+        [],
+      );
+      await apply(p.changes.filter((c) => c.file === script));
+      assert.equal(readFileSync(script, 'utf8'), `#!/bin/sh\necho before\n# >>> whoprompted\n${hookLine(NODE, true)}\n# <<< whoprompted\necho after\n`);
+      assert.deepEqual(
+        (await planSharing(NODE, oldInfo)).changes.filter((c) => c.file === script),
+        [],
+      );
+    });
   });
 
   test('planSharing keeps an existing .gitignore line set, and refuses a symlinked .gitignore (#4 AC8)', async () => {
