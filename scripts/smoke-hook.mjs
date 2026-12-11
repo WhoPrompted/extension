@@ -43,7 +43,7 @@ try {
 
   const share = run(['share']);
   assert.equal(share.status, 0, `share exit ${share.status}`);
-  console.log(`smoke-hook: ok on Node ${process.version}`);
+  process.stdout.write(`smoke-hook: ok on Node ${process.version}\n`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
