@@ -67,6 +67,7 @@ describe('dist/uninstall.js end to end', () => {
     if (existsSync(o.script)) assert.ok(!readFileSync(o.script, 'utf8').includes('whoprompted'));
     assert.equal(existsSync(join(HOOK_HOME, 'hook.js')), false);
     assert.equal(existsSync(join(HOOK_HOME, 'version')), false);
+    assert.equal(existsSync(join(HOOK_HOME, 'package.json')), false, 'the commonjs marker goes with hook.js (#48)');
     assert.ok(readdirSync(BACKUPS).length > backupsBefore, 'a backup is taken before each removal');
     assert.ok((await readIndex()).length > 0);
     assert.equal(readFileSync(join(o.root, '.gitignore'), 'utf8'), ignore);

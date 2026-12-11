@@ -30,7 +30,7 @@ async function main(): Promise<void> {
   if (still.length) return; // last editor out does the clean-up
 
   // First, so that if the clock runs out every entry left behind (also hand-added ones) is already inert (ADR 0007 guard).
-  await Promise.all(['hook.js', 'version'].map((f) => rm(`${HOOK_HOME}/${f}`, { force: true })));
+  await Promise.all(['hook.js', 'version', 'package.json'].map((f) => rm(`${HOOK_HOME}/${f}`, { force: true })));
 
   const files = [...new Set((await readIndex()).map((e) => e.original))];
   const changes = await Promise.all(

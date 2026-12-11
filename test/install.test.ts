@@ -1,6 +1,6 @@
 import './setup';
 import assert from 'node:assert/strict';
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { beforeEach, test, describe } from 'node:test';
 import {
@@ -14,6 +14,7 @@ import {
   hookLine,
   isGitConfig,
   outside,
+  HOOK_PACKAGE_FILE,
   planClaude,
   planSharing,
   recordEditor,
@@ -99,6 +100,14 @@ describe('install (plan and write)', () => {
     await syncHook(extension('1.10.0'), '1.10.0'); // numeric, not lexical, comparison
     assert.equal(readFileSync(hook, 'utf8'), '// hook 1.10.0');
     assert.equal(readFileSync(ver, 'utf8'), '1.10.0\n');
+  });
+
+  test('syncHook writes ~/.whoprompted/package.json as commonjs, also when hook.js is already current (#48)', async () => {
+    await syncHook(extension('1.2.0'), '1.2.0');
+    assert.deepEqual(readJson(HOOK_PACKAGE_FILE), { type: 'commonjs' });
+    rmSync(HOOK_PACKAGE_FILE);
+    await syncHook(extension('1.2.0'), '1.2.0'); // same version and bundle: still restores the marker
+    assert.deepEqual(readJson(HOOK_PACKAGE_FILE), { type: 'commonjs' });
   });
 
   test('recordEditor remembers the extensions folder once, keeps others, and recovers from a corrupt file (ADR 0011)', async () => {

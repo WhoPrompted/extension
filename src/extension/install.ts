@@ -103,14 +103,20 @@ const cmpVersion = (a: string, b: string) => {
   return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
 };
 
+// hook.js is CommonJS. A parent folder's package.json with "type": "module" (often ~/package.json) would make Node load it as ESM and fail (#48);
+// this file, next to the bundle, says what it is. The bundle keeps its name: its path is already written into users' settings and git hooks.
+const HOOK_PACKAGE = '{"type":"commonjs"}\n';
+export const HOOK_PACKAGE_FILE = join(HOOK_HOME, 'package.json');
+
 export async function syncHook(extensionPath: string, version: string): Promise<void> {
   const src = await readFile(join(extensionPath, 'dist', 'hook.js'), 'utf8');
   const dest = join(HOOK_HOME, 'hook.js');
   const verFile = join(HOOK_HOME, 'version');
-  const [cur, curVer] = await Promise.all([read(dest), read(verFile)]);
+  const [cur, curVer, pkg] = await Promise.all([read(dest), read(verFile), read(HOOK_PACKAGE_FILE)]);
   if (curVer && cmpVersion(curVer.trim(), version) > 0) return; // another editor has a newer extension: never downgrade
-  if (cur === src && curVer?.trim() === version) return;
+  if (cur === src && curVer?.trim() === version && pkg === HOOK_PACKAGE) return;
   await mkdir(HOOK_HOME, { recursive: true, mode: 0o700 });
+  if (pkg !== HOOK_PACKAGE) await writeAtomic(HOOK_PACKAGE_FILE, HOOK_PACKAGE); // before hook.js: never a moment where the new bundle has no marker
   if (cur !== src) await writeAtomic(dest, src);
   await writeAtomic(verFile, version + '\n');
 }
