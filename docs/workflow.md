@@ -27,6 +27,38 @@ Each is a GitHub label `stage:<name>` (the source of truth) mirrored to the Proj
 - **Definition of ready:** the issue has a plan, an architect review with verdict approve, and numbered acceptance criteria.
 - **Definition of done:** see `AGENTS.md`.
 
+## Branch protection on `main` (ADR 0014)
+
+PRs into `main` run the full `release` suite (job `checks`) and a Node 18 run of `dist/hook.js` (job `hook-node18`), whatever the phase. `main` requires both, with no admin bypass. PRs into `dev` run only the phase's checks.
+
+This is a repository setting, not a file, so an admin sets it **once, after the PR that adds these jobs is merged and both jobs have reported on a PR into `main`** (GitHub only offers a check as required after it has run). The required names are the job names: do not rename them in `ci.yml`.
+
+```sh
+gh api -X PUT repos/WhoPrompted/extension/branches/main/protection --input - <<'EOF'
+{
+  "required_status_checks": { "strict": false, "checks": [{ "context": "checks" }, { "context": "hook-node18" }] },
+  "enforce_admins": true,
+  "required_pull_request_reviews": { "required_approving_review_count": 0 },
+  "restrictions": null,
+  "allow_force_pushes": false,
+  "allow_deletions": false
+}
+EOF
+```
+
+`strict` stays `false`: `dev` -> `main` is a merge commit, so `dev` is always behind `main` and `strict: true` would block every release.
+
+Verify with a test PR into `main` that fails a check on purpose: the merge is blocked and offers no admin bypass. Close it unmerged.
+
+**Recovery (no break-glass otherwise).** If a gate is broken (a new `npm audit` advisory, a flaky network) and a fix is urgent, an admin turns enforcement off, merges, and turns it back on; both are audited actions:
+
+```sh
+gh api -X DELETE repos/WhoPrompted/extension/branches/main/protection/enforce_admins   # off
+gh api -X POST   repos/WhoPrompted/extension/branches/main/protection/enforce_admins   # on again
+```
+
+`scripts/bootstrap.sh` sets `required_status_checks: null` on `main`; re-running it on this repo undoes this protection.
+
 ## Phases (what is worth spending effort on)
 
 - `build`: features only. Checks: compile/run, typecheck, secret scan.
