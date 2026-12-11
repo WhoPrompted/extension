@@ -74,20 +74,19 @@ QA (2026-12-11, release 1.0.1; the 1.0.0 QA report is in git history). Tooling u
 - **Bugs filed:** #69 (low, v1.2): a custom `GIT_INDEX_FILE` leaves records in the spool until a default-index commit. #70 (low, v1.2): capture above 20,000 lines is slower than 1.0.0 (500,000 lines: about 180 ms). Neither blocks 1.0.1.
 - **Gaps:** #52 AC7 (branch protection on `main`) is a human step and is not set today (`required_status_checks` is null, `enforce_admins` off); not testable from a file. Hover, annotation and onboarding UI stay manual; the `vscode` stub can drift; the Node 18 run is CI-only; Windows paths and a real editor were not run.
 
-Security (2026-12-10). Threat model in `docs/security.md`. Recommendation: `block` until #36 is fixed or the Windows share step is withdrawn; then ship with known risks.
-- **Findings:**
-  - #36 (medium, v1): on Windows the share step runs git by bare name, so a `git.exe` committed at the repo root runs at commit time.
-  - #32 (medium, v1.1): a crafted trace pack can stall the extension host (no cap on entries per file, quadratic weak-line matching).
-  - #33 (low, v1.1): the `mayRun` containment check is case-sensitive on macOS.
-  - #35 (low, v1.1): workflow actions are pinned by tag, not SHA.
-  - #34 (low, v1.1): both minimatch Dependabot alerts. They are dev-only via `@vscode/vsce` and not reachable; the fix is one `overrides` entry.
+Security (2026-12-11, release 1.0.1; the 1.0.0 report is in git history). Threat model in `docs/security.md`, updated for #44-#52. Recommendation: ship with known risks.
+- **Findings:** #72 (low, v1.2): repairing a gone-Node `pre-commit` block (#47) writes the script `core.hooksPath` names without the symlink and inside-the-repository checks. Nothing blocks 1.0.1. Still open from 1.0.0: #32 (medium, v1.1), #33, #34 (low, v1.1). #35 is fixed.
 - **Checked:**
-  - Secrets: the tree scan and the full history are clean.
-  - `npm audit --omit=dev` is clean.
-  - The code paths behind the hook command quoting, the UUID gate and terminal launch, hover escaping and the enabled command, and the uninstall fail-safes.
-  - Repository security settings: secret scanning, push protection and private vulnerability reporting are on.
-- **Accepted:** the symlink check-to-write race. It needs a local writer already, and only the previewed content is written.
-- **Not checked:** anything on Windows, a real VS Code host, a `publish.yml` run.
+  - Secrets: the tree scan passes, and the commits since `v1.0.0` have no credentials. `npm audit --omit=dev` is clean. The full audit shows only the dev-only minimatch alerts (#34).
+  - #51: `tool.name` is checked against a slug pattern and only shown as escaped hover text. A record that names another agent never reaches the transcript lookup.
+  - #46: the share step runs git with fixed argument lists (`--` before the path). `GIT_INDEX_FILE` comes from `--absolute-git-dir`, which is right per worktree. `add -f` stages only a pack that share created, and only on the real index.
+  - #47: the old Node path is only tested with `access`, never run. Only our hook entries are replaced, and the user's hooks stay. The new line is quoted and previewed as in setup. `mayRun` is unchanged, and #33 still applies.
+  - #48: the marker is written atomically before `hook.js` and removed with `rm`, which does not follow a symlink.
+  - #49: `CLAUDE_CONFIG_DIR` is used only when absolute, with one rule everywhere. That it is trusted is recorded as an accepted risk.
+  - Workflows: `contents: read`. The repository default is read. All four actions are pinned by SHA, and each SHA was checked live against its tag (all latest).
+  - Repository settings: secret scanning, push protection and private vulnerability reporting are on.
+- **Gap:** `main` has no required status checks yet (#52 AC7, a human step). `publish.yml` runs the full checks itself.
+- **Not checked:** Windows, a real VS Code host, a `publish.yml` run, and Node 18 locally.
 
 Docs (2026-12-10).
 - #28 fixed: the README "Turn it off" text and the banner now match v1 (Claude Code only, no agent logo). The PNG was re-rendered from the SVG with resvg and the Inter and DejaVu fonts.
