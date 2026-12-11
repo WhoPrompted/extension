@@ -134,6 +134,43 @@ test('spool records in pending/ and inflight/<pack>/ are read; dotfiles, tmp and
   assert.ok(list.every((e) => e.ai && e.tool === 'claude-code'));
 });
 
+test('a local record names its agent in tool.name: absent is Claude Code, any valid slug is shown, anything else is unknown (#51 AC1-AC4, ADR 0015)', async () => {
+  const root = mkRepo();
+  const sp = (n: string) => join(root, '.git', 'whoprompted', 'pending', `${n}.json`);
+  const cases: [string, unknown, string][] = [
+    ['absent', undefined, 'claude-code'],
+    ['claude', { name: 'claude-code' }, 'claude-code'],
+    ['codex', { name: 'codex' }, 'codex'],
+    ['future', { name: 'amp-2' }, 'amp-2'], // no allow-list: an agent added later shows without an update
+    ['max', { name: 'a'.repeat(32) }, 'a'.repeat(32)],
+    ['null', null, 'unknown'],
+    ['string', 'codex', 'unknown'],
+    ['number', 7, 'unknown'],
+    ['array', ['codex'], 'unknown'],
+    ['nameless', {}, 'unknown'],
+    ['empty', { name: '' }, 'unknown'],
+    ['wrong type', { name: 5 }, 'unknown'],
+    ['long', { name: 'a'.repeat(33) }, 'unknown'],
+    ['upper', { name: 'Codex' }, 'unknown'],
+    ['dash first', { name: '-codex' }, 'unknown'],
+    ['chars', { name: 'co dex' }, 'unknown'],
+    ['markup', { name: '[x](command:evil)' }, 'unknown'],
+  ];
+  // one file per case, so each record is read back on its own
+  cases.forEach(([n, tool], i) => put(sp(n), JSON.stringify(pending({ id: `p${i}`, file: `f${i}.ts`, ...(tool === undefined ? {} : { tool }) }))));
+  const index = await load(root);
+  cases.forEach(([n, , want], i) => {
+    const e = index.get(`f${i}.ts`)?.[0]; // a malformed tool never drops the record or throws
+    assert.ok(e, `${n}: record kept`);
+    assert.equal(e.tool, want, n);
+    assert.equal(e.ai, true, n);
+    assert.equal(!!e.pending, want === 'claude-code', `${n}: the Claude Code model lookup only for Claude Code`);
+  });
+  // AC6: a committed record keeps the 1.0 rule (any string, capped), the slug check is for local records only
+  put(join(root, '.agent-trace', 'c.jsonl'), jsonl(pack({ id: 'c1', tool: { name: 'Some Agent' } })));
+  assert.equal((await load(root)).get('a.ts')![0].tool, 'Some Agent');
+});
+
 test('a file watcher event reloads the index and notifies (#3 AC9)', async () => {
   const root = mkRepo();
   reset();

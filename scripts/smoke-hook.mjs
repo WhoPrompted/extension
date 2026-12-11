@@ -2,7 +2,7 @@
 // Plain JS using only Node 18 features. The event shape matches `event()` in test/helpers.ts.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -21,9 +21,10 @@ try {
   mkdirSync(home, { recursive: true });
   git('init', '-q', '-b', 'main');
   const file = join(root, 'a.ts');
-  writeFileSync(file, 'one\ntwo\n');
+  writeFileSync(join(root, 'README.md'), 'hi\n');
   git('add', '-A');
   git('commit', '-q', '-m', 'init');
+  writeFileSync(file, 'one\ntwo\n');
 
   const event = {
     hook_event_name: 'PostToolUse',
@@ -32,7 +33,7 @@ try {
     session_id: '11111111-2222-3333-4444-555555555555',
     transcript_path: '',
     tool_input: { file_path: file },
-    tool_response: { filePath: file, structuredPatch: [{ newStart: 2, lines: [' one', '+two'] }] },
+    tool_response: { filePath: file, structuredPatch: [{ newStart: 1, lines: [' one', '+two'] }] },
   };
   const capture = run([], JSON.stringify(event));
   assert.equal(capture.status, 0, `capture exit ${capture.status}`);
@@ -41,8 +42,15 @@ try {
   const pending = join(root, '.git', 'whoprompted', 'pending');
   assert.equal(existsSync(pending) ? readdirSync(pending).length : 0, 1, 'expected exactly one pending record');
 
+  git('add', 'a.ts'); // share packs the records of staged files
   const share = run(['share']);
   assert.equal(share.status, 0, `share exit ${share.status}`);
+  assert.equal(share.stdout + share.stderr, '', 'share printed output');
+  const packs = readdirSync(join(root, '.agent-trace')).filter((n) => n.endsWith('.jsonl'));
+  assert.equal(packs.length, 1, 'expected exactly one pack');
+  const rec = JSON.parse(readFileSync(join(root, '.agent-trace', packs[0]), 'utf8').trim());
+  assert.equal(rec.files[0].path, 'a.ts');
+  assert.deepEqual([rec.files[0].conversations[0].ranges[0].start_line, rec.files[0].conversations[0].ranges[0].end_line], [2, 2]);
   process.stdout.write(`smoke-hook: ok on Node ${process.version}\n`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
