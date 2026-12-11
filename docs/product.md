@@ -22,7 +22,7 @@ The guiding principle: instead of debugging the code, you debug the session that
 - One-click onboarding: detect installed agents, preview and back up each config change, install hooks only after approval
   (user scope or this repo only). It ships for Claude Code first and grows agent by agent as each capture adapter lands. Node.js 18+ is required
   (the extension says so when it is missing). "Manage agent hooks" shows what is installed and whether it works, and removes or restores it after a diff. Uninstalling the extension removes the hooks it installed (at the next start of the last editor that has it).
-- Attribution follows lines as they move or are copied ([ADR 0008](decisions/0008-match-lines-by-content.md)): it survives inserted lines, restarts and a teammate's clone, and lines a person changes stop showing the agent. Crediting them to the person is #15.
+- Attribution follows lines as they move or are copied within their file ([ADR 0008](decisions/0008-match-lines-by-content.md)): it survives inserted lines, restarts and a teammate's clone, and lines a person changes stop showing the agent. Crediting them to the person is #15. Renaming a file or moving code to another file drops it.
 - Zero extra token usage: hooks print nothing, always exit 0, make no model calls, and add under 50 ms per edit.
 - Hover lookup is in memory; new records appear within about 1 second; hooks run on macOS, Linux and Windows without VS Code. Automatic setup is macOS and Linux first; on Windows setup is manual until #7.
 
@@ -39,8 +39,9 @@ Factory Droid. P2: Devin, Amp, Cline, Kiro.
 - Every P0 agent attributed end to end (hook to hover) by that same date.
 
 ## Release plan
-Agreed 2026-12-10; GitHub milestones hold the issue lists.
+Agreed 2026-12-10, v1.0.1 added 2026-12-11; GitHub milestones hold the issue lists.
 - **v1**: Claude Code only, launchable. Moved and copied lines (#5), open the session from the hover (#11), hook status, remove and restore (#13), Marketplace and Open VSX publishing after the name check (#8), landing page (#9). Then one harden pass, then release. The listing states the known limits: shell-command edits are not recorded and Windows setup is manual.
+- **v1.0.1** (patch, from the 1.0 review): trust fixes before any new agent. No wrong or lost attribution (#45, #46), no silent capture failures (#47, #48, #49), the agent field that older installs need before v1.1 ships (#51), and tests gate merges into `main` and every publish (#52, #35). It also ships the store listing changes (#44).
 - **v1.1**: the other P0 agents (#6, one issue per agent; the critical path for the 3-month goal), crediting human rewrites (#15), Windows automatic setup (#7), the new-agent notice (#18).
 - **v1.2**: multi-repo workspaces (#17) and fixes reported against v1.
 

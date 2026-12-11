@@ -156,3 +156,4 @@ touches are updated in the same PR · `docs/status.md` is current · the final r
 ## Working preferences
 
 <!-- One dated line each. Added when the human states a durable preference. -->
+- 2026-12-11: Tests gate PRs into `main` and every publish; PRs into `dev` keep only the phase's checks (#52).
