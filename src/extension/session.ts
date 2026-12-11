@@ -1,9 +1,9 @@
 // Open a Claude Code session in a VS Code terminal (#11, ADR 0010). The ID comes from an untrusted record:
 // it must be a UUID, it never reaches a shell (shellPath + shellArgs, no sendText), and no path is taken from a record.
 import { existsSync, readdirSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { isAbsolute, join } from 'node:path';
+import { join } from 'node:path';
 import * as vscode from 'vscode';
+import { claudeDir } from './install';
 import { find } from './node';
 import type { Store } from './store';
 
@@ -12,8 +12,7 @@ export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 
 // Only checks that <config>/projects/*/<id>.jsonl exists; the transcript is never read.
 function onThisMachine(id: string): boolean {
-  const env = process.env.CLAUDE_CONFIG_DIR;
-  const projects = join(env && isAbsolute(env) ? env : join(homedir(), '.claude'), 'projects');
+  const projects = join(claudeDir(), 'projects');
   try {
     return readdirSync(projects).some((d) => existsSync(join(projects, d, `${id}.jsonl`)));
   } catch {

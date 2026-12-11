@@ -12,6 +12,9 @@ The release PR updates this file (see the `release-procedure` skill).
 ### Fixed
 - When a formatter or another editor changed the file before capture ran, the lines it moved could show the agent as their author. Capture now records the agent's own lines, so only lines the agent wrote are attributed (#45).
 - After `git commit <path>` or `git commit --only <path>`, the next ordinary commit no longer deletes the trace pack, and the attribution it holds is kept (#46).
+- Setting up again now replaces a WhoPrompted hook whose Node.js was removed or moved (for example after an nvm upgrade), in Claude Code settings and in the git hook, instead of saying "Nothing to change". The status view already marks such a hook as broken (#47).
+- A `package.json` with `"type": "module"` in a folder above `~/.whoprompted/` no longer breaks the hook: the extension writes `~/.whoprompted/package.json` marking it CommonJS, and uninstall removes it (#48).
+- Setup, status, Remove and Open session now use the same Claude Code config folder: `$CLAUDE_CONFIG_DIR` when absolute, otherwise `~/.claude`. The hook was written to `~/.claude/settings.json` even when Claude Code reads another folder (#49).
 - The manual Windows git hook line ends with `|| true`, so a missing `hook.js` or Node never blocks a commit.
 
 ## [1.0.0] - 2026-12-10

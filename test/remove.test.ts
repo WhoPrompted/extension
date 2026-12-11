@@ -1,6 +1,6 @@
 import './setup';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, test, describe } from 'node:test';
 import {
@@ -23,7 +23,8 @@ import {
   stripBlock,
   stripClaude,
 } from '../src/extension/install';
-import { mayRun } from '../src/extension/onboarding';
+import { find } from '../src/extension/node';
+import { detect, mayRun } from '../src/extension/onboarding';
 import { git, put, repo, resetHome, tmp } from './helpers';
 import { HOME } from './setup';
 import { reset, workspace, Uri } from './vscode-stub';
@@ -312,6 +313,26 @@ describe('remove, restore, status', () => {
     assert.deepEqual([list[2].state, list[2].detail], ['installed', 'hook script']);
     put(script, `#!/bin/sh\necho ${hookLine(NODE, true)}\n`); // our text but not our marked block
     assert.equal((await status(info))[2].state, 'not installed');
+  });
+
+  test('Claude Code is detected from the config folder: CLAUDE_CONFIG_DIR when absolute, else ~/.claude (#49)', () => {
+    const detected = () => detect().some((a) => a.name === 'Claude Code');
+    // Not vacuous only where no real `claude` is on PATH or in a fixed search folder (as in CI).
+    const strict = !find('claude');
+    try {
+      assert.equal(detected() && strict, false);
+      mkdirSync(join(HOME, '.claude'));
+      assert.equal(detected(), true);
+      rmSync(join(HOME, '.claude'), { recursive: true });
+      process.env.CLAUDE_CONFIG_DIR = join(HOME, 'moved');
+      assert.equal(detected() && strict, false, 'a missing config folder is not detected');
+      mkdirSync(join(HOME, 'moved'));
+      assert.equal(detected(), true);
+      process.env.CLAUDE_CONFIG_DIR = 'relative';
+      assert.equal(detected() && strict, false, 'a relative value falls back to ~/.claude');
+    } finally {
+      delete process.env.CLAUDE_CONFIG_DIR;
+    }
   });
 
   // ---- mayRun (#13 AC2) ----

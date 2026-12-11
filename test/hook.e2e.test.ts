@@ -2,8 +2,9 @@
 import './setup';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, readdirSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { HOME } from './setup';
 import { test } from 'node:test';
 import { applyChanges, hookLine, HOOK_HOME, planClaude, planSharing, repoInfo, syncHook } from '../src/extension/install';
 import { event, git, node, put, repo, resetHome, tmp, tryGit, withOldGit } from './helpers';
@@ -24,6 +25,19 @@ test('hook.js capture: edit event on stdin writes one spool record, prints nothi
   assert.equal(r.stdout, '');
   assert.equal(r.stderr, '');
   assert.equal(pending(root).length, 1);
+});
+
+test('a parent package.json with "type": "module" does not break the installed hook (#48)', async () => {
+  resetHome();
+  writeFileSync(join(HOME, 'package.json'), '{"type":"module"}');
+  await syncHook(ROOT, '0.0.1');
+  const root = repo();
+  put(join(root, 'a.ts'), 'one\ntwo\n');
+  const input = JSON.stringify(event({ tool: 'Edit', file: join(root, 'a.ts'), patch: [{ newStart: 2, lines: [' one', '+two'] }] }));
+  const r = node(join(HOOK_HOME, 'hook.js'), [], { cwd: root, input });
+  assert.equal(r.status, 0);
+  assert.equal(r.stderr, '');
+  assert.equal(pending(root).length, 1, 'the edit was captured');
 });
 
 test('hook.js never fails or prints on garbage input, empty input, or an unwritable spool (#2 AC9)', () => {
