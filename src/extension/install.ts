@@ -159,7 +159,13 @@ export function claudeHasHook(text: string | undefined): boolean {
     return false;
   }
 }
-export const claudeFiles = (repo?: Repo) => [join(homedir(), '.claude', 'settings.json'), ...(repo ? [join(repo.root, LOCAL_SETTINGS)] : [])];
+// Claude Code's config folder: $CLAUDE_CONFIG_DIR when absolute (a relative one would resolve against the cwd), else ~/.claude. One rule for setup,
+// status, remove and Open session; read on every call, so a change in the environment is honoured.
+export function claudeDir(): string {
+  const env = process.env.CLAUDE_CONFIG_DIR;
+  return env && isAbsolute(env) ? env : join(homedir(), '.claude');
+}
+export const claudeFiles = (repo?: Repo) => [join(claudeDir(), 'settings.json'), ...(repo ? [join(repo.root, LOCAL_SETTINGS)] : [])];
 
 // The Node a WhoPrompted hook command points to, if the shell guard names one and that file is no longer executable (#47).
 function nodeGone(command: string): boolean {

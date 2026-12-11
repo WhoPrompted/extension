@@ -2,12 +2,13 @@ import './setup';
 import assert from 'node:assert/strict';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { beforeEach, test, describe } from 'node:test';
+import { afterEach, beforeEach, test, describe } from 'node:test';
 import {
   applyChanges,
   BACKUPS,
   behindSymlink,
   type Change,
+  claudeFiles,
   claudeHasHook,
   EDITORS,
   HOOK_HOME,
@@ -16,6 +17,7 @@ import {
   outside,
   HOOK_PACKAGE_FILE,
   planClaude,
+  planRemove,
   planSharing,
   recordEditor,
   repoInfo,
@@ -37,6 +39,7 @@ describe('install (plan and write)', () => {
   };
 
   beforeEach(resetHome);
+  afterEach(() => delete process.env.CLAUDE_CONFIG_DIR);
 
   // ---- containment helpers (#13) ----
 
@@ -310,6 +313,26 @@ describe('install (plan and write)', () => {
         [],
       );
     });
+  });
+
+  test('CLAUDE_CONFIG_DIR is the one config folder for setup, status and remove; a relative value falls back to ~/.claude (#49)', async () => {
+    const dir = tmp('claude-config');
+    process.env.CLAUDE_CONFIG_DIR = dir;
+    assert.equal(claudeFiles()[0], join(dir, 'settings.json'));
+    await apply((await planClaude(NODE, 'user')).changes);
+    assert.ok(claudeHasHook(readFileSync(join(dir, 'settings.json'), 'utf8')));
+    assert.equal(existsSync(settingsFile), false, 'nothing is written to ~/.claude');
+    put(join(HOOK_HOME, 'hook.js'), '//');
+    assert.equal((await status())[0].state, 'installed');
+    const removal = await planRemove(['claude-user']);
+    assert.deepEqual(
+      removal.changes.map((c) => c.file),
+      [join(dir, 'settings.json')],
+    );
+
+    process.env.CLAUDE_CONFIG_DIR = 'relative/dir';
+    assert.equal(claudeFiles()[0], settingsFile);
+    assert.equal((await status())[0].state, 'not installed');
   });
 
   test('planSharing keeps an existing .gitignore line set, and refuses a symlinked .gitignore (#4 AC8)', async () => {
