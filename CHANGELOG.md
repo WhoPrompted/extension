@@ -5,6 +5,10 @@ The release PR updates this file (see the `release-procedure` skill).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-11
+
+A patch release: bug fixes and internal checks, no new features and no change to the record format.
+
 ### Changed
 - The store listing has search keywords and the categories AI and Visualization, and its README links point at `main` (#44).
 - The README states that attribution follows a line within its file (renaming or moving code to another file drops it), and describes more exactly when records from other tools show (#44).
@@ -17,6 +21,9 @@ The release PR updates this file (see the `release-procedure` skill).
 - A `package.json` with `"type": "module"` in a folder above `~/.whoprompted/` no longer breaks the hook: the extension writes `~/.whoprompted/package.json` marking it CommonJS, and uninstall removes it (#48).
 - Setup, status, Remove and Open session now use the same Claude Code config folder: `$CLAUDE_CONFIG_DIR` when absolute, otherwise `~/.claude`. The hook was written to `~/.claude/settings.json` even when Claude Code reads another folder (#49).
 - The manual Windows git hook line ends with `|| true`, so a missing `hook.js` or Node never blocks a commit.
+
+### Internal
+- Every pull request into `main` and every publish now runs the full release checks, and the actions in the workflows are pinned by commit SHA (#52, #35).
 
 ## [1.0.0] - 2026-12-10
 
