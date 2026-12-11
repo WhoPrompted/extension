@@ -173,7 +173,7 @@ export function windowsPlan(node: string, hookPath: string, claude: Scope | unde
   const line = (share: boolean) => `"${node.replace(/\\/g, '/')}" "${hook}"${share ? ' share' : ''}`;
   const manual = ['> Automatic setup on Windows is not built yet. These steps are manual, and the path to `hook.js` changes when the extension updates.'];
   if (claude) manual.push(claudeManual(claude === 'user' ? claudeFiles()[0] : join(repo?.root ?? '<repo>', LOCAL_SETTINGS), 'Windows', line(false)));
-  if (repo) manual.push(gitManual('Windows', line(true)), ignoreManual(repo.root));
+  if (repo) manual.push(gitManual('Windows', `${line(true)} || true`), ignoreManual(repo.root)); // never block a commit
   return { changes: [], manual };
 }
 

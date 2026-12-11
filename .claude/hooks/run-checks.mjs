@@ -8,18 +8,24 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
 const root = process.env.CLAUDE_PROJECT_DIR || process.cwd();
-const readJson = (p, d) => {
-  try {
-    return JSON.parse(readFileSync(join(root, p), 'utf8'));
-  } catch {
-    return d;
-  }
+// A broken config must fail loudly: falling back to "no checks" would turn CI green with nothing run.
+const die = (msg) => {
+  console.error(`checks: ${msg}`);
+  process.exit(1);
 };
+const PHASES = ['build', 'harden', 'release'];
 
 const cli = process.argv[2];
+if (cli !== undefined && !PHASES.includes(cli)) die(`unknown phase "${cli}" (expected ${PHASES.join(' | ')})`);
 const phaseFile = existsSync(join(root, '.claude/phase')) ? readFileSync(join(root, '.claude/phase'), 'utf8').trim() : 'build';
-const phase = ['build', 'harden', 'release'].includes(cli) ? cli : ['build', 'harden', 'release'].includes(phaseFile) ? phaseFile : 'build';
-const cfg = readJson('.claude/checks.json', {});
+if (cli === undefined && !PHASES.includes(phaseFile)) die(`.claude/phase holds "${phaseFile}" (expected ${PHASES.join(' | ')})`);
+const phase = cli ?? phaseFile;
+let cfg;
+try {
+  cfg = JSON.parse(readFileSync(join(root, '.claude/checks.json'), 'utf8'));
+} catch (e) {
+  die(`.claude/checks.json is missing or not valid JSON (${e.message})`);
+}
 
 const results = [];
 const run = (name, command) => {

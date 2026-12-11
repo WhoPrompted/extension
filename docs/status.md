@@ -45,7 +45,7 @@ Manual checks with no automated test (ADR 0012), once against the published buil
 
 Prerequisites for #8 (P1 to P3 in `.claude/skills/release-procedure/SKILL.md`): the Open VSX namespace `PrakashSewani` exists and stays unverified until EclipseFdn/open-vsx.org#17039 is granted. The `VSCE_PAT` and `OVSX_PAT` repo secrets are set.
 
-Release checks: `.claude/checks.json -> release` now runs build, typecheck, lint, format, test and `npm audit --omit=dev` plus the secret scan. The audit is the production-dependency audit on purpose: the two open Dependabot alerts (#34) are dev-only and unreachable, so a full audit would fail on them. `vsce package` points README images at `raw/HEAD`, which is `dev`.
+Release checks: `.claude/checks.json -> release` now runs build, typecheck, lint, format, test and `npm audit --omit=dev` plus the secret scan. The audit is the production-dependency audit on purpose: the two open Dependabot alerts (#34) are dev-only and unreachable, so a full audit would fail on them. `npm run package` passes `--githubBranch main`, so README links and images on the store page point at `main` (1.0.0 was packaged before this and points at `dev`).
 
 ## Last hardening report
 QA (2026-12-10). Tooling: ADR 0012 (`node:test` on an esbuild bundle, ESLint + typescript-eslint, Prettier). `node .claude/hooks/run-checks.mjs harden` passes on Node 26 and on Node 22.24; also run with a `git` shim reporting 2.43 (CI-like, pre-2.54 hook form).

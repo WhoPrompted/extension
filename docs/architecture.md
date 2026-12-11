@@ -55,7 +55,7 @@ See [ADR 0002](decisions/0002-stack.md). TypeScript 6.0.3, esbuild 0.28.2, `engi
 | `npm run coverage` | Same, with Node's built-in coverage report for `src/` |
 | `npm run lint` | ESLint (typescript-eslint) over `src`, `test`, `scripts` |
 | `npm run format:check` / `npm run format` | Prettier check / write |
-| `npm run package` | `vsce package --no-dependencies` → one universal `.vsix` |
+| `npm run package` | `vsce package --no-dependencies --githubBranch main` → one universal `.vsix`; README links resolve against `main` |
 
 Release: `.github/workflows/publish.yml` runs on a published GitHub release `v<version>` whose commit is on `main`. It packages one `.vsix`, then two independent jobs publish that same file to the VS Code Marketplace (`VSCE_PAT`) and Open VSX (`OVSX_PAT`), both with `--skip-duplicate`. Identity `PrakashSewani.whoprompted`: [ADR 0009](decisions/0009-publish-identity-and-release-workflow.md).
 

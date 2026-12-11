@@ -14,11 +14,40 @@
     "type": "git",
     "url": "https://github.com/WhoPrompted/extension.git"
   },
+  "bugs": {
+    "url": "https://github.com/WhoPrompted/extension/issues"
+  },
   "engines": {
     "vscode": "^1.108.0"
   },
   "categories": [
-    "Other"
+    "AI",
+    "Visualization"
+  ],
+  "keywords": [
+    "ai",
+    "agent",
+    "ai agent",
+    "coding agent",
+    "attribution",
+    "ai attribution",
+    "provenance",
+    "code provenance",
+    "authorship",
+    "blame",
+    "git blame",
+    "annotation",
+    "claude",
+    "claude code",
+    "anthropic",
+    "llm",
+    "agent trace",
+    "ai generated code",
+    "code review",
+    "audit"
+  ],
+  "extensionKind": [
+    "workspace"
   ],
   "main": "./dist/extension.js",
   "capabilities": {
@@ -56,7 +85,7 @@
     "lint": "eslint src test scripts eslint.config.mjs",
     "format": "prettier --write src test scripts eslint.config.mjs",
     "format:check": "prettier --check src test scripts eslint.config.mjs",
-    "package": "vsce package --no-dependencies",
+    "package": "vsce package --no-dependencies --githubBranch main",
     "vscode:prepublish": "npm run build",
     "vscode:uninstall": "node ./dist/uninstall.js"
   },
