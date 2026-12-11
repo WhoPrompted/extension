@@ -20,6 +20,7 @@ export interface Entry {
 }
 
 const MAX_LINE = 1_000_000; // skip absurd pack lines instead of parsing them
+const TOOL_SLUG = /^[a-z0-9][a-z0-9-]{0,31}$/; // a local record's tool.name (ADR 0015)
 const str = (v: unknown) => (typeof v === 'string' ? v.slice(0, 200) : undefined);
 const int = (v: unknown) => (Number.isSafeInteger(v) && (v as number) > 0 ? (v as number) : undefined);
 
@@ -61,10 +62,12 @@ function fromPending(p: any, seen: Set<string>, out: Map<string, Entry[]>) {
   const ms = Date.parse(p?.timestamp);
   if (typeof p?.id !== 'string' || seen.has(p.id) || Number.isNaN(ms) || typeof p.file !== 'string' || !Array.isArray(p.ranges)) return;
   seen.add(p.id);
-  // pending is only kept for the model lookup, which reads its string fields: check them here.
-  const ok = [p.transcript_path, p.tool_use_id, p.agent_id ?? ''].every((v) => typeof v === 'string');
+  // ADR 0015: no `tool` means Claude Code; a present but malformed one is unknown, never Claude Code.
+  const tool = p.tool === undefined ? 'claude-code' : typeof p.tool?.name === 'string' && TOOL_SLUG.test(p.tool.name) ? p.tool.name : 'unknown';
+  // pending is only kept for the model lookup (Claude Code transcripts only), which reads its string fields: check them here.
+  const ok = tool === 'claude-code' && [p.transcript_path, p.tool_use_id, p.agent_id ?? ''].every((v) => typeof v === 'string');
   const pending = ok ? (p as Pending) : undefined;
-  const e = { ms, ai: true, tool: 'claude-code', session: str(p.session_id), pending };
+  const e = { ms, ai: true, tool, session: str(p.session_id), pending };
   p.ranges.forEach((r: any, i: number) => addRange(out, p.file, e, r, Array.isArray(p.line_hashes) ? p.line_hashes[i] : undefined));
 }
 
