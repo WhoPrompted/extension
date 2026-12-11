@@ -47,7 +47,7 @@ Capture records which lines Claude Code wrote, with its model and session, as [A
 adds nothing to the agent's context and makes no network calls. Two parts: a Claude Code hook that records each edit, and a git hook that
 shares the records with your commits. Both use `hook.js`; below, `/abs/path/to/hook.js` is its absolute path: `~/.whoprompted/hook.js` on macOS and Linux once the extension has run, or `dist/hook.js` after `npm ci && npm run build`. **On Windows** nothing is copied to `~/.whoprompted/`: use the `dist/hook.js` inside the installed extension's folder (the "Set up" steps the extension shows name the exact path). That path changes when the extension updates, so update the hook entries after each update.
 
-**1. Claude Code hook (per user).** Add to `~/.claude/settings.json` or the repo's `.claude/settings.local.json`. Do not put it in committed
+**1. Claude Code hook (per user).** Add to `~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR/settings.json`, if you set that) or the repo's `.claude/settings.local.json`. Do not put it in committed
 project settings: teammates without WhoPrompted would get a failing hook.
 
 ```json

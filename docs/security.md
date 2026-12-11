@@ -8,7 +8,7 @@
 - **Code execution as the user**: the extension host, the capture hook run by agent CLIs, and the git `pre-commit` step.
 - **Files onboarding edits**: `<config folder>/settings.json` (`$CLAUDE_CONFIG_DIR` or `~/.claude`), `<repo>/.claude/settings.local.json`, the clone's git config or `pre-commit`, `.gitignore`, `.gitattributes`, `info/exclude`; and their copies in `~/.whoprompted/backups/` (settings files can hold tokens).
 - **`~/.whoprompted/hook.js`**: every installed agent hook and git hook runs it.
-- **Local Claude Code data**: transcripts under `~/.claude/projects/` (read for the model name only).
+- **Local Claude Code data**: transcripts under `<config folder>/projects/` (`$CLAUDE_CONFIG_DIR` when absolute, else `~/.claude`: the same rule as above) (read for the model name only).
 - **The publish tokens** (`VSCE_PAT`, `OVSX_PAT`): whoever holds one can ship an update to every user.
 - **Attribution integrity** (which agent, model and session wrote a line) and **editor availability** (the extension host is shared by every extension).
 

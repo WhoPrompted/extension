@@ -500,7 +500,7 @@ export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
   if (win) {
     plan.manual.push(
       '> Automatic removal on Windows is not built yet, and nothing was changed. Delete these by hand:\n\n' +
-        "- in `~/.claude/settings.json` or `<repo>/.claude/settings.local.json`: the `PostToolUse` entry whose command runs WhoPrompted's `hook.js`\n" +
+        `- in \`${claudeFiles()[0].replace(homedir(), '~')}\` or \`<repo>/.claude/settings.local.json\`: the \`PostToolUse\` entry whose command runs WhoPrompted's \`hook.js\`\n` +
         '- in the pre-commit hook of each clone: the line that runs `hook.js share`',
     );
     return plan;
