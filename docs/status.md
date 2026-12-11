@@ -2,7 +2,7 @@
 
 > Owned by the `release-train-engineer`. Updated as work lands. The GitHub `stage:` labels are the source of truth; this is the readable summary.
 
-- **Phase:** release
+- **Phase:** build
 - **Stack:** TypeScript VS Code extension + Node hook ([ADR 0002](decisions/0002-stack.md))
 - **Bootstrapped:** yes (2026-12-09)
 
@@ -20,7 +20,7 @@
 
 ## Queue (ordered)
 1. #60 merges `main` back into `dev` with no file changes. Merge it with a **merge commit** (`gh pr merge 60 --merge`). #43 was squash-merged too, so the first back-merge did not take, and the next promotion would conflict.
-2. 1.0.1, in the order under *Handoff*.
+2. 1.0.1, in the order under *Handoff*. Approved (2026-12-11), build in this order: **#51** (value 4, size S, unblocks #54 and #6), then **#52** (value 4, size M). No dependencies on each other or on #45. Still `stage:planned` or earlier: #45 (needs `/plan`) and the harden-phase bugs.
 3. Website release day for #9, once both listings are live.
 4. v1.1, after 1.0.1 ships.
 
@@ -29,7 +29,7 @@ Not queued, all `stage:idea`:
 - v1.2: #17. v2: #30, #39, #40.
 - No milestone yet: #50, #53, #54, #55, #56, #57, #58, #59 (from the 1.0 review) and #31 (parked).
 
-WIP: 0 in `stage:building`.
+WIP: 0 of 2 in `stage:building`; #51 and #52 are `stage:approved`.
 
 ## Blocked
 - Open VSX listing: waits for the namespace claim EclipseFdn/open-vsx.org#17039.
@@ -41,7 +41,7 @@ Next, in order. The human runs every gate and phase command; agents stop at each
 2. `/phase build`, so the phase no longer reads `release`. Then `/plan 45`, `/plan 51`, `/plan 52`, `/approve 51`, `/approve 52`. #45 gets a plan because it amends ADR 0005. The other bugs need none: in `harden`, `/build` fixes a `type:bug` or `type:security` issue directly (`docs/workflow.md`).
 3. `/build 51`, `/build 52` (enablers cannot be built in `harden`), `/review` each, merge.
 4. `/phase harden`, then `/build` 45, 46, 47, 48, 49 and 35, two at a time (WIP limit), each with a regression test. `/review` each, merge.
-5. After #52 merges, the repo setting it needs (admin, not a file): `main` requires the `checks` status check and allows no bypass (`enforce_admins` is off today).
+5. After #52 merges and its two jobs have reported once on a PR into `main`, the repo setting it needs (admin, not a file): `main` requires the `checks` status check and allows no bypass (`enforce_admins` is off today).
 6. `/harden` (QA, security and docs over all of 1.0.1), then `/release` (`patch`, 1.0.1).
 7. When the Marketplace has verified the extension: uninstall any local `WhoPrompted.whoprompted` build, install `PrakashSewani.whoprompted`, and run "WhoPrompted: Manage agent hooks". Do the manual checks below once against the published build.
 8. Website release day (#9): the hover screenshot, the Cloudflare token and the website repo secrets, then deploy.
