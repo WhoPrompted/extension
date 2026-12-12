@@ -1,0 +1,144 @@
+# Spike #7 (hook start time on Windows and the no-Node fallback). Lives on spike/7-windows-timing only; never merged into dev.
+name: spike-7-timing
+on:
+  push:
+    branches: [spike/7-windows-timing]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 150
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - name: Build the hook
+        shell: bash
+        run: |
+          npm ci
+          npm run build
+          node -p "'harness commit ' + process.env.GITHUB_SHA + ', hook ' + require('./package.json').version"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 18 }
+      - name: Remember Node 18
+        shell: bash
+        run: echo "NODE18=$(node -p process.execPath)" >> "$GITHUB_ENV" && node -v
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 'lts/*' }
+      - name: Remember Node LTS
+        shell: bash
+        run: echo "NODE_LTS=$(node -p process.execPath)" >> "$GITHUB_ENV" && node -v
+      - name: Machine
+        shell: pwsh
+        run: |
+          "ImageOS=$env:ImageOS ImageVersion=$env:ImageVersion"
+          Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' | Select-Object ProductName, DisplayVersion, CurrentBuild, UBR | Format-List
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors | Format-List
+          (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory
+          git --version; & 'C:\Program Files\Git\bin\bash.exe' --version | Select-Object -First 1
+          pwsh -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
+          powershell -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
+      - name: Install the editors
+        continue-on-error: true
+        shell: bash
+        run: node spike/7/editors.mjs "$RUNNER_TEMP/editors"
+      - name: Defender as the image ships it
+        shell: pwsh
+        run: ./spike/7/av.ps1 -Mode snapshot -Label shipped
+      - name: Time, Defender as shipped
+        shell: bash
+        run: node spike/7/bench.mjs --state shipped --nodes "18=$NODE18,lts=$NODE_LTS" --editors "$RUNNER_TEMP/editors/editors.json" --out out/results-win-shipped.json
+      - name: Turn Defender on
+        shell: pwsh
+        run: |
+          ./spike/7/av.ps1 -Mode enable
+          ./spike/7/av.ps1 -Mode snapshot -Label av-on
+      - name: Time, Defender on
+        shell: bash
+        run: node spike/7/bench.mjs --state av-on --nodes "18=$NODE18,lts=$NODE_LTS" --editors "$RUNNER_TEMP/editors/editors.json" --out out/results-win-av-on.json
+      - name: Defender detection history
+        if: always()
+        shell: pwsh
+        run: ./spike/7/av.ps1 -Mode history
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: spike-7-windows
+          path: |
+            out
+            ${{ runner.temp }}/editors/editors.json
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - name: Build the hook
+        run: |
+          npm ci
+          npm run build
+          node -p "'harness commit ' + process.env.GITHUB_SHA + ', hook ' + require('./package.json').version"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 18 }
+      - run: echo "NODE18=$(node -p process.execPath)" >> "$GITHUB_ENV" && node -v
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 'lts/*' }
+      - run: echo "NODE_LTS=$(node -p process.execPath)" >> "$GITHUB_ENV" && node -v
+      - name: Machine
+        run: |
+          echo "ImageOS=$ImageOS ImageVersion=$ImageVersion"
+          sw_vers; uname -m; sysctl -n machdep.cpu.brand_string; sysctl -n hw.ncpu hw.memsize
+      - name: Install the editors
+        continue-on-error: true
+        run: node spike/7/editors.mjs "$RUNNER_TEMP/editors"
+      - name: Time
+        run: node spike/7/bench.mjs --state shipped --nodes "18=$NODE18,lts=$NODE_LTS" --editors "$RUNNER_TEMP/editors/editors.json" --out out/results-mac.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: spike-7-macos
+          path: |
+            out
+            ${{ runner.temp }}/editors/editors.json
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - name: Build the hook
+        run: |
+          npm ci
+          npm run build
+          node -p "'harness commit ' + process.env.GITHUB_SHA + ', hook ' + require('./package.json').version"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 18 }
+      - run: echo "NODE18=$(node -p process.execPath)" >> "$GITHUB_ENV" && node -v
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 'lts/*' }
+      - run: echo "NODE_LTS=$(node -p process.execPath)" >> "$GITHUB_ENV" && node -v
+      - name: Machine
+        run: |
+          echo "ImageOS=$ImageOS ImageVersion=$ImageVersion"
+          head -3 /etc/os-release; uname -r; nproc; which -a node || true
+      - name: Install the editors
+        continue-on-error: true
+        run: node spike/7/editors.mjs "$RUNNER_TEMP/editors" vscode
+      - name: Time
+        run: node spike/7/bench.mjs --state shipped --nodes "18=$NODE18,lts=$NODE_LTS" --editors "$RUNNER_TEMP/editors/editors.json" --out out/results-linux.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: spike-7-linux
+          path: |
+            out
+            ${{ runner.temp }}/editors/editors.json
