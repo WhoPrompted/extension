@@ -16,23 +16,31 @@ export const MAX_MATCH_LINES = 50_000;
 // A whole-range check hashes at most this many lines per event; past that the line shows nothing.
 export const MAX_RANGE_LINES_PER_EVENT = 100_000;
 
-// Per document version, so typing re-hashes only the entries under the cursor.
-const verified = new WeakMap<vscode.TextDocument, WeakMap<Entry, { version: number; ok: boolean }>>();
+// The same budget in characters, so a file of very long lines (minified) cannot stall the hash either (ADR 0021, 2026-12-12 note).
+export const MAX_RANGE_CHARS_PER_EVENT = 8_000_000;
+
+// Per document version, the hash of each range by "start:end": many records for one range cost one hash, and typing re-hashes only what is under the cursor.
+const hashed = new WeakMap<vscode.TextDocument, { version: number; byRange: Map<string, string> }>();
 
 // undefined: not enough budget left to check this range.
-function matches(doc: vscode.TextDocument, e: Entry, left: { n: number }): boolean | undefined {
+function matches(doc: vscode.TextDocument, e: Entry, left: { n: number; chars: number }): boolean | undefined {
   if (!e.hash?.startsWith('sha256:') || e.end > doc.lineCount) return false;
-  let perDoc = verified.get(doc);
-  if (!perDoc) verified.set(doc, (perDoc = new WeakMap()));
-  const hit = perDoc.get(e);
-  if (hit?.version === doc.version) return hit.ok;
-  if (e.end - e.start + 1 > left.n) return undefined;
-  left.n -= e.end - e.start + 1;
-  const lines: string[] = [];
-  for (let i = e.start - 1; i < e.end; i++) lines.push(doc.lineAt(i).text);
-  const ok = hash(lines) === e.hash;
-  perDoc.set(e, { version: doc.version, ok });
-  return ok;
+  let perDoc = hashed.get(doc);
+  if (perDoc?.version !== doc.version) hashed.set(doc, (perDoc = { version: doc.version, byRange: new Map() }));
+  const key = `${e.start}:${e.end}`;
+  let h = perDoc.byRange.get(key);
+  if (h === undefined) {
+    if (e.end - e.start + 1 > left.n) return undefined;
+    left.n -= e.end - e.start + 1;
+    const lines: string[] = [];
+    for (let i = e.start - 1; i < e.end; i++) {
+      const t = doc.lineAt(i).text;
+      if ((left.chars -= t.length) < 0) return undefined; // before hashing
+      lines.push(t);
+    }
+    perDoc.byRange.set(key, (h = hash(lines)));
+  }
+  return h === e.hash;
 }
 
 // Entry e's k-th line (0-based) equals a buffer line (ADR 0008).
@@ -46,7 +54,7 @@ interface Node {
   kids?: Map<string, Node>; // by the next line's hash, built on first use
 }
 interface Index {
-  byHash: Map<string, Hit[]>;
+  readonly byHash: Map<string, Hit[]>; // built on first use: files over MAX_MATCH_LINES never need it
   roots: [Map<string, Node>, Map<string, Node>]; // by the strong line's hash, for chains going forward and backward
   sorted: Entry[]; // the file's entries, newest first
   whole: Entry[]; // those without line hashes
@@ -58,14 +66,25 @@ function indexFor(entries: Entry[]): Index {
   let idx = indexes.get(entries);
   if (!idx) {
     const sorted = [...entries].sort((a, b) => b.ms - a.ms);
-    const byHash = new Map<string, Hit[]>();
-    for (const e of sorted)
-      e.lines?.forEach((h, k) => {
-        const l = byHash.get(h);
-        if (l) l.push({ e, k });
-        else byHash.set(h, [{ e, k }]);
-      });
-    indexes.set(entries, (idx = { byHash, roots: [new Map(), new Map()], sorted, whole: sorted.filter((e) => !e.lines) }));
+    let byHash: Map<string, Hit[]> | undefined;
+    idx = {
+      get byHash() {
+        if (!byHash) {
+          byHash = new Map();
+          for (const e of sorted)
+            e.lines?.forEach((h, k) => {
+              const l = byHash!.get(h);
+              if (l) l.push({ e, k });
+              else byHash!.set(h, [{ e, k }]);
+            });
+        }
+        return byHash;
+      },
+      roots: [new Map(), new Map()],
+      sorted,
+      whole: sorted.filter((e) => !e.lines),
+    };
+    indexes.set(entries, idx);
   }
   return idx;
 }
@@ -131,7 +150,7 @@ function lookup(store: Store, doc: vscode.TextDocument, line: number): Entry | u
   const big = doc.lineCount > MAX_MATCH_LINES;
   let hit = big ? undefined : matchLines(doc, entries)[line];
   // Whole ranges, newest first, only those newer than the line answer; the first that verifies wins (ADR 0021).
-  const left = { n: MAX_RANGE_LINES_PER_EVENT };
+  const left = { n: MAX_RANGE_LINES_PER_EVENT, chars: MAX_RANGE_CHARS_PER_EVENT };
   const idx = indexFor(entries);
   for (const e of big ? idx.sorted : idx.whole) {
     if (hit && e.ms <= hit.ms) break;

@@ -31,3 +31,6 @@
 
 ## Confirmation
 Proposed in the architect review of #32 (2026-12-12). Accepted at G2 (2026-12-12).
+
+## Note 2026-12-12 (review of #101)
+The whole-range budget also counts characters: at most `MAX_RANGE_CHARS_PER_EVENT` = 8,000,000 characters are collected for hashing per event (about 8 ms of SHA-256), checked line by line before hashing. A file of very long lines (minified) stays inside 100,000 lines yet could cost far more. Past either budget the line shows nothing. The hash of a range is cached per document version by its start and end, so many records for one range cost one hash. The line-hash index is built on first use, so a file over `MAX_MATCH_LINES`, which uses whole ranges only, never builds it. A single whole-range record longer than 100,000 lines never shows.
