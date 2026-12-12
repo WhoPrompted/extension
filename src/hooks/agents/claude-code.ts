@@ -1,6 +1,6 @@
 // Claude Code's hook part (ADR 0017): reads its PostToolUse `Edit|Write` event, and finds a record's model in the session transcript (ADR 0004).
 import type { Pending } from '../spool';
-import { resolveTurn } from '../transcript';
+import { resolveTurn, resolveTurnLater, transcriptPath } from '../transcript';
 import type { Draft, HookAgent, Span } from './index';
 
 interface Hunk {
@@ -64,11 +64,11 @@ function read(ev: any): Draft | undefined {
 // A local record is read from disk: check the string fields the lookup uses. The store checks at load, model() again when it runs.
 const valid = (p: Pending) => [(p as ClaudePending).transcript_path, (p as ClaudePending).tool_use_id, (p as ClaudePending).agent_id ?? ''].every((v) => typeof v === 'string');
 
-function model(p: Pending) {
+function model(p: Pending, background?: boolean) {
   if (!valid(p)) return {};
   const c = p as ClaudePending;
-  const t = resolveTurn(c);
+  const t = background ? resolveTurnLater(c) : resolveTurn(c);
   return t.model && !t.model.startsWith('<') ? { model_id: `anthropic/${t.model}`, ...(t.version ? { version: t.version } : {}) } : {}; // "<synthetic>" is not a real model
 }
 
-export const claudeCode: HookAgent = { read, model, valid };
+export const claudeCode: HookAgent = { read, model, valid, transcript: (p) => (valid(p) ? transcriptPath(p as ClaudePending) : undefined) };
