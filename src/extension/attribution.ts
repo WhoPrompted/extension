@@ -170,7 +170,7 @@ const agentName = (tool: string) => agentFor(tool)?.name ?? tool; // no part: th
 function model(e: Entry): string {
   let m = e.model?.replace(/^[^/]*\//, '');
   if (!m && e.pending) {
-    m = hookAgent(e.tool)?.model?.(e.pending).model_id?.replace(/^[^/]*\//, ''); // only the agent's own part finds its model
+    m = hookAgent(e.tool)?.model?.(e.pending, true).model_id?.replace(/^[^/]*\//, ''); // only the agent's own part finds its model; it never waits for a read (ADR 0026)
   }
   return m ?? 'model unknown';
 }

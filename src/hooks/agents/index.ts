@@ -25,7 +25,9 @@ export interface Found {
 export interface HookAgent {
   read(ev: any): Draft | undefined;
   // Only the agent's own part may find its model and version (share and the hover, never capture). No `model`: both stay unknown.
-  model?(p: Pending): Found;
+  // `background`: the extension's hover must not wait for a read, so it may return {} and have the answer on a later call (ADR 0026).
+  model?(p: Pending, background?: boolean): Found;
+  transcript?(p: Pending): string | undefined; // the file `model` reads, so the store can drop what no local record names
   valid?(p: Pending): boolean; // whether a local record has the fields `model` reads, so the store keeps no record the lookup would choke on
 }
 
