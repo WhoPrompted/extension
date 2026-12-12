@@ -1,10 +1,10 @@
 ---
-description: Gate G1. Approves the idea; product-owner drafts the plan, architect reviews it. Stops at G2.
+description: Gate G1 (Claude runs it for ideas in scope, ADR 0016). Product-owner drafts the plan, architect reviews it. Stops at G2.
 argument-hint: <issue number>
-disable-model-invocation: true
 ---
 
-The human approved idea issue **#$ARGUMENTS** by running this command (gate G1).
+Issue **#$ARGUMENTS** is in scope for planning (gate G1): the human ran this command or asked for it, or the issue is in the milestone
+the human picked for the next release (ADR 0016). If none of these holds, stop and ask the human.
 
 1. `gh issue view $ARGUMENTS --json number,title,labels,body`. If it does not carry `stage:idea`, stop and say what stage it is in.
 2. Delegate to the **product-owner** agent (Agent tool): "Draft the plan for issue #$ARGUMENTS following the plan-template skill."

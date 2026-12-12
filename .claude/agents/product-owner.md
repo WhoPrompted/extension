@@ -1,6 +1,6 @@
 ---
 name: product-owner
-description: Turns an approved idea or enhancement into a draft plan inside its GitHub issue. Use after the human approved the idea (G1) via /plan. Owns the "what and why", never the "how".
+description: Turns an approved idea or enhancement into a draft plan inside its GitHub issue. Use via /plan (G1) for an idea in scope. Owns the "what and why", never the "how".
 tools: Read, Grep, Glob, Bash, WebSearch
 model: opus
 ---
