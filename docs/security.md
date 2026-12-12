@@ -45,7 +45,7 @@ Out of scope: anyone who already runs code as the user; they can edit every file
 - **`CLAUDE_CONFIG_DIR`** (#49): used only when absolute, one rule (`claudeDir()`) for setup, status, remove, detection and Open session.
 - **The CommonJS marker** (#48): `~/.whoprompted/package.json` is written with `writeAtomic` before `hook.js`, compared byte for byte, and removed by the uninstall script with `rm` (which unlinks a symlink, never its target).
 - **Writes** (`writeAtomic`, `backup` and `applyChanges` in `install.ts`): preview, Apply, a backup (file mode 600, folder 700), then temp file and rename. A repository file is refused if it, or a folder above it, is a symlink or resolves outside the repository, checked when planning and again when applying; `.claude/settings.local.json` is never written while git tracks it. Restore and the uninstall script skip any path with a symlink in it.
-- **Status** (`mayRun` in `onboarding.ts`): a Node path read from a hook command runs (`--version`) only in a trusted workspace, and only if it is absolute and outside every workspace folder and the repository; otherwise only its existence is checked. Gap: #33.
+- **Status** (`mayRun` in `onboarding.ts`): a Node path read from a hook command runs (`--version`) only in a trusted workspace, and only if it is absolute and outside every workspace folder and the repository; otherwise only its existence is checked. Folders are compared by device and inode, so another spelling of a folder (letter case, Unicode form, `/System/Volumes/Data`, `/.vol/<device>/2/`) counts as that folder, with the text check kept as a second test (ADR 0018, #33).
 - **Uninstall** (`uninstall.ts`, [ADR 0011](decisions/0011-uninstall-removes-recorded-hooks.md)): removes nothing if `editors.json` is missing or corrupt or another editor still has WhoPrompted; deletes `hook.js` first; touches only files the backup index lists, and only the parts the markers identify.
 - **Capture and share**: the spool file name keeps only `[\w-]` of `tool_use_id` (`capture` in `capture.ts`); records are written to a temp file and renamed; share creates its pack with `wx` and stages only that file; neither blocks the agent or the commit. Share strips `tool_use_id`, `transcript_path` and `agent_id`. No network calls anywhere.
 - **Supply chain**: zero runtime dependencies; the .vsix is an allow-list (`.vscodeignore`): the three bundled `dist/*.js` files, `package.json`, README, LICENSE, CHANGELOG and the icon; every package in `package-lock.json` comes from the npm registry with an integrity hash; only `esbuild` and `@vscode/vsce-sign` (both dev) have install scripts.
@@ -59,7 +59,7 @@ Fixed: #35 (low): actions are pinned by commit SHA. #36 (medium): on Windows the
 Open issues:
 
 - #32 (medium): a crafted pack can stall the extension host; entries per file are not capped and weak-line matching is quadratic.
-- #33 (low): the status containment check compares paths case-sensitively, so a case-variant path into the clone passes on macOS.
+- #33 residual (low, macOS): a `/.vol/<device>/<inode>` path can name a folder below the clone's top folder by its own inode and skip the top folder. That inode exists only after the clone, so a committed file cannot name it (ADR 0018). Linux case-folding folders are covered by design but not tested.
 - #72 (low, from 1.0.1): repairing a gone-Node `pre-commit` block writes the script `core.hooksPath` names without the symlink and inside-the-repository checks, so a committed symlinked hook is written at its target.
 - #26 (low, from QA): a record longer than the pack line cap is dropped whole.
 
@@ -72,7 +72,7 @@ Accepted:
 - **Session IDs are shared** in packs. A session opens only on the machine that holds its transcript.
 - **A committed `.agent-trace` symlink** is followed: share writes its pack there and deletes it when git refuses the path; the store reads `*.jsonl` there. Nothing is executed or sent.
 - **`git` comes from `PATH`.** A `PATH` with `.` or an empty entry would let a repository's own `git` run on macOS and Linux, as with every tool that runs git.
-- **`CLAUDE_CONFIG_DIR` is trusted.** Whoever sets it (a dev container's `remoteEnv`, a shell `direnv` loaded before `code .`) chooses which `settings.json` onboarding edits and status reads, including one inside a workspace. Claude Code already runs the hooks in that file, so this adds no new code execution; the status check still runs a Node path only outside the workspace (#33 applies).
+- **`CLAUDE_CONFIG_DIR` is trusted.** Whoever sets it (a dev container's `remoteEnv`, a shell `direnv` loaded before `code .`) chooses which `settings.json` onboarding edits and status reads, including one inside a workspace. Claude Code already runs the hooks in that file, so this adds no new code execution; the status check still runs a Node path only outside the workspace.
 - **Writes under `~/.whoprompted/` follow symlinks** (`writeAtomic` resolves the target). Only the user can create links there.
 - **`main` has no required status checks yet** (#52 AC7, a human step). `publish.yml` runs the full checks itself, so a release cannot publish without them.
 - **Publish jobs run `npm ci`** (with the install scripts above) before the publish step; the lockfile's integrity hashes pin what runs.
