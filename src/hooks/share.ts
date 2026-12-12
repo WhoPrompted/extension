@@ -5,8 +5,8 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { find } from '../extension/node';
+import { agentOf, hookAgent } from './agents';
 import { META_KEY, PACK_DIR, type Pending } from './spool';
-import { resolveTurn } from './transcript';
 
 // Windows resolves a bare program name from the current folder (the repo root in a hook) before PATH (#36), so there git
 // is run only by an absolute path found in absolute PATH entries. No git found: share does nothing.
@@ -15,17 +15,17 @@ let GIT = 'git';
 const git = (args: string[], env?: NodeJS.ProcessEnv) => spawnSync(GIT, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, ...env } });
 
 function toRecord(p: Pending) {
-  const t = resolveTurn(p);
-  const known = t.model && !t.model.startsWith('<'); // "<synthetic>" is not a real model
+  const tool = agentOf(p);
+  const m = hookAgent(tool)?.model?.(p) ?? {}; // only the agent's own part finds its model; none means unknown, never another agent's
   return {
     version: '0.1', // the v1 schema wants major.minor; the spec's own "0.1.0" examples fail it
     id: p.id,
     timestamp: p.timestamp,
-    tool: { name: 'claude-code', version: known && t.version ? t.version : 'unknown' },
+    tool: { name: tool, version: m.version ?? 'unknown' },
     files: [
       {
         path: p.file,
-        conversations: [{ contributor: { type: 'ai', ...(known ? { model_id: `anthropic/${t.model}` } : {}) }, ranges: p.ranges }],
+        conversations: [{ contributor: { type: 'ai', ...(m.model_id ? { model_id: m.model_id } : {}) }, ranges: p.ranges }],
       },
     ],
     metadata: { [META_KEY]: { session_id: p.session_id, ...(p.line_hashes ? { line_hashes: p.line_hashes } : {}) } },

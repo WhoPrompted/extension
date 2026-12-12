@@ -3,12 +3,11 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
-import { claudeDir } from './install';
+import { claudeDir, OPEN_COMMAND, UUID } from './agents/claude-code';
 import { find } from './node';
 import type { Store } from './store';
 
-export const OPEN_COMMAND = 'whoprompted.openSession';
-export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export { OPEN_COMMAND, UUID }; // defined in Claude Code's part, which cannot import this file (it imports vscode)
 
 // Only checks that <config>/projects/*/<id>.jsonl exists; the transcript is never read.
 function onThisMachine(id: string): boolean {

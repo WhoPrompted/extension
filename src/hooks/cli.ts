@@ -1,4 +1,4 @@
-// Hook entry point. `hook.js` = capture (Claude Code PostToolUse, event as JSON on stdin);
+// Hook entry point. `hook.js [<agent>]` = capture (the agent's edit event as JSON on stdin; no argument means Claude Code, ADR 0017);
 // `hook.js share` = the git pre-commit step (ADR 0003).
 // Contract for both: print nothing, always exit 0, never block the agent or the commit.
 import { capture } from './capture';
@@ -19,7 +19,7 @@ if (process.argv[2] === 'share') {
   process.stdin.on('data', (chunk) => (input += chunk));
   process.stdin.on('end', () => {
     try {
-      capture(JSON.parse(input || '{}'));
+      capture(JSON.parse(input || '{}'), process.argv[2]); // an unknown agent name reads and writes nothing
     } catch {
       // Malformed input or an unwritable spool must never block the agent.
     }

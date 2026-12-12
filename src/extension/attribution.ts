@@ -2,8 +2,8 @@
 import { relative } from 'node:path';
 import * as vscode from 'vscode';
 import { hash, isStrong, lineHash } from '../hooks/spool';
-import { resolveTurn } from '../hooks/transcript';
-import { OPEN_COMMAND, UUID } from './session';
+import { hookAgent } from '../hooks/agents';
+import { agentFor } from './agents';
 import type { Entry, Store } from './store';
 
 export const COPY_COMMAND = 'whoprompted.copySessionId';
@@ -88,13 +88,12 @@ function lookup(store: Store, doc: vscode.TextDocument, line: number): Entry | u
   return hit?.ai ? hit : undefined;
 }
 
-const agentName = (tool: string) => (tool === 'claude-code' ? 'Claude Code' : tool);
+const agentName = (tool: string) => agentFor(tool)?.name ?? tool; // no part: the bare name
 
 function model(e: Entry): string {
   let m = e.model?.replace(/^[^/]*\//, '');
   if (!m && e.pending) {
-    const t = resolveTurn(e.pending).model;
-    if (t && !t.startsWith('<')) m = t; // "<synthetic>" is not a real model
+    m = hookAgent(e.tool)?.model?.(e.pending).model_id?.replace(/^[^/]*\//, ''); // only the agent's own part finds its model
   }
   return m ?? 'model unknown';
 }
@@ -114,13 +113,14 @@ function ago(ms: number): string {
 }
 
 // Record text is untrusted: appendText escapes it, the link label is fixed, and exactly one command is enabled:
-// Open session (Claude Code, UUID session) or Copy session ID (ADR 0006, 0010).
+// the agent's own session action (Open session for Claude Code with a UUID session) or Copy session ID (ADR 0006, 0010).
 function hoverFor(e: Entry): vscode.MarkdownString {
   const md = new vscode.MarkdownString();
   md.supportHtml = false;
-  const open = e.tool === 'claude-code' && !!e.session && UUID.test(e.session);
+  const opens = e.session ? agentFor(e.tool)?.openCommand?.(e.session) : undefined;
+  const open = !!opens;
   md.appendText([agentName(e.tool), model(e), ...(e.session ? [`session ${open ? e.session : e.session.slice(0, 8)}`] : []), ago(e.ms)].join(' · '));
-  const command = open ? OPEN_COMMAND : COPY_COMMAND;
+  const command = opens ?? COPY_COMMAND;
   if (e.session && (open || SESSION_ID.test(e.session))) {
     md.isTrusted = { enabledCommands: [command] };
     md.appendMarkdown(`\n\n[${open ? 'Open session' : 'Copy session ID'}](command:${command}?${encodeURIComponent(JSON.stringify([e.session]))})`);
