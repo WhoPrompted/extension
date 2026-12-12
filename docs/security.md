@@ -54,13 +54,12 @@ Out of scope: anyone who already runs code as the user; they can edit every file
 
 ## Known risks
 
-Fixed: #35 (low): actions are pinned by commit SHA. #36 (medium): on Windows the share step could run a `git.exe` committed at the repository root. It now runs git only by an absolute path found in absolute `PATH` entries and skips sharing if none is found. Tested off Windows only (`gitPath` in `test/share.test.ts`); a Windows run waits for #7.
+Fixed: #35 (low): actions are pinned by commit SHA. #36 (medium): on Windows the share step could run a `git.exe` committed at the repository root. It now runs git only by an absolute path found in absolute `PATH` entries and skips sharing if none is found. Tested off Windows only (`gitPath` in `test/share.test.ts`); a Windows run waits for #7. #34 (low): two `minimatch` advisories (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) in a dev-only copy pulled in by `@vscode/vsce`, never reachable by users. An npm override in `package.json` (`@vscode/vsce` -> `minimatch ^11.0.8`) puts every copy on 11.0.12. It is a stopgap: it ends when a stable `@vscode/vsce` declares minimatch 11, tracked in #84.
 
 Open issues:
 
 - #32 (medium): a crafted pack can stall the extension host; entries per file are not capped and weak-line matching is quadratic.
 - #33 (low): the status containment check compares paths case-sensitively, so a case-variant path into the clone passes on macOS.
-- #34 (low): `minimatch` advisories in a dev-only copy pulled in by `@vscode/vsce`; not reachable.
 - #72 (low, from 1.0.1): repairing a gone-Node `pre-commit` block writes the script `core.hooksPath` names without the symlink and inside-the-repository checks, so a committed symlinked hook is written at its target.
 - #26 (low, from QA): a record longer than the pack line cap is dropped whole.
 
