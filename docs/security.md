@@ -54,11 +54,10 @@ Out of scope: anyone who already runs code as the user; they can edit every file
 
 ## Known risks
 
-Fixed: #35 (low): actions are pinned by commit SHA. #36 (medium): on Windows the share step could run a `git.exe` committed at the repository root. It now runs git only by an absolute path found in absolute `PATH` entries and skips sharing if none is found. Tested off Windows only (`gitPath` in `test/share.test.ts`); a Windows run waits for #96. #34 (low): two `minimatch` advisories (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) in a dev-only copy pulled in by `@vscode/vsce`, never reachable by users. An npm override in `package.json` (`@vscode/vsce` -> `minimatch ^11.0.8`) puts every copy on 11.0.12. It is a stopgap: it ends when a stable `@vscode/vsce` declares minimatch 11, tracked in #84.
+Fixed: #32 (medium): a crafted pack could stall the extension host. Packs above 16 MB or not regular files are skipped, each file keeps its newest 50,000 ranges and 500,000 line hashes, matching is precomputed per index load, and whole-range checks hash at most 100,000 lines and 8,000,000 characters per event ([ADR 0021](decisions/0021-bound-matching-work-per-event.md)). #35 (low): actions are pinned by commit SHA. #36 (medium): on Windows the share step could run a `git.exe` committed at the repository root. It now runs git only by an absolute path found in absolute `PATH` entries and skips sharing if none is found. Tested off Windows only (`gitPath` in `test/share.test.ts`); a Windows run waits for #96. #34 (low): two `minimatch` advisories (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) in a dev-only copy pulled in by `@vscode/vsce`, never reachable by users. An npm override in `package.json` (`@vscode/vsce` -> `minimatch ^11.0.8`) puts every copy on 11.0.12. It is a stopgap: it ends when a stable `@vscode/vsce` declares minimatch 11, tracked in #84.
 
 Open issues:
 
-- #32 (medium): a crafted pack can stall the extension host; entries per file are not capped and weak-line matching is quadratic.
 - #33 residual (low, macOS): a `/.vol/<device>/<inode>` path can name a folder below the clone's top folder by its own inode and skip the top folder. That inode exists only after the clone, so a committed file cannot name it (ADR 0018). Linux case-folding folders are covered by design but not tested.
 - #72 (low, from 1.0.1): repairing a gone-Node `pre-commit` block writes the script `core.hooksPath` names without the symlink and inside-the-repository checks, so a committed symlinked hook is written at its target.
 - #26 (low, from QA): a record longer than the pack line cap is dropped whole.
@@ -66,6 +65,8 @@ Open issues:
 Accepted:
 
 - **Attribution is not authenticated.** Anyone who can commit can write a record claiming any agent, model or session for any line, or leave one out. The hover is a hint, not evidence.
+- **Eviction trusts record timestamps (#32).** A crafted pack with future timestamps can push one file's genuine records out of its cap. The effect stays in that file; attribution is not authenticated anyway.
+- **Load time across many packs that are each under 16 MB is unbounded (#55).** Every pack is re-read on each captured edit; a total cap and a cache are #55's.
 - **Packs hide in review.** The `.gitattributes` line marks `.agent-trace/**` as `-diff linguist-generated`, so diff views collapse packs. Look at `.agent-trace/` changes in outside pull requests.
 - **Check-to-write races.** `escapesRepo` and `behindSymlink` check paths before `writeAtomic`, which follows links (no `O_NOFOLLOW`). Winning the race needs a process that can already write those paths, and what gets written is still the previewed content, into a file whose content equals the preview.
 - **Line hashes outlive edits.** A pack holds hashes of the lines as the agent wrote them, also lines removed before the commit. They are SHA-256 based: a hash can only confirm a guess, which is practical for low-entropy lines such as a short password.
