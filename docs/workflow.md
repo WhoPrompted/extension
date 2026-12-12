@@ -9,14 +9,16 @@ A lightweight, human-gated SAFe flow run by Claude Code agents. Defaults below; 
 Each is a GitHub label `stage:<name>` (the source of truth) mirrored to the Project's **Stage** field. Other labels: `type:feature`,
 `type:enhancement`, `type:bug`, `type:enabler`, `type:security`, `blocked`, severity `sev:critical|high|medium|low`.
 
-## Gates (human-typed; agents never run them)
+## Gates (ADR 0016: Claude runs G1 for ideas in scope; G2 to G4 are the human's)
 
 | Gate | You do | Agents then |
 |---|---|---|
-| **G1** idea approved | `/plan <#>` | product-owner drafts, architect reviews |
+| **G1** idea in scope | Ask for a plan, or put the issue in the next release's milestone; Claude then runs `/plan <#>` (you may run it too) | product-owner drafts, architect reviews |
 | **G2** plan accepted | `/approve <#>` | release-train-engineer queues it |
 | **G3** feature accepted | merge the PR into `dev` | (none; `/review` ran before) |
 | **G4** release approved | `/release` | devops-release prepares `dev` -> `main` |
+
+`/harden`, `/phase` and `/bootstrap` are the human's too. Agents never run them, nor `/approve`, `/release` or a merge.
 
 ## Settings
 
