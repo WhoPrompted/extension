@@ -9,4 +9,6 @@ await Promise.all([
   build({ ...common, entryPoints: ['src/extension/uninstall.ts'], outfile: 'dist/uninstall.js', target: 'node22' }),
   // node18: the hook runs on whatever Node the user has, not VS Code's.
   build({ ...common, entryPoints: ['src/hooks/cli.ts'], outfile: 'dist/hook.js', target: 'node18', sourcemap: false }),
+  // Runs inside opencode's own process, loaded by a small loader file (ADR 0028): no process per edit. .cjs so the extension is explicit wherever it sits.
+  build({ ...common, entryPoints: ['src/hooks/plugin.ts'], outfile: 'dist/plugin.cjs', target: 'node18', sourcemap: false }),
 ]);

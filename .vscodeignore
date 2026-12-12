@@ -1,6 +1,7 @@
 **
 !dist/extension.js
 !dist/hook.js
+!dist/plugin.cjs
 !dist/uninstall.js
 !package.json
 !images/icon-256.png
