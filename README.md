@@ -13,7 +13,8 @@ Install **WhoPrompted** (`PrakashSewani.whoprompted`) from the Extensions view i
 **Known limits**
 - Edits made by shell commands (`sed`, scripts, formatters) are not recorded: agents run those without an edit hook.
 - Windows setup is manual for now (automatic setup is planned, [#96](https://github.com/WhoPrompted/extension/issues/96)).
-- v1 supports Claude Code only. Other agents are not recorded.
+- Claude Code and Codex CLI are supported. Codex capture is macOS and Linux only for now. Other agents are not recorded.
+- Edits Codex makes through shell commands other than `apply_patch` are not recorded.
 - Code written before you set up capture shows no agent.
 - A record with more than about 6,850 separate ranges is dropped (#26).
 - Trace packs are capped so a crafted one cannot freeze the editor: a pack above 16 MB, or one that is not a regular file, is skipped; each file keeps its newest 50,000 ranges and 500,000 line hashes (older lines may show no agent); a line is checked against at most 100,000 lines and 8,000,000 characters of whole-range records per hover or keystroke, past that it shows nothing, so a single whole-range record longer than 100,000 lines never shows (#32). On a very long history of one file with many long repeated lines, the per-version matching budget can run out before the last lines of the file: those lines show nothing (#57).
@@ -26,7 +27,7 @@ Open a file in a git repository that holds Agent Trace records (committed in `.a
 
 Hover a line an agent wrote to see the agent, model, session ID and when. The line your cursor is on also gets a faint end-of-line note; turn it off with the setting `whoprompted.annotation.enabled`.
 
-On a Claude Code line, **Open session** resumes that session in a VS Code terminal. It needs the `claude` command-line tool (the Claude Code editor extension alone is not enough), and Windows is not supported yet. If the conversation is not on your machine (a teammate recorded it, or Claude Code removed it after its cleanup period), you get one message saying so and can copy the ID instead. Lines from other agents show a **Copy session ID** link.
+On a Claude Code line, **Open session** resumes that session in a VS Code terminal. It needs the `claude` command-line tool (the Claude Code editor extension alone is not enough), and Windows is not supported yet. If the conversation is not on your machine (a teammate recorded it, or Claude Code removed it after its cleanup period), you get one message saying so and can copy the ID instead. Lines from other agents, Codex CLI included, show a **Copy session ID** link.
 
 Attribution follows the line's content. It survives lines inserted above, moved or copied blocks (both copies show the agent), re-indenting, undo and a restart. It shows on a teammate's clone after commit and pull. It follows a line within its file: renaming the file or moving code to another file drops it.
 
@@ -39,7 +40,7 @@ When a line shows nothing:
 
 Two or more lines you type that repeat, in order, adjacent lines an agent wrote show the agent, as a copied block would. A single line shows it only if it is long and appears once in the file.
 
-### Set up capture (Claude Code)
+### Set up capture (Claude Code and Codex CLI)
 
 On first start (and any time via the Command Palette: **WhoPrompted: Manage agent hooks**) the extension finds your agents and asks whether capture should run for all projects or this repository only. It also offers to set up sharing for the current repository. It shows every change as a diff first and writes nothing until you click Apply.
 
@@ -47,11 +48,17 @@ Three things are kept current on every start, before you click anything, all in 
 
 Files it changes are backed up to `~/.whoprompted/backups/` first (with an `index.json` log), and writes are atomic. It never edits a settings file that git tracks, a husky/lefthook/pre-commit-framework file, or anything it cannot parse. In those cases it shows manual steps instead.
 
-Hooks run from the copy of `hook.js` in `~/.whoprompted/`, so updating the extension never breaks them. Claude Code's settings are read from `$CLAUDE_CONFIG_DIR` when that is set to an absolute path, otherwise from `~/.claude`. Setting up again replaces a WhoPrompted hook whose Node.js was removed or moved. Only Claude Code is supported so far.
+Hooks run from the copy of `hook.js` in `~/.whoprompted/`, so updating the extension never breaks them. Claude Code's settings are read from `$CLAUDE_CONFIG_DIR` when that is set to an absolute path, otherwise from `~/.claude`. Setting up again replaces a WhoPrompted hook whose Node.js was removed or moved.
+
+**Codex CLI (macOS and Linux only).** Onboarding lists Codex CLI when it finds it, and installs a `PostToolUse` hook on `apply_patch` into Codex's `hooks.json`: `$CODEX_HOME/hooks.json` for all projects (`~/.codex/hooks.json` when `CODEX_HOME` is not set to an absolute path; the diff shows the path), or `<repo>/.codex/hooks.json` for this repository only. It never writes Codex's `config.toml`, and it refuses a repository `hooks.json` that git tracks (choose all projects instead); an untracked one is kept out of git through the clone's `info/exclude`. If it can read the version of the `codex` command and that is older than 0.124.0, it installs nothing and says so.
+
+**Codex runs the hook only after you trust it.** WhoPrompted cannot do this for you and never writes Codex's trust record. After setup, open Codex, run `/hooks`, review the WhoPrompted hook and trust it. For a repository hook, Codex loads it only in a project you have trusted. If the hook changes (for example, a different Node.js), trust it again. The status view always reminds you of this for Codex, because it cannot see Codex's trust.
+
+A Codex line shows Codex CLI, the model from Codex's edit event, the session ID and the time. The version is shown as unknown. Codex's `apply_patch` can change several files at once: each file gets its own record, and a deleted file gets none. On Windows, Codex is listed as detected but cannot be selected and nothing is written for it.
 
 ### Check, remove or restore hooks
 
-**WhoPrompted: Manage agent hooks** shows what is installed (all projects, this repository, this clone's git hook), flags a hook that cannot run (for example the Node.js it points to was removed), and offers **Remove** and **Restore from a backup**. Both show a diff first and write nothing until you click Apply. Remove takes out only what WhoPrompted added; the committed `.gitignore` and `.gitattributes` lines stay. Restore puts a backed-up file back exactly (restoring a clone's git config also reverts any remotes or upstreams changed since; Remove is the narrower way). Restore refuses a file that is, or sits under, a symlink, and says so. On Windows the view reads the Claude Code settings files only and Remove shows manual steps.
+**WhoPrompted: Manage agent hooks** shows what is installed (all projects, this repository, this clone's git hook), flags a hook that cannot run (for example the Node.js it points to was removed), and offers **Remove** and **Restore from a backup**. Both show a diff first and write nothing until you click Apply. Remove takes out only what WhoPrompted added; the committed `.gitignore` and `.gitattributes` lines stay. Restore puts a backed-up file back exactly (restoring a clone's git config also reverts any remotes or upstreams changed since; Remove is the narrower way). Restore refuses a file that is, or sits under, a symlink, and says so. On Windows the view reads the Claude Code settings files only and Remove shows manual steps. A Codex hook shows as a Codex CLI row (all projects, this repository) and is removed with the other hooks; Remove takes out only WhoPrompted's entry and leaves the rest of `hooks.json`.
 
 **Uninstalling the extension** removes the hooks WhoPrompted set up, in every clone it recorded, and deletes `~/.whoprompted/hook.js` (and its `package.json`), so hooks you added by hand stop running too. VS Code does this when the editor next starts, and only once no other editor on your machine still has WhoPrompted; until then the hooks keep running. Backups and `.agent-trace/` records are kept. Nothing is cleaned on Windows. Without a message, it skips any file that is, or sits under, a symlink: a repository reached through a symlinked folder (for example `~/code` linked to `/Volumes/x`), or one under `/tmp` on macOS. Remove those hooks by hand (see Manual setup).
 
@@ -97,7 +104,7 @@ still list the pack files; content searches and `git status` do not.
 **Turn it off.** Run **WhoPrompted: Manage agent hooks** and choose **Remove** (macOS and Linux; it shows a diff first), or do it by hand: remove the Claude Code hook entry (stops new records) and the git hook lines (stops sharing). Delete `<git-dir>/whoprompted/`
 to drop records not yet committed.
 
-Not captured yet: changes made by shell commands (`sed`, formatters), notebooks, and agents other than Claude Code.
+Not captured yet: changes made by shell commands (`sed`, formatters), notebooks, and agents other than Claude Code and Codex CLI (Codex on macOS and Linux; the manual steps above are for Claude Code).
 
 ## Contributing
 

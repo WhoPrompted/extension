@@ -7,40 +7,45 @@
 - **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
-**v1.1 (1.1.0) is in planning** (2026-12-12). The human picked the whole v1.1 milestone. Claude now runs `/plan` for ideas in scope; the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016). #54 (agent adapter layer) is planned as its own PR, before #6.
+**1.1.0 is on hold until #81 and #91 pass** (owner, 2026-12-12). All other v1.1 work completes as planned; the release (G4) waits for the owner's #81 checklist and #91 agent-mode prompt, planned for 2026-12-13, and for #15 and #92, which depend on them.
 
-**1.0.1 is released** (2026-12-11, `patch`). Promotion PR #76 merged into `main` with a merge commit (68f38ff); GitHub release `v1.0.1`; `publish.yml` run 48817446312 green. Branch protection on `main` is on: `checks` and `hook-node18` required, no admin bypass, `strict: false` (ADR 0014).
+**v1.1 (1.1.0) is in build** (2026-12-12). The human picked the whole v1.1 milestone; Claude runs `/plan`, the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016). 1.1.0 ships without Windows automatic setup: #95 and #96 moved to v1.2 (owner, 2026-12-12).
 
-Shipped in 1.0.1, now `stage:released`: #45 to #49 (fixes), #51 and #52 (enablers), #35 (security), plus the store listing (#44). Milestone `v1.0.1` is closed.
+**Merged into `dev` for 1.1.0:** #78 (G1 by Claude, phase=build), #85 (#34 minimatch override), #86 (#54 adapter layer), #93 (WIP limit 3), #94 (#33 folder identity), #99 (#7 Windows and no-Node measurement), #101 (#32 matching bounds, pack caps), #100 (#88 Codex CLI, merged). The issues behind them stay at `stage:review` until `/harden`.
 
-1.0.0 (2026-12-10, `major`): GitHub release `v1.0.0`, `publish.yml` run 48604809616 green.
+**Building (WIP 3 of 3):** #57 and #55 (implementers running), #81 (spike, waits on the owner's checklist).
 
-#9 (product website, code in the private website repo) is done. The site deploys only on release day: the deploy refuses while the hover screenshot is a placeholder or either store listing is missing.
+**1.0.1 is released** (2026-12-11, `patch`; PR #76, GitHub release `v1.0.1`, `publish.yml` run 48817446312 green). Branch protection on `main` is on: `checks` and `hook-node18` required, no admin bypass (ADR 0014). 1.0.0: 2026-12-10, `major`. #9 (website, private repo) is done; the site deploys only on release day (hover screenshot and both store listings must exist).
 
 ## Queue (ordered)
-1. v1.1 (1.1.0), whole milestone: #54 (adapter layer, its own PR) first, then #6 split per agent (Codex CLI first), then #18. #32 before #55. Then #33 (right after #54: both change `mayRun` in `onboarding.ts`), then #7, #15, #34, #53 and #57 by value and size. #54 is `stage:approved`; keep #7, #15, #32, #33, #55 and #57 out of building while it builds; #34 may build in parallel.
-2. Website release day for #9: both store listings are live (2026-12-12); the hover screenshot and the secrets remain.
+Approved, waiting for a WIP slot (not re-scored here; #89 first because it unblocks #90 and #92 and its dependency #100 is merged):
+1. #89 Capture opencode edits (value 5, size M). Plan and architect review done; ADR 0028 lands with its PR.
+2. #15 Credit human rewrites and share them with teammates.
+3. #80 Show `changed since <agent> wrote it`.
+4. #53 Onboarding consent and manifest wiring have no tests.
 
-Not queued, all `stage:idea`:
-- v1.1: #6, #7, #15, #18, #32, #34, #53, #55, #57.
+Waiting on the owner (approved, not buildable yet): #91 spike (Copilot model), needs one agent-mode prompt from the owner.
 
-Approved (2026-12-12): #54 adapter layer (v1.1, enabler). Blocks #6 and #18.
-- #33 containment by folder identity (v1.1, security, low). ADR 0018 lands with its PR. Build after #54 merges (same function, `mayRun`).
-- v1.2: #17, #23, #26, #50, #56, #58, #59, #69, #70, #72. v2: #30, #39, #40.
-- No milestone: #31 (parked).
+Not queued, `stage:idea`, v1.1: #6 (parent of #88/#89/#90/#92), #18, #82, #90, #92. #90 and #92 wait on #89's shared pieces.
+- v1.2: #95, #96, #97, #83, #72, #70, #69, #59, #58, #56, #50, #26, #23, #17. v2: #30, #39, #40. Parked: #31. No milestone: #84, #87, #98.
 
-WIP: 0 of 2 in `stage:building`.
+WIP: 3 of 3 in `stage:building` (#57, #55, #81). The `stage:` labels on #57 and #55 still read `approved` until the implementers' PRs open; only #81 carries `stage:building` today.
 
 ## Blocked
-None. Rechecked 2026-12-12: EclipseFdn/open-vsx.org#17039 closed on 2026-12-11 and Open VSX serves 1.0.0 and 1.0.1; the Marketplace returns `PrakashSewani.whoprompted` 1.0.1 (`vsce show`).
+- #89: not blocked (its dependency #100 is merged), but held by WIP 3 of 3. Start with `/build 89` when #57, #55 or #81 finishes.
+- #91: waits on the owner's one agent-mode prompt.
+- #81: waits on the owner's checklist.
+- #90, #92 (`stage:idea`): need #89 merged first (shared plugin delivery and changed-lines comparison).
+- Open VSX and the Marketplace list 1.0.1 (rechecked 2026-12-12); nothing else blocked.
 
 ## Handoff
 Next, in order (the human):
-1. Optional: verify the `main` protection with a test PR into `main` that fails a check on purpose; the merge must be blocked with no bypass. Close it unmerged.
-2. Install `PrakashSewani.whoprompted` from the Marketplace (listed as of 2026-12-12), run "WhoPrompted: Manage agent hooks", and do the manual checks below once against the published build.
-3. Website release day (#9): the hover screenshot, the Cloudflare token and the website repo secrets, then deploy.
-4. Merge #78, then `/build 54`. Then `/build 33` once #54's PR is merged.
-5. G2: `/approve` each v1.1 plan as Claude finishes it.
+1. Give the #81 checklist and the #91 agent-mode prompt (they unblock two spikes).
+2. G3: merge the PRs for #57 and #55 when reviewed, then `/build 89`.
+3. G2: `/approve` the plans for #90 and #92 after Claude drafts them, once #89 is building or merged.
+4. Optional: verify `main` protection with a failing test PR into `main` (close it unmerged).
+5. Install `PrakashSewani.whoprompted` from the Marketplace and do the manual checks below once against the published build.
+6. Website release day (#9): hover screenshot, Cloudflare token and the website repo secrets, then deploy.
 
 Manual checks with no automated test (ADR 0012), once against the published build:
 - #3: a new edit shows within about 1 s in a repo whose `.git/whoprompted` did not exist yet, and in a worktree.
