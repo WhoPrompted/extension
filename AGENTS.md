@@ -20,8 +20,9 @@ Read it before doing anything; it decides what you may spend effort on.
 
 1. **Ask first.** If a requirement is unclear or a decision is undocumented, ask. Never guess, never "figure it out as I go".
    Batch questions into one concise message. Do not ask performative questions when the answer is already clear and sound.
-2. **Gates are typed by the human.** Nothing advances past a gate without the human running its command (see *The flow*).
-   Silence is not approval. "It looked clear" is not a plan. Agents never run gate commands themselves.
+2. **The human keeps the gates that decide.** `/approve` (G2), merging (G3), `/harden` and `/release` (G4) wait for the human; agents
+   never run them. Claude runs `/plan` (G1) only for ideas in scope: the human asked, or the issue is in the milestone picked for the
+   next release (ADR 0016). Silence is not approval. "It looked clear" is not a plan.
 3. **Docs are the contract and land with the code.** The change and the docs it touches ship in the **same pull request**.
    If a PR changes behaviour and touches no doc, its body says why there is no doc impact.
 4. **Stop and re-plan on material deviation.** A new dependency, schema/API change, scope growth, or a different approach than the approved plan:
@@ -37,7 +38,7 @@ Read it before doing anything; it decides what you may spend effort on.
 
 ```
 /idea <text>        -> issue, stage:idea
-  G1  you run /plan <#>        (approves the idea)
+  G1  Claude runs /plan <#>    (an idea in scope: you asked, or it is in the next release's milestone)
 /plan               -> product-owner drafts plan in the issue -> architect reviews it -> stage:planned
   G2  you run /approve <#>     (approves the reviewed plan)
 /approve            -> release-train-engineer queues it (WIP-limited) -> stage:approved
@@ -59,7 +60,7 @@ These used to be in the README; they live here because the README is the public 
 | Command | What it does |
 |---|---|
 | `/idea <text>` | Capture an idea as an issue |
-| `/plan <#>` | **G1.** Approve the idea; plan drafted and architect-reviewed |
+| `/plan <#>` | **G1.** Plan an idea in scope (Claude runs it, ADR 0016); drafted and architect-reviewed |
 | `/approve <#>` | **G2.** Accept the reviewed plan; it is queued |
 | `/build <#>` | Implement on a feature branch, PR into `dev` |
 | `/review <#>` | Review the PR against the plan; you merge (**G3**) |
@@ -157,3 +158,5 @@ touches are updated in the same PR · `docs/status.md` is current · the final r
 
 <!-- One dated line each. Added when the human states a durable preference. -->
 - 2026-12-11: Tests gate PRs into `main` and every publish; PRs into `dev` keep only the phase's checks (#52).
+- 2026-12-12: Claude runs `/plan`, `/build` and `/review`; the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016).
+- 2026-12-12: The release audit stays `npm audit --omit=dev`; dev-only advisories are fixed through issues, not by widening the gate (#34).
