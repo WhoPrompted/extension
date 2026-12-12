@@ -1,6 +1,7 @@
 // Hook-side registry (ADR 0017): slug -> the agent's part. Imports only from src/hooks/; no part imports `vscode`.
 import type { Pending } from '../spool';
 import { claudeCode } from './claude-code';
+import { codex } from './codex';
 
 export interface Span {
   start: number;
@@ -23,7 +24,7 @@ export interface Found {
 }
 
 export interface HookAgent {
-  read(ev: any): Draft | undefined;
+  read(ev: any): Draft | Draft[] | undefined; // several drafts when one event edits several files: one spool record each
   // Only the agent's own part may find its model and version (share and the hover, never capture). No `model`: both stay unknown.
   model?(p: Pending): Found;
   valid?(p: Pending): boolean; // whether a local record has the fields `model` reads, so the store keeps no record the lookup would choke on
@@ -31,7 +32,10 @@ export interface HookAgent {
 
 export const CLAUDE = 'claude-code';
 const TOOL_SLUG = /^[a-z0-9][a-z0-9-]{0,31}$/; // a local record's tool.name (ADR 0015)
-const AGENTS = new Map<string, HookAgent>([[CLAUDE, claudeCode]]);
+const AGENTS = new Map<string, HookAgent>([
+  [CLAUDE, claudeCode],
+  ['codex', codex],
+]);
 
 export const hookAgent = (slug: string) => AGENTS.get(slug); // a Map: a slug like "constructor" must not find an inherited member
 
