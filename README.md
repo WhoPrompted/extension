@@ -18,6 +18,8 @@ Install **WhoPrompted** (`PrakashSewani.whoprompted`) from the Extensions view i
 - Edits Codex makes through shell commands other than `apply_patch` are not recorded.
 - Code written before you set up capture shows no agent.
 - A record with more than about 6,850 separate ranges is dropped (#26).
+- Memory grows with all the trace history loaded in a window; there is no total limit.
+- The first hover on an edit from a new Claude Code turn may show "model unknown"; the next hover shows the model.
 - Trace packs are capped so a crafted one cannot freeze the editor: a pack above 16 MB, or one that is not a regular file, is skipped; each file keeps its newest 50,000 ranges and 500,000 line hashes (older lines may show no agent); a line is checked against at most 100,000 lines and 8,000,000 characters of whole-range records per hover or keystroke, past that it shows nothing, so a single whole-range record longer than 100,000 lines never shows (#32). On a very long history of one file with many long repeated lines, the per-version matching budget can run out before the last lines of the file: those lines show nothing (#57).
 
 From source: `npm ci && npm run package`, then `code --install-extension whoprompted-<version>.vsix`.
