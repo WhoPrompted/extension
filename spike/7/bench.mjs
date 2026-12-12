@@ -4,7 +4,7 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 const { values: a } = parseArgs({ options: { state: { type: 'string' }, runs: { type: 'string', default: '100' }, nodes: { type: 'string' }, editors: { type: 'string' }, out: { type: 'string' }, only: { type: 'string' } } });
@@ -152,6 +152,7 @@ for (const [name, ed] of Object.entries(editors)) {
   for (const kase of ['edit300', 'write5000']) await cell(`editor/${name}/${kase}`, `${name} executable as Node (ELECTRON_RUN_AS_NODE=1)`, ed.exe, [freshHook()], { kase, env: noNode, expectRecord: true });
 }
 
+mkdirSync(dirname(a.out), { recursive: true });
 writeFileSync(a.out, JSON.stringify({ state: a.state, runs: N, node_versions: nodes, results }, null, 1));
 const md = ['| cell | median | p95 | max | first | <50 ms | pass | records |', '|---|---|---|---|---|---|---|---|', ...results.filter((r) => r.id !== 'no-node-path-check').map((r) => `| ${r.id} | ${r.median_ms} | ${r.p95_ms} | ${r.max_ms} | ${r.first_ms} | ${r.under50}/${r.runs} | ${r.pass ? 'pass' : 'FAIL'} | ${r.records_written ?? ''} |`)].join('\n');
 if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${process.platform} ${a.state}\n\n${md}\n`, { flag: 'a' });

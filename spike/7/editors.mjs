@@ -19,7 +19,13 @@ const getJson = async (url) => {
   return r.json();
 };
 // curl follows redirects and retries; returns the final URL so the version can be read from the file name.
-const download = (url, dest) => execFileSync('curl', ['-fsSL', '--retry', '3', '-o', dest, '-w', '%{url_effective}', url], { encoding: 'utf8' });
+const download = (url, dest) => {
+  try {
+    return execFileSync('curl', ['-fsSL', '--retry', '3', '-o', dest, '-w', '%{url_effective}', url], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (e) {
+    throw new Error(`curl ${url}: exit ${e.status} ${String(e.stderr).slice(0, 300)}`);
+  }
+};
 
 const asNode = (exe) => {
   const r = spawnSync(exe, ['-e', 'console.log(JSON.stringify({electron:process.versions.electron,node:process.versions.node}))'], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, encoding: 'utf8', timeout: 60_000 });
@@ -71,7 +77,7 @@ async function sources() {
   if (want.includes('vscodium')) {
     const rel = await getJson('https://api.github.com/repos/VSCodium/vscodium/releases?per_page=3');
     const re = { win32: /^VSCodiumUserSetup-x64-.*\.exe$/, darwin: /^VSCodium-darwin-arm64-.*\.zip$/ }[P];
-    if (re) s.vscodium = { versions: [rel[0], rel[1]].map((r) => ({ label: r.tag_name, url: r.assets.find((a) => re.test(a.name)).browser_download_url })) };
+    if (re) s.vscodium = { versions: [rel[0], rel[1]].map((r) => ({ label: r.tag_name, ...((a) => ({ url: a.browser_download_url, name: a.name }))(r.assets.find((a) => re.test(a.name))) })) };
   }
   if (want.includes('windsurf') && P !== 'linux') {
     const plat = { win32: 'win32-x64-user', darwin: 'darwin-arm64' }[P];
@@ -95,7 +101,7 @@ for (const [name, src] of Object.entries(await sources())) {
       mkdirSync(dir, { recursive: true });
       const f = join(dir, 'download.bin');
       const final = download(v.url, f);
-      const file = join(dir, basename(new URL(final).pathname));
+      const file = join(dir, v.name || basename(new URL(final).pathname)); // GitHub release downloads redirect to a UUID path, so they carry their own name
       renameSync(f, file);
       rec['file_' + v.label] = basename(file);
       return { file, dir };
