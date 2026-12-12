@@ -1,4 +1,4 @@
-// First-run onboarding (#4, ADR 0007): find agents, ask scope, preview every change, back up, write. Claude Code only for now.
+// First-run onboarding (#4, ADR 0007): find agents, ask scope, preview every change, back up, write. Each agent's part supplies its own choices and plan (ADR 0017); Claude Code is the only complete one.
 import { existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join, relative } from 'node:path';
@@ -7,14 +7,10 @@ import { findRepo } from '../hooks/repo';
 import {
   applyChanges,
   BACKUPS,
-  claudeDir,
-  claudeFiles,
-  claudeHasHook,
   HOOK_HOME,
   isGitConfig,
   isWindows,
   type Item,
-  planClaude,
   planRemove,
   planRestore,
   planSharing,
@@ -30,6 +26,8 @@ import {
   windowsPlan,
   outside,
 } from './install';
+import { AGENTS, supported } from './agents';
+import type { EditorAgent } from './setup';
 import { find, findNode, MIN_NODE, type NodeInfo } from './node';
 
 const K = {
@@ -42,22 +40,7 @@ const SCHEME = 'whoprompted-preview';
 const NODE_URL = 'https://nodejs.org/en/download';
 const tilde = (p: string) => p.replace(homedir(), '~');
 
-// P0 agents (docs/product.md). Only `supported` ones can be selected; the rest are listed when detected (#6 adds them).
-const AGENTS = [
-  {
-    name: 'Claude Code',
-    supported: true,
-    cli: 'claude',
-    ext: 'anthropic.claude-code',
-    get dir() {
-      return claudeDir(); // absolute: honours CLAUDE_CONFIG_DIR (#49)
-    },
-  },
-  { name: 'Codex CLI', supported: false, cli: 'codex', dir: '.codex' },
-  { name: 'opencode', supported: false, cli: 'opencode', dir: join('.config', 'opencode') },
-  { name: 'pi', supported: false, cli: 'pi', dir: '.pi' },
-  { name: 'GitHub Copilot', supported: false, cli: 'copilot', ext: 'github.copilot-chat' },
-];
+// P0 agents (docs/product.md) are listed in ./agents. Only ones with a complete part can be selected; the rest are listed when detected (#6 adds them).
 // Files and PATH only: no agent process is started.
 export const detect = () =>
   AGENTS.filter((a) => (a.cli && find(a.cli)) || (a.dir && existsSync(isAbsolute(a.dir) ? a.dir : join(homedir(), a.dir))) || (a.ext && vscode.extensions.getExtension(a.ext)));
@@ -142,26 +125,26 @@ async function markSharingOffered(ctx: vscode.ExtensionContext, repo: Repo) {
 async function runOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo): Promise<void> {
   const repo = await currentRepo();
   const found = detect();
-  if (!found.some((a) => a.supported)) {
+  if (!found.some((a) => a.setup)) {
     vscode.window.showInformationMessage('WhoPrompted found no supported agent. Claude Code is the only one supported so far.');
     return;
   }
   // Unsupported agents appear as headers: listed, never selectable.
-  const items: vscode.QuickPickItem[] = found.map((a) =>
-    a.supported ? { label: a.name, description: 'detected', picked: true } : { label: `${a.name}: detected, not supported yet`, kind: vscode.QuickPickItemKind.Separator },
+  const items: (vscode.QuickPickItem & { agent?: EditorAgent })[] = found.map((a) =>
+    a.setup ? { label: a.name, description: 'detected', picked: true, agent: a } : { label: `${a.name}: detected, not supported yet`, kind: vscode.QuickPickItemKind.Separator },
   );
   const agents = await vscode.window.showQuickPick(items, { title: 'WhoPrompted: set up capture for which agents?', canPickMany: true });
   if (!agents) return;
 
-  let scope: Scope | undefined;
-  if (agents.length) {
-    const scopes: (vscode.QuickPickItem & { scope: Scope })[] = [
-      { label: 'All projects', description: tilde(claudeFiles()[0]), scope: 'user' },
-      ...(repo ? [{ label: 'This repository only', description: join(basename(repo.root), '.claude/settings.local.json') + ' (not committed)', scope: 'repo' as Scope }] : []),
-    ];
-    const s = await pick(scopes, 'Claude Code: where should capture run?');
+  const scopes = new Map<EditorAgent, Scope>();
+  for (const { agent } of agents) {
+    if (!agent?.setup) continue;
+    const s = await pick(
+      agent.setup.choices(repo).map((c) => ({ ...c, description: tilde(c.description) })),
+      `${agent.name}: where should capture run?`,
+    );
     if (!s) return;
-    scope = s.scope;
+    scopes.set(agent, s.scope);
   }
 
   let sharing = false;
@@ -177,13 +160,13 @@ async function runOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo): Prom
     sharing = s.value;
     await markSharingOffered(ctx, repo); // it was offered; never offered again automatically
   }
-  if (!scope && !sharing) return;
+  if (!scopes.size && !sharing) return;
 
   if (isWindows) {
-    await execute(ctx, windowsPlan(node.path, join(ctx.extension.extensionPath, 'dist', 'hook.js'), scope, sharing ? repo : undefined));
+    await execute(ctx, windowsPlan(node.path, join(ctx.extension.extensionPath, 'dist', 'hook.js'), [...scopes.values()][0], sharing ? repo : undefined));
     return;
   }
-  const plans = await Promise.all([scope ? planClaude(node.path, scope, repo) : undefined, sharing && repo ? planSharing(node.path, repo) : undefined]);
+  const plans = await Promise.all([...[...scopes].map(([a, s]) => a.setup!.plan(node.path, s, repo)), sharing && repo ? planSharing(node.path, repo) : undefined]);
   const plan: Plan = { changes: [], manual: [] };
   // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- comma expression, kept as written
   for (const p of plans) if (p) (plan.changes.push(...p.changes), plan.manual.push(...p.manual));
@@ -316,7 +299,7 @@ async function manageHooks(ctx: vscode.ExtensionContext): Promise<void> {
 }
 
 async function hooksInstalled(repo?: Repo): Promise<boolean> {
-  for (const f of claudeFiles(repo)) if (claudeHasHook(await readText(f).catch(() => undefined))) return true;
+  for (const a of supported()) for (const f of a.setup!.files(repo)) if (a.setup!.hasHook(await readText(f).catch(() => undefined))) return true;
   return false;
 }
 

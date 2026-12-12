@@ -1,0 +1,162 @@
+// Building blocks shared by install.ts and every agent's editor part (ADR 0017): plan types, file and git helpers, the hook line and status checks.
+// No vscode import: plain Node, so dist/uninstall.js can use it. Parts import from here, never from install.ts.
+import { execFile } from 'node:child_process';
+import { accessSync, constants, existsSync } from 'node:fs';
+import { lstat, readFile, realpath } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { isAbsolute, join, parse, relative, sep } from 'node:path';
+import { MIN_NODE, versionOf } from './node';
+
+export const HOOK_HOME = join(homedir(), '.whoprompted');
+export const MARK = '.whoprompted/'; // an agent hook entry is ours if its command contains this
+export const win = process.platform === 'win32';
+
+export interface Change {
+  label: string;
+  file: string;
+  before: string | undefined; // undefined: the file will be created
+  after: string;
+  mode?: number; // for a new file
+  commit?: boolean; // a committed file: the user will commit this change
+  noLinks?: boolean; // checked again before writing that neither the file nor a folder above it is a symlink (restore)
+  root?: string; // a file inside a repository: checked again before writing that it is not, or behind, a symlink
+  run?: () => Promise<void>; // custom write (git config); the default writes `after` to `file`
+}
+export interface Plan {
+  changes: Change[];
+  manual: string[]; // markdown sections for what we did not or could not automate
+}
+export interface Repo {
+  root: string;
+  commonDir: string;
+}
+export type Scope = 'user' | 'repo';
+
+export const read = (f: string) =>
+  readFile(f, 'utf8').catch((e) => {
+    if (e?.code === 'ENOENT') return undefined;
+    throw e;
+  });
+export const isObj = (v: unknown): v is Record<string, any> => typeof v === 'object' && v !== null && !Array.isArray(v);
+export const addLine = (text: string | undefined, line: string) => (text ?? '') + (text && !text.endsWith('\n') ? '\n' : '') + line + '\n';
+export async function git(cwd: string, ...args: string[]): Promise<{ ok: boolean; out: string }> {
+  // Windows can resolve `git` from the cwd, i.e. run a git.exe shipped in a cloned repo. Windows setup is manual (#7), so git never runs there.
+  if (win) return { ok: false, out: '' };
+  return new Promise((resolve) => execFile('git', args, { cwd, encoding: 'utf8', timeout: 10_000, windowsHide: true }, (err, out) => resolve({ ok: !err, out: out.trim() })));
+}
+export const gitPath = async (root: string, p: string) => (await git(root, 'rev-parse', '--path-format=absolute', '--git-path', p)).out;
+
+// A cloned repo can commit .gitignore, .gitattributes or .claude/ as a symlink to a file outside it. True if `file`, or any folder
+// between `root` and it, is a symlink, or it resolves outside the repository. User-scope files are exempt (dotfile managers symlink them on purpose).
+export async function escapesRepo(root: string, file: string): Promise<boolean> {
+  let cur = root;
+  for (const part of relative(root, file).split(sep)) {
+    cur = join(cur, part);
+    try {
+      if ((await lstat(cur)).isSymbolicLink()) return true;
+    } catch (e: any) {
+      if (e?.code === 'ENOENT') return false; // the rest does not exist yet and will be created as real folders
+      throw e;
+    }
+  }
+  return outside(relative(await realpath(root), await realpath(file)));
+}
+// A relative() result that leaves its base. Not startsWith('..'): a folder named `..x` is still inside.
+export const outside = (rel: string) => rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel);
+// True if `file`, or a folder above it, is a symlink. Folders from the home folder down (or from the root, for a file outside home): the
+// system's own links above that (/var, /home) are not ours to judge. A failure to look counts as a symlink.
+export async function behindSymlink(file: string): Promise<boolean> {
+  const start = outside(relative(homedir(), file)) ? parse(file).root : homedir();
+  let cur = start;
+  for (const part of relative(start, file).split(sep)) {
+    cur = join(cur, part);
+    try {
+      if ((await lstat(cur)).isSymbolicLink()) return true;
+    } catch (e: any) {
+      return e?.code !== 'ENOENT';
+    }
+  }
+  return false;
+}
+export const symlinkWhy = 'it, or a folder above it, is a symlink or leads outside the repository';
+export const safeNode = (p: string) => !/["$`\\\n]/.test(p); // the path goes inside double quotes in a shell line
+
+// ADR 0007 decision 2: no Node or no hook means no capture, never an error for the agent or a blocked commit.
+export function hookLine(node: string, share: boolean, hook = '$HOME/.whoprompted/hook.js'): string {
+  return `[ -f "${hook}" ] && [ -x "${node}" ] && "${node}" "${hook}"${share ? ' share' : ''} || true`;
+}
+// The Node a WhoPrompted hook command points to, if the shell guard names one and that file is no longer executable (#47).
+export function nodeGone(command: string): boolean {
+  if (win) return false;
+  const node = /\[ -x "([^"]+)" \]/.exec(command)?.[1];
+  if (!node) return false;
+  try {
+    accessSync(node, constants.X_OK);
+    return false;
+  } catch {
+    return true;
+  }
+}
+export const fence = (lang: string, body: string) => '```' + lang + '\n' + body + '\n```';
+
+export type Kind = 'claude' | 'script' | 'gitconfig'; // what a file's WhoPrompted part looks like; a new agent with its own file format adds its kind
+export type Item = 'claude-user' | 'claude-repo' | 'git'; // ids of the status and Remove lists; a new agent adds its own
+
+export interface Status {
+  id: Item;
+  label: string;
+  state: 'installed' | 'not installed' | 'broken' | 'check by hand';
+  detail: string;
+}
+
+// Why an installed hook command cannot run, or undefined. The Windows lines have no shell guard to read, so they are not checked.
+export async function broken(command: string, mayRun: MayRun): Promise<string | undefined> {
+  if (win) return;
+  const node = /\[ -x "([^"]+)" \]/.exec(command)?.[1];
+  if (node) {
+    try {
+      accessSync(node, constants.X_OK);
+    } catch {
+      return `the Node.js it points to (${node}) is gone`;
+    }
+    // The path comes from a file the repository can control: it is only run when the caller says it is safe to.
+    if (await mayRun(node)) {
+      const v = parseInt((await versionOf(node))?.replace(/^v/, '') ?? '', 10);
+      if (!(v >= MIN_NODE)) return `the Node.js it points to (${node}) is below ${MIN_NODE}`;
+    }
+  }
+  if (!existsSync(join(HOOK_HOME, 'hook.js'))) return `${join(HOOK_HOME, 'hook.js')} is missing (open the editor again to restore it)`;
+}
+
+export type MayRun = (nodePath: string) => boolean | Promise<boolean>;
+
+// One status row for a hook command found in a config file (or none): installed, not installed, or broken with the reason.
+export async function entryStatus(id: Item, label: string, command: string | undefined, form: string, mayRun: MayRun): Promise<Status> {
+  if (!command) return { id, label, state: 'not installed', detail: '' };
+  const why = await broken(command, mayRun);
+  return why ? { id, label, state: 'broken', detail: `${form}; ${why}` } : { id, label, state: 'installed', detail: form };
+}
+
+// An agent's editor part (ADR 0017). Detection and the hover are enough to be listed; the optional `setup` makes it supported.
+export interface EditorAgent {
+  name: string;
+  slug?: string; // the tool.name its records carry; a detection-only row has none, so the hover shows its bare name
+  cli?: string; // detection (files and PATH only, no agent process): a command on PATH,
+  dir?: string; // a config folder (relative to home unless absolute),
+  ext?: string; // a VS Code extension id
+  openCommand?(session: string): string | undefined; // the hover's session action: the command that opens this session, else Copy session ID
+  setup?: {
+    files(repo?: Repo): string[]; // the files its hook may be in
+    hasHook(text: string | undefined): boolean;
+    choices(repo?: Repo): { label: string; description: string; scope: Scope }[]; // where capture should run
+    plan(node: string, scope: Scope, repo?: Repo): Promise<Plan>;
+    manual(scope: Scope, repo: Repo | undefined, command: string): string; // Windows: the manual step
+    removeManual(): string; // Windows: the bullet of the Remove manual steps
+    status(repo: Repo | undefined, mayRun: MayRun): Promise<Status[]>;
+    removes(item: Item, repo?: Repo): { file: string; kind: Kind; root?: string } | undefined; // what Remove edits for one of its items
+    kindOf(file: string): Kind | undefined;
+    kind: Kind;
+    strip(text: string): string | undefined; // the text without our part, or undefined if there is none
+    empty(after: string): boolean; // true if nothing but our part was in the file
+  };
+}
