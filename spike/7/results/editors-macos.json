@@ -1,0 +1,74 @@
+{
+ "vscode": {
+  "versions": [
+   "1.150.0",
+   "1.149.1"
+  ],
+  "file_1.150.0": "VSCode-darwin-arm64.zip",
+  "exe": "/Users/runner/work/_temp/editors/vscode/current/Visual Studio Code.app/Contents/MacOS/Code",
+  "app": "/Users/runner/work/_temp/editors/vscode/current/Visual Studio Code.app",
+  "file_1.149.1": "VSCode-darwin-arm64.zip",
+  "path_stability": {
+   "checked": "unpacked 1.149.1 and 1.150.0; compared the executable path inside the app bundle. The in-app updater was not run (headless).",
+   "previous_rel": "Visual Studio Code.app/Contents/MacOS/Code",
+   "current_rel": "Visual Studio Code.app/Contents/MacOS/Code",
+   "same_relative_path": true
+  },
+  "runs_as_node": {
+   "electron": "43.8.13",
+   "node": "24.22.3"
+  }
+ },
+ "vscodium": {
+  "versions": [
+   "1.143.17232",
+   "1.143.17183"
+  ],
+  "file_1.143.17232": "VSCodium-darwin-arm64-1.143.17232.zip",
+  "exe": "/Users/runner/work/_temp/editors/vscodium/current/VSCodium.app/Contents/MacOS/VSCodium",
+  "app": "/Users/runner/work/_temp/editors/vscodium/current/VSCodium.app",
+  "file_1.143.17183": "VSCodium-darwin-arm64-1.143.17183.zip",
+  "path_stability": {
+   "checked": "unpacked 1.143.17183 and 1.143.17232; compared the executable path inside the app bundle. The in-app updater was not run (headless).",
+   "previous_rel": "VSCodium.app/Contents/MacOS/VSCodium",
+   "current_rel": "VSCodium.app/Contents/MacOS/VSCodium",
+   "same_relative_path": true
+  },
+  "runs_as_node": {
+   "electron": "43.7.7",
+   "node": "24.21.0"
+  }
+ },
+ "windsurf": {
+  "versions": [
+   "3.17.16 (VS Code 1.141.2)"
+  ],
+  "file_3.17.16 (VS Code 1.141.2)": "Devin-darwin-arm64-3.17.16.zip",
+  "exe": "/Users/runner/work/_temp/editors/windsurf/current/Devin.app/Contents/MacOS/Devin",
+  "app": "/Users/runner/work/_temp/editors/windsurf/current/Devin.app",
+  "path_stability": {
+   "checked": "not determined",
+   "why": "the update API serves only the latest build and no version list was found"
+  },
+  "runs_as_node": {
+   "electron": "43.8.8",
+   "node": "24.22.1"
+  }
+ },
+ "cursor": {
+  "versions": [
+   "latest"
+  ],
+  "file_latest": "GrokBuild-darwin-arm64.dmg",
+  "exe": "/Users/runner/work/_temp/editors/cursor/current/Grok Build.app/Contents/MacOS/Cursor",
+  "app": "/Users/runner/work/_temp/editors/cursor/current/Grok Build.app",
+  "path_stability": {
+   "checked": "not determined",
+   "why": "the update API serves only the latest build and no version list was found"
+  },
+  "runs_as_node": {
+   "electron": "43.8.9",
+   "node": "24.22.1"
+  }
+ }
+}

@@ -1,0 +1,34 @@
+{
+  "status": {
+    "AMServiceEnabled": true,
+    "AntivirusEnabled": true,
+    "AMRunningMode": "Normal",
+    "RealTimeProtectionEnabled": false,
+    "OnAccessProtectionEnabled": false,
+    "IoavProtectionEnabled": false,
+    "BehaviorMonitorEnabled": false,
+    "NISEnabled": false,
+    "IsTamperProtected": false,
+    "AntivirusSignatureVersion": "1.463.657.0",
+    "AntivirusSignatureLastUpdated": "2026-12-07T17:33:21+00:00",
+    "AMProductVersion": "4.18.26100.4",
+    "AMEngineVersion": "1.1.26100.4"
+  },
+  "preference": {
+    "DisableRealtimeMonitoring": true,
+    "DisableScriptScanning": true,
+    "DisableBehaviorMonitoring": true,
+    "DisableIOAVProtection": true,
+    "DisableBlockAtFirstSeen": true,
+    "DisableArchiveScanning": true,
+    "PUAProtection": 0,
+    "MAPSReporting": 0,
+    "ExclusionPath": [
+      "C:\\",
+      "D:\\"
+    ],
+    "ExclusionProcess": null,
+    "ExclusionExtension": null
+  },
+  "label": "shipped"
+}

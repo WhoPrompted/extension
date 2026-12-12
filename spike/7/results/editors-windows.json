@@ -1,0 +1,76 @@
+{
+ "vscode": {
+  "versions": [
+   "1.150.0",
+   "1.149.1"
+  ],
+  "file_1.149.1": "VSCodeUserSetup-x64-1.149.1.exe",
+  "install_dir": "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\Microsoft VS Code",
+  "file_1.150.0": "VSCodeUserSetup-x64-1.150.0.exe",
+  "exe": "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe",
+  "path_stability": {
+   "checked": "installed 1.149.1 then 1.150.0 with the vendor installer",
+   "previous_exe": "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe",
+   "current_exe": "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe",
+   "same_path": true,
+   "new_folders_after_update": []
+  },
+  "runs_as_node": {
+   "electron": "43.8.13",
+   "node": "24.22.3"
+  }
+ },
+ "vscodium": {
+  "versions": [
+   "1.143.17232",
+   "1.143.17183"
+  ],
+  "file_1.143.17183": "VSCodiumUserSetup-x64-1.143.17183.exe",
+  "install_dir": "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\VSCodium",
+  "file_1.143.17232": "VSCodiumUserSetup-x64-1.143.17232.exe",
+  "exe": "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\VSCodium\\VSCodium.exe",
+  "path_stability": {
+   "checked": "installed 1.143.17183 then 1.143.17232 with the vendor installer",
+   "previous_exe": "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\VSCodium\\VSCodium.exe",
+   "current_exe": "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\VSCodium\\VSCodium.exe",
+   "same_path": true,
+   "new_folders_after_update": []
+  },
+  "runs_as_node": {
+   "electron": "43.7.7",
+   "node": "24.21.0"
+  }
+ },
+ "windsurf": {
+  "versions": [
+   "3.17.16 (VS Code 1.141.2)"
+  ],
+  "file_3.17.16 (VS Code 1.141.2)": "DevinUserSetup-x64-3.17.16.exe",
+  "install_dir": "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\Devin",
+  "exe": "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\Devin\\Devin.exe",
+  "path_stability": {
+   "checked": "not determined",
+   "why": "the update API serves only the latest build and no version list was found"
+  },
+  "runs_as_node": {
+   "electron": "43.8.8",
+   "node": "24.22.1"
+  }
+ },
+ "cursor": {
+  "versions": [
+   "latest"
+  ],
+  "file_latest": "GrokBuildUserSetup-x64-3.34.14.exe",
+  "install_dir": "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\cursor",
+  "exe": "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\cursor\\Cursor.exe",
+  "path_stability": {
+   "checked": "not determined",
+   "why": "the update API serves only the latest build and no version list was found"
+  },
+  "runs_as_node": {
+   "electron": "43.8.9",
+   "node": "24.22.1"
+  }
+ }
+}

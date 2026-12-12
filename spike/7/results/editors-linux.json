@@ -1,0 +1,18 @@
+{
+ "vscode": {
+  "versions": [
+   "1.150.0",
+   "1.149.1"
+  ],
+  "file_1.150.0": "code-stable-x64-1796795888.tar.gz",
+  "exe": "/home/runner/work/_temp/editors/vscode/current/VSCode-linux-x64/code",
+  "path_stability": {
+   "checked": "not determined",
+   "why": "the tar.gz has no installer; the .deb path (/usr/share/code/code) was not installed here"
+  },
+  "runs_as_node": {
+   "electron": "43.8.13",
+   "node": "24.22.3"
+  }
+ }
+}

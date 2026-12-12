@@ -1,0 +1,745 @@
+Z Current runner version: '2.338.2'
+ ##[group]Runner Image Provisioner
+ Hosted Compute Agent
+ Version: 20261207.648
+ Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+ Build Date: 2026-12-07T12:11:09Z
+ Worker ID: {c9249f87-ffd2-4904-856b-d0b67f168819}
+ Region: eastus2
+ Cloud: Azure
+ ##[endgroup]
+ ##[group]Operating System
+ Microsoft Windows Server 2025
+ 10.0.26100
+ Datacenter
+ ##[endgroup]
+ ##[group]Runner Image
+ Image: windows-2025-vs2026
+ Version: 20261207.335.1
+ Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261207.335/images/windows/Windows2025-VS2026-Readme.md
+ Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261207.335
+ ##[endgroup]
+ ##[group]GITHUB_TOKEN Permissions
+ Contents: read
+ Metadata: read
+ ##[endgroup]
+ Secret source: Actions
+ Cache mode: write
+ Prepare workflow directory
+ Prepare all required actions
+ Getting action download info
+ Download action repository 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+ Download action repository 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce' (SHA:8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce)
+ Download action repository 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' (SHA:cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+ Complete job name: windows
+ ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+ with:
+   repository: WhoPrompted/extension
+   token: ***
+   ssh-strict: true
+   ssh-user: git
+   persist-credentials: true
+   clean: true
+   sparse-checkout-cone-mode: true
+   fetch-depth: 1
+   fetch-tags: false
+   show-progress: true
+   lfs: false
+   submodules: false
+   set-safe-directory: true
+   allow-unsafe-pr-checkout: false
+ env:
+   GITHUB_TOKEN: ***
+ ##[endgroup]
+ Syncing repository: WhoPrompted/extension
+ ##[group]Getting Git version info
+ Working directory is 'D:\a\extension\extension'
+ [command]"C:\Program Files\Git\bin\git.exe" version
+ git version 2.56.1.windows.2
+ ##[endgroup]
+ Temporarily overriding HOME='D:\a\_temp\fdfa7a63-1958-4ae9-9fd6-5620f14a9418' before making global git config changes
+ Adding repository directory to the temporary git global config as a safe directory
+ [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\extension\extension
+ Deleting the contents of 'D:\a\extension\extension'
+ ##[group]Determining repository object format
+ ##[endgroup]
+ ##[group]Initializing the repository
+ [command]"C:\Program Files\Git\bin\git.exe" init D:\a\extension\extension
+ Initialized empty Git repository in D:/a/extension/extension/.git/
+ [command]"C:\Program Files\Git\bin\git.exe" remote add origin https://github.com/WhoPrompted/extension
+ ##[endgroup]
+ ##[group]Disabling automatic garbage collection
+ [command]"C:\Program Files\Git\bin\git.exe" config --local gc.auto 0
+ ##[endgroup]
+ ##[group]Setting up auth
+ Removing SSH command configuration
+ [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+ [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+ Removing HTTP extra header
+ [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+ [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+ Removing includeIf entries pointing to credentials config files
+ [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+ [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+ [command]"C:\Program Files\Git\bin\git.exe" config --file D:\a\_temp\git-credentials-1721adf3-1797-4451-a5e9-948ea7449682.config http.https://github.com/.extraheader "AUTHORIZATION: basic ***"
+ [command]"C:\Program Files\Git\bin\git.exe" config --local includeIf.gitdir:D:/a/extension/extension/.git.path D:\a\_temp\git-credentials-1721adf3-1797-4451-a5e9-948ea7449682.config
+ [command]"C:\Program Files\Git\bin\git.exe" config --local includeIf.gitdir:D:/a/extension/extension/.git/worktrees/*.path D:\a\_temp\git-credentials-1721adf3-1797-4451-a5e9-948ea7449682.config
+ [command]"C:\Program Files\Git\bin\git.exe" config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-1721adf3-1797-4451-a5e9-948ea7449682.config
+ [command]"C:\Program Files\Git\bin\git.exe" config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-1721adf3-1797-4451-a5e9-948ea7449682.config
+ ##[endgroup]
+ ##[group]Fetching the repository
+ [command]"C:\Program Files\Git\bin\git.exe" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +9486350593ab8bdb4ddcd0b1564e325c69c8ed23:refs/remotes/origin/spike/7-windows-timing
+ From https://github.com/WhoPrompted/extension
+  * [new ref]         9486350593ab8bdb4ddcd0b1564e325c69c8ed23 -> origin/spike/7-windows-timing
+ [command]"C:\Program Files\Git\bin\git.exe" branch --list --remote origin/spike/7-windows-timing
+   origin/spike/7-windows-timing
+ [command]"C:\Program Files\Git\bin\git.exe" rev-parse refs/remotes/origin/spike/7-windows-timing
+ 9486350593ab8bdb4ddcd0b1564e325c69c8ed23
+ ##[endgroup]
+ ##[group]Determining the checkout info
+ ##[endgroup]
+ [command]"C:\Program Files\Git\bin\git.exe" sparse-checkout disable
+ [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all extensions.worktreeConfig
+ ##[group]Checking out the ref
+ [command]"C:\Program Files\Git\bin\git.exe" checkout --progress --force -B spike/7-windows-timing refs/remotes/origin/spike/7-windows-timing
+ Switched to a new branch 'spike/7-windows-timing'
+ branch 'spike/7-windows-timing' set up to track 'origin/spike/7-windows-timing'.
+ ##[endgroup]
+ [command]"C:\Program Files\Git\bin\git.exe" log -1 --format=%H
+ 9486350593ab8bdb4ddcd0b1564e325c69c8ed23
+ ##[group]Run actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+ with:
+   node-version: 22
+   check-latest: false
+   allow-alpha: false
+   token: ***
+   package-manager-cache: true
+ env:
+   GITHUB_TOKEN: ***
+ ##[endgroup]
+ Found in cache @ C:\hostedtoolcache\windows\node\22.23.5\x64
+ ##[group]Environment details
+ node: v22.23.5
+ npm: 10.9.9
+ yarn: 1.22.22
+ ##[endgroup]
+ ##[group]Run npm ci
+ npm ci
+ npm run build
+ node -p "'harness commit ' + process.env.GITHUB_SHA + ', hook ' + require('./package.json').version"
+ shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+ env:
+   GITHUB_TOKEN: ***
+ ##[endgroup]
+ npm warn deprecated @secretlint/secretlint-rule-preset-recommend@10.2.2: Built into secretlint v14 and later. Remove this package; the rule id still works. https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/preset-recommend.md
+ 
+ added 260 packages, and audited 261 packages in 13s
+ 
+ 75 packages are looking for funding
+   run `npm fund` for details
+ 
+ 3 moderate severity vulnerabilities
+ 
+ To address all issues (including breaking changes), run:
+   npm audit fix --force
+ 
+ Run `npm audit` for details.
+ 
+ > whoprompted@1.0.1 build
+ > node scripts/build.mjs
+ 
+ 
+   dist\hook.js  11.9kb
+ 
+ Done in 12ms
+ 
+   dist\extension.js       56.7kb
+   dist\extension.js.map  117.1kb
+ 
+ Done in 16ms
+ 
+   dist\uninstall.js       9.3kb
+   dist\uninstall.js.map  45.4kb
+ 
+ Done in 17ms
+ harness commit 9486350593ab8bdb4ddcd0b1564e325c69c8ed23, hook 1.0.1
+ ##[group]Run actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+ with:
+   node-version: 18
+   check-latest: false
+   allow-alpha: false
+   token: ***
+   package-manager-cache: true
+ env:
+   GITHUB_TOKEN: ***
+ ##[endgroup]
+ Attempting to download 18...
+ Acquiring 18.20.8 - x64 from https://github.com/actions/node-versions/releases/download/18.20.8-14110393767/node-18.20.8-win32-x64.7z
+ Extracting ...
+ Adding to the cache ...
+ ##[group]Environment details
+ node: v18.20.8
+ npm: 10.8.2
+ yarn: 1.22.22
+ ##[endgroup]
+ ##[group]Run echo "NODE18=$(node -p process.execPath)" >> "$GITHUB_ENV" && node -v
+ echo "NODE18=$(node -p process.execPath)" >> "$GITHUB_ENV" && node -v
+ shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+ env:
+   GITHUB_TOKEN: ***
+ ##[endgroup]
+ v18.20.8
+ ##[group]Run actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+ with:
+   node-version: lts/*
+   check-latest: false
+   allow-alpha: false
+   token: ***
+   package-manager-cache: true
+ env:
+   GITHUB_TOKEN: ***
+   NODE18: C:\hostedtoolcache\windows\node\18.20.8\x64\node.exe
+ ##[endgroup]
+ Attempt to resolve LTS alias from manifest...
+ Attempting to download 26...
+ Acquiring 26.15.0 - x64 from https://github.com/actions/node-versions/releases/download/26.15.0-48338673724/node-26.15.0-win32-x64.7z
+ Extracting ...
+ Adding to the cache ...
+ ##[group]Environment details
+ node: v26.15.0
+ npm: 11.21.3
+ yarn: 1.22.22
+ ##[endgroup]
+ ##[group]Run echo "NODE_LTS=$(node -p process.execPath)" >> "$GITHUB_ENV" && node -v
+ echo "NODE_LTS=$(node -p process.execPath)" >> "$GITHUB_ENV" && node -v
+ shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+ env:
+   GITHUB_TOKEN: ***
+   NODE18: C:\hostedtoolcache\windows\node\18.20.8\x64\node.exe
+ ##[endgroup]
+ v26.15.0
+ ##[group]Run "ImageOS=$env:ImageOS ImageVersion=$env:ImageVersion"
+ "ImageOS=$env:ImageOS ImageVersion=$env:ImageVersion"
+ Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' | Select-Object ProductName, DisplayVersion, CurrentBuild, UBR | Format-List
+ Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors | Format-List
+ (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory
+ git --version; & 'C:\Program Files\Git\bin\bash.exe' --version | Select-Object -First 1
+ pwsh -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
+ powershell -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
+ shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+ env:
+   GITHUB_TOKEN: ***
+   NODE18: C:\hostedtoolcache\windows\node\18.20.8\x64\node.exe
+   NODE_LTS: C:\hostedtoolcache\windows\node\26.15.0\x64\node.exe
+ ##[endgroup]
+ ImageOS=win25-vs2026 ImageVersion=20261207.335.1
+ 
+ ProductName    : Windows Server 2025 Datacenter
+ DisplayVersion : 24H2
+ CurrentBuild   : 26100
+ UBR            : 33828
+ 
+ 
+ Name                      : AMD EPYC 9V74 80-Core Processor                
+ NumberOfCores             : 2
+ NumberOfLogicalProcessors : 4
+ 
+ 17174360064
+ git version 2.56.1.windows.2
+ GNU bash, version 5.3.20(1)-release (x86_64-pc-cygwin)
+ 7.6.10
+ 5.1.26100.33822
+ ##[group]Run node spike/7/editors.mjs "$RUNNER_TEMP/editors"
+ node spike/7/editors.mjs "$RUNNER_TEMP/editors"
+ shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+ env:
+   GITHUB_TOKEN: ***
+   NODE18: C:\hostedtoolcache\windows\node\18.20.8\x64\node.exe
+   NODE_LTS: C:\hostedtoolcache\windows\node\26.15.0\x64\node.exe
+ ##[endgroup]
+ vscode {"versions":["1.150.0","1.149.1"],"file_1.149.1":"VSCodeUserSetup-x64-1.149.1.exe","install_dir":"C:\\Users\\runneradmin\\AppData\\Local\\Programs\\Microsoft VS Code","file_1.150.0":"VSCodeUserSetup-x64-1.150.0.exe","exe":"C:\\Users\\runneradmin\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe","path_stability":{"checked":"installed 1.149.1 then 1.150.0 with the vendor installer","previous_exe":"C:\\Users\\runneradmin\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe","current_exe":"C:\\Users\\runneradmin\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe","same_path":true,"new_folders_after_update":[]},"runs_as_node":{"electron":"43.8.13","node":"24.22.3"}}
+ vscodium {"versions":["1.143.17232","1.143.17183"],"file_1.143.17183":"VSCodiumUserSetup-x64-1.143.17183.exe","install_dir":"C:\\Users\\runneradmin\\AppData\\Local\\Programs\\VSCodium","file_1.143.17232":"VSCodiumUserSetup-x64-1.143.17232.exe","exe":"C:\\Users\\runneradmin\\AppData\\Local\\Programs\\VSCodium\\VSCodium.exe","path_stability":{"checked":"installed 1.143.17183 then 1.143.17232 with the vendor installer","previous_exe":"C:\\Users\\runneradmin\\AppData\\Local\\Programs\\VSCodium\\VSCodium.exe","current_exe":"C:\\Users\\runneradmin\\AppData\\Local\\Programs\\VSCodium\\VSCodium.exe","same_path":true,"new_folders_after_update":[]},"runs_as_node":{"electron":"43.7.7","node":"24.21.0"}}
+ windsurf {"versions":["3.17.16 (VS Code 1.141.2)"],"file_3.17.16 (VS Code 1.141.2)":"DevinUserSetup-x64-3.17.16.exe","install_dir":"C:\\Users\\runneradmin\\AppData\\Local\\Programs\\Devin","exe":"C:\\Users\\runneradmin\\AppData\\Local\\Programs\\Devin\\Devin.exe","path_stability":{"checked":"not determined","why":"the update API serves only the latest build and no version list was found"},"runs_as_node":{"electron":"43.8.8","node":"24.22.1"}}
+ cursor {"versions":["latest"],"file_latest":"GrokBuildUserSetup-x64-3.34.14.exe","install_dir":"C:\\Users\\runneradmin\\AppData\\Local\\Programs\\cursor","exe":"C:\\Users\\runneradmin\\AppData\\Local\\Programs\\cursor\\Cursor.exe","path_stability":{"checked":"not determined","why":"the update API serves only the latest build and no version list was found"},"runs_as_node":{"electron":"43.8.9","node":"24.22.1"}}
+ ##[group]Run ./spike/7/av.ps1 -Mode snapshot -Label shipped
+ ./spike/7/av.ps1 -Mode snapshot -Label shipped
+ shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+ env:
+   GITHUB_TOKEN: ***
+   NODE18: C:\hostedtoolcache\windows\node\18.20.8\x64\node.exe
+   NODE_LTS: C:\hostedtoolcache\windows\node\26.15.0\x64\node.exe
+ ##[endgroup]
+ === Defender state: shipped
+ --- services and driver
+ 
+ Name       Status StartType
+ ----       ------ ---------
+ Sense     Stopped    Manual
+ WdFilter  Running      Boot
+ WdNisSvc  Stopped    Manual
+ WinDefend Running Automatic
+ 
+ 
+ WdFilter                                4       328010         0
+ HKLM:\SOFTWARE\Microsoft\Windows Defender
+ ProductAppDataPath                   : C:\ProgramData\Microsoft\Windows Defender
+ ProductLocalizedName                 : @C:\Program Files\Windows Defender\EppManifest.dll,-1000
+ ProductType                          : 2
+ HybridModeEnabled                    : 0
+ VerifiedAndReputableTrustModeEnabled : 0
+ InstallLocation                      : C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.26100.4-0\
+ ManagedDefenderProductType           : 0
+ OOBEInstallTime                      : {75, 6, 144, 71…}
+ SAC_ClientWaitForRpc                 : 0
+ UUPFlags                             : 0
+ ProductStatus                        : 0
+ TrustedImageIdentifier               : 937d4a86-509c-4c96-8fc5-c1430a093c4b
+ DisableAntiSpyware                   : 0
+ DisableAntiVirus                     : 0
+ PUAProtection                        : 0
+ ServiceStartStates                   : 1
+ InstallTime                          : {8, 95, 191, 53…}
+ IsServiceRunning                     : 1
+ --- Get-MpComputerStatus
+ 
+ AMServiceEnabled              : True
+ AntivirusEnabled              : True
+ AMRunningMode                 : Normal
+ RealTimeProtectionEnabled     : False
+ OnAccessProtectionEnabled     : False
+ IoavProtectionEnabled         : False
+ BehaviorMonitorEnabled        : False
+ NISEnabled                    : False
+ IsTamperProtected             : False
+ AntivirusSignatureVersion     : 1.463.657.0
+ AntivirusSignatureLastUpdated : 12/7/2026 5:33:21 PM
+ AMProductVersion              : 4.18.26100.4
+ AMEngineVersion               : 1.1.26100.4
+ 
+ 
+ --- Get-MpPreference
+ 
+ DisableRealtimeMonitoring : True
+ DisableScriptScanning     : True
+ DisableBehaviorMonitoring : True
+ DisableIOAVProtection     : True
+ DisableBlockAtFirstSeen   : True
+ DisableArchiveScanning    : True
+ PUAProtection             : 0
+ MAPSReporting             : 0
+ ExclusionPath             : {C:\, D:\}
+ ExclusionProcess          : 
+ ExclusionExtension        : 
+ 
+ 
+ ##[group]Run node spike/7/bench.mjs --state shipped --nodes "18=$NODE18,lts=$NODE_LTS" --editors "$RUNNER_TEMP/editors/editors.json" --out out/results-win-shipped.json
+ node spike/7/bench.mjs --state shipped --nodes "18=$NODE18,lts=$NODE_LTS" --editors "$RUNNER_TEMP/editors/editors.json" --out out/results-win-shipped.json
+ shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+ env:
+   GITHUB_TOKEN: ***
+   NODE18: C:\hostedtoolcache\windows\node\18.20.8\x64\node.exe
+   NODE_LTS: C:\hostedtoolcache\windows\node\26.15.0\x64\node.exe
+ ##[endgroup]
+ state=shipped runs=100 platform=win32 shells=gitbash,gitbash-guarded,powershell5,pwsh7 nodes={"18":"C:\\hostedtoolcache\\windows\\node\\18.20.8\\x64\\node.exe","lts":"C:\\hostedtoolcache\\windows\\node\\26.15.0\\x64\\node.exe"}
+ floor/hostname.exe                             med    15.9  p95    18.5  max    20.3  <50ms 100/100  PASS  codes {"0":100}  OUTPUT 100
+ shell-noop/gitbash                             med    34.4  p95    37.4  max    41.8  <50ms 100/100  PASS  codes {"0":100}
+ shell-noop/powershell5                         med   139.6  p95     146  max   149.8  <50ms 0/100  fail  codes {"0":100}
+ shell-noop/pwsh7                               med   219.3  p95   229.6  max   253.5  <50ms 0/100  fail  codes {"0":100}
+ node-empty/18                                  med      47  p95    49.4  max    51.9  <50ms 98/100  PASS  codes {"0":100}
+ node-empty/lts                                 med    44.8  p95      49  max    50.2  <50ms 99/100  PASS  codes {"0":100}
+ exec-form/node18/edit300                       med    63.2  p95    67.2  max      70  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/gitbash/node18/edit300                    med    90.3  p95    94.2  max   106.4  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/gitbash-guarded/node18/edit300            med    99.5  p95     103  max   113.9  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/powershell5/node18/edit300                med   198.9  p95   205.2  max   213.1  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/pwsh7/node18/edit300                      med   278.7  p95     286  max   301.8  <50ms 0/100  fail  codes {"0":100}  records 100
+ exec-form/node18/write5000                     med    88.1  p95    98.4  max   105.3  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/gitbash/node18/write5000                  med     115  p95   119.4  max   120.7  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/gitbash-guarded/node18/write5000          med   124.1  p95   129.3  max   131.4  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/powershell5/node18/write5000              med   224.1  p95     231  max   244.1  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/pwsh7/node18/write5000                    med   305.8  p95   313.8  max   331.4  <50ms 0/100  fail  codes {"0":100}  records 100
+ exec-form/nodelts/edit300                      med    48.9  p95    52.4  max    57.5  <50ms 79/100  fail  codes {"0":100}  records 100
+ full/gitbash/nodelts/edit300                   med    76.6  p95    80.8  max    83.2  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/gitbash-guarded/nodelts/edit300           med    86.3  p95    90.4  max    93.3  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/powershell5/nodelts/edit300               med   187.8  p95   200.1  max   224.8  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/pwsh7/nodelts/edit300                     med   297.8  p95   316.5  max   323.6  <50ms 0/100  fail  codes {"0":100}  records 100
+ exec-form/nodelts/write5000                    med      73  p95   101.9  max   175.3  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/gitbash/nodelts/write5000                 med     112  p95   126.5  max   137.2  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/gitbash-guarded/nodelts/write5000         med   116.5  p95   130.7  max   153.9  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/powershell5/nodelts/write5000             med   212.4  p95   301.3  max   403.4  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/pwsh7/nodelts/write5000                   med   286.4  p95   294.7  max   307.1  <50ms 0/100  fail  codes {"0":100}  records 100
+ no-Node PATH check: node is not found on C:\Windows\System32;C:\Windows
+ editor/vscode/edit300                          med    45.6  p95    50.6  max    54.5  <50ms 93/100  fail  codes {"0":100}  records 100
+ editor/vscode/write5000                        med      62  p95    64.6  max    66.5  <50ms 0/100  fail  codes {"0":100}  records 100
+ editor/vscodium/edit300                        med    44.7  p95    47.1  max      50  <50ms 99/100  PASS  codes {"0":100}  records 100
+ editor/vscodium/write5000                      med    61.7  p95    65.1  max    67.9  <50ms 0/100  fail  codes {"0":100}  records 100
+ editor/windsurf/edit300                        med    45.5  p95      48  max    54.5  <50ms 96/100  PASS  codes {"0":100}  records 100
+ editor/windsurf/write5000                      med    66.5  p95    74.2  max    79.1  <50ms 0/100  fail  codes {"0":100}  records 100
+ editor/cursor/edit300                          med    46.6  p95    54.3  max    58.8  <50ms 73/100  fail  codes {"0":100}  records 100
+ editor/cursor/write5000                        med      62  p95    65.8  max    69.7  <50ms 0/100  fail  codes {"0":100}  records 100
+ ##[group]Run ./spike/7/av.ps1 -Mode enable
+ ./spike/7/av.ps1 -Mode enable
+ ./spike/7/av.ps1 -Mode snapshot -Label av-on
+ shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+ env:
+   GITHUB_TOKEN: ***
+   NODE18: C:\hostedtoolcache\windows\node\18.20.8\x64\node.exe
+   NODE_LTS: C:\hostedtoolcache\windows\node\26.15.0\x64\node.exe
+ ##[endgroup]
+ --- turning protection back on and removing the C:\ and D:\ exclusions
+ Set-Service: D:\a\extension\extension\spike\7\av.ps1:6
+ Line |
+    6 |    try { Set-Service WinDefend -StartupType Automatic; Start-Service W …
+      |          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+      | Service 'Microsoft Defender Antivirus Service (WinDefend)' cannot be configured due to the following error:
+      | Access is denied.
+ ATP policy key: 
+ ForceDefenderPassiveMode : 1
+ PSPath                   : Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows Advanced Threat Protection
+ PSParentPath             : Microsoft.PowerShell.Core\Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft
+ PSChildName              : Windows Advanced Threat Protection
+ PSDrive                  : HKLM
+ PSProvider               : Microsoft.PowerShell.Core\Registry
+ 
+ 
+ signatures updated
+ === Defender state: enable
+ --- services and driver
+ 
+ Name       Status StartType
+ ----       ------ ---------
+ Sense     Stopped    Manual
+ WdFilter  Running      Boot
+ WdNisSvc  Running    Manual
+ WinDefend Running Automatic
+ 
+ 
+ WdFilter                                4       328010         0
+ HKLM:\SOFTWARE\Microsoft\Windows Defender
+ ProductAppDataPath                   : C:\ProgramData\Microsoft\Windows Defender
+ ProductLocalizedName                 : @C:\Program Files\Windows Defender\EppManifest.dll,-1000
+ ProductType                          : 2
+ HybridModeEnabled                    : 0
+ VerifiedAndReputableTrustModeEnabled : 0
+ InstallLocation                      : C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.26100.4-0\
+ ManagedDefenderProductType           : 0
+ OOBEInstallTime                      : {75, 6, 144, 71…}
+ SAC_ClientWaitForRpc                 : 0
+ UUPFlags                             : 0
+ ProductStatus                        : 0
+ TrustedImageIdentifier               : 937d4a86-509c-4c96-8fc5-c1430a093c4b
+ DisableAntiSpyware                   : 0
+ DisableAntiVirus                     : 0
+ PUAProtection                        : 0
+ InstallTime                          : {8, 95, 191, 53…}
+ IsServiceRunning                     : 1
+ --- Get-MpComputerStatus
+ 
+ AMServiceEnabled              : True
+ AntivirusEnabled              : True
+ AMRunningMode                 : Normal
+ RealTimeProtectionEnabled     : True
+ OnAccessProtectionEnabled     : True
+ IoavProtectionEnabled         : True
+ BehaviorMonitorEnabled        : True
+ NISEnabled                    : True
+ IsTamperProtected             : False
+ AntivirusSignatureVersion     : 1.465.58.0
+ AntivirusSignatureLastUpdated : 12/12/2026 2:23:27 AM
+ AMProductVersion              : 4.18.26100.4
+ AMEngineVersion               : 1.1.26110.6
+ 
+ 
+ --- Get-MpPreference
+ 
+ DisableRealtimeMonitoring : False
+ DisableScriptScanning     : False
+ DisableBehaviorMonitoring : False
+ DisableIOAVProtection     : False
+ DisableBlockAtFirstSeen   : False
+ DisableArchiveScanning    : False
+ PUAProtection             : 0
+ MAPSReporting             : 0
+ ExclusionPath             : 
+ ExclusionProcess          : 
+ ExclusionExtension        : 
+ 
+ 
+ === Defender state: av-on
+ --- services and driver
+ 
+ Name       Status StartType
+ ----       ------ ---------
+ Sense     Stopped    Manual
+ WdFilter  Running      Boot
+ WdNisSvc  Running    Manual
+ WinDefend Running Automatic
+ 
+ 
+ WdFilter                                4       328010         0
+ HKLM:\SOFTWARE\Microsoft\Windows Defender
+ ProductAppDataPath                   : C:\ProgramData\Microsoft\Windows Defender
+ ProductLocalizedName                 : @C:\Program Files\Windows Defender\EppManifest.dll,-1000
+ ProductType                          : 2
+ HybridModeEnabled                    : 0
+ VerifiedAndReputableTrustModeEnabled : 0
+ InstallLocation                      : C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.26100.4-0\
+ ManagedDefenderProductType           : 0
+ OOBEInstallTime                      : {75, 6, 144, 71…}
+ SAC_ClientWaitForRpc                 : 0
+ UUPFlags                             : 0
+ ProductStatus                        : 0
+ TrustedImageIdentifier               : 937d4a86-509c-4c96-8fc5-c1430a093c4b
+ DisableAntiSpyware                   : 0
+ DisableAntiVirus                     : 0
+ PUAProtection                        : 0
+ InstallTime                          : {8, 95, 191, 53…}
+ IsServiceRunning                     : 1
+ --- Get-MpComputerStatus
+ 
+ AMServiceEnabled              : True
+ AntivirusEnabled              : True
+ AMRunningMode                 : Normal
+ RealTimeProtectionEnabled     : True
+ OnAccessProtectionEnabled     : True
+ IoavProtectionEnabled         : True
+ BehaviorMonitorEnabled        : True
+ NISEnabled                    : True
+ IsTamperProtected             : False
+ AntivirusSignatureVersion     : 1.465.58.0
+ AntivirusSignatureLastUpdated : 12/12/2026 2:23:27 AM
+ AMProductVersion              : 4.18.26100.4
+ AMEngineVersion               : 1.1.26110.6
+ 
+ 
+ --- Get-MpPreference
+ 
+ DisableRealtimeMonitoring : False
+ DisableScriptScanning     : False
+ DisableBehaviorMonitoring : False
+ DisableIOAVProtection     : False
+ DisableBlockAtFirstSeen   : False
+ DisableArchiveScanning    : False
+ PUAProtection             : 0
+ MAPSReporting             : 0
+ ExclusionPath             : 
+ ExclusionProcess          : 
+ ExclusionExtension        : 
+ 
+ 
+ ##[group]Run node spike/7/bench.mjs --state av-on --nodes "18=$NODE18,lts=$NODE_LTS" --editors "$RUNNER_TEMP/editors/editors.json" --out out/results-win-av-on.json
+ node spike/7/bench.mjs --state av-on --nodes "18=$NODE18,lts=$NODE_LTS" --editors "$RUNNER_TEMP/editors/editors.json" --out out/results-win-av-on.json
+ shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+ env:
+   GITHUB_TOKEN: ***
+   NODE18: C:\hostedtoolcache\windows\node\18.20.8\x64\node.exe
+   NODE_LTS: C:\hostedtoolcache\windows\node\26.15.0\x64\node.exe
+ ##[endgroup]
+ state=av-on runs=100 platform=win32 shells=gitbash,gitbash-guarded,powershell5,pwsh7 nodes={"18":"C:\\hostedtoolcache\\windows\\node\\18.20.8\\x64\\node.exe","lts":"C:\\hostedtoolcache\\windows\\node\\26.15.0\\x64\\node.exe"}
+ floor/hostname.exe                             med    24.9  p95    27.1  max   227.4  <50ms 99/100  PASS  codes {"0":100}  OUTPUT 100
+ shell-noop/gitbash                             med    49.6  p95    52.9  max    56.6  <50ms 60/100  fail  codes {"0":100}
+ shell-noop/powershell5                         med   162.3  p95     170  max   508.4  <50ms 0/100  fail  codes {"0":100}
+ shell-noop/pwsh7                               med   254.7  p95   277.7  max  1236.4  <50ms 0/100  fail  codes {"0":100}
+ node-empty/18                                  med    57.7  p95    61.2  max   689.4  <50ms 0/100  fail  codes {"0":100}
+ node-empty/lts                                 med      53  p95    57.7  max    89.1  <50ms 0/100  fail  codes {"0":100}
+ exec-form/node18/edit300                       med      75  p95    83.3  max   121.4  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/gitbash/node18/edit300                    med   114.3  p95   120.7  max   135.3  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/gitbash-guarded/node18/edit300            med   128.7  p95   135.9  max   154.9  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/powershell5/node18/edit300                med   230.2  p95   239.4  max   269.1  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/pwsh7/node18/edit300                      med   324.2  p95   414.7  max   521.6  <50ms 0/100  fail  codes {"0":100}  records 100
+ exec-form/node18/write5000                     med    99.5  p95   104.8  max   121.8  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/gitbash/node18/write5000                  med   139.1  p95   147.3  max   159.4  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/gitbash-guarded/node18/write5000          med   155.2  p95   210.3  max   229.7  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/powershell5/node18/write5000              med   256.9  p95   280.2  max     310  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/pwsh7/node18/write5000                    med   347.7  p95   366.4  max   399.2  <50ms 0/100  fail  codes {"0":100}  records 100
+ exec-form/nodelts/edit300                      med    60.8  p95    64.8  max    78.1  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/gitbash/nodelts/edit300                   med   101.6  p95   107.6  max   121.7  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/gitbash-guarded/nodelts/edit300           med   115.5  p95   121.2  max   139.7  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/powershell5/nodelts/edit300               med     217  p95   226.6  max   315.4  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/pwsh7/nodelts/edit300                     med     311  p95     328  max   357.3  <50ms 0/100  fail  codes {"0":100}  records 100
+ exec-form/nodelts/write5000                    med    81.1  p95    85.3  max   102.7  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/gitbash/nodelts/write5000                 med   120.6  p95   126.7  max   182.6  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/gitbash-guarded/nodelts/write5000         med   134.6  p95   141.4  max   160.8  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/powershell5/nodelts/write5000             med   237.7  p95   246.3  max   356.3  <50ms 0/100  fail  codes {"0":100}  records 100
+ full/pwsh7/nodelts/write5000                   med   330.8  p95   356.1  max   403.9  <50ms 0/100  fail  codes {"0":100}  records 100
+ no-Node PATH check: node is not found on C:\Windows\System32;C:\Windows
+ editor/vscode/edit300                          med    53.6  p95      57  max   338.8  <50ms 0/100  fail  codes {"0":100}  records 100
+ editor/vscode/write5000                        med    70.2  p95    76.5  max    88.6  <50ms 0/100  fail  codes {"0":100}  records 100
+ editor/vscodium/edit300                        med    55.7  p95      64  max   122.2  <50ms 0/100  fail  codes {"0":100}  records 100
+ editor/vscodium/write5000                      med    72.9  p95      83  max   108.3  <50ms 0/100  fail  codes {"0":100}  records 100
+ editor/windsurf/edit300                        med    53.6  p95    56.9  max   120.9  <50ms 0/100  fail  codes {"0":100}  records 100
+ editor/windsurf/write5000                      med    69.3  p95    75.4  max    87.6  <50ms 0/100  fail  codes {"0":100}  records 100
+ editor/cursor/edit300                          med    54.4  p95    62.4  max   121.2  <50ms 1/100  fail  codes {"0":100}  records 100
+ editor/cursor/write5000                        med    76.2  p95    82.7  max   125.2  <50ms 0/100  fail  codes {"0":100}  records 100
+ ##[group]Run ./spike/7/av.ps1 -Mode history
+ ./spike/7/av.ps1 -Mode history
+ ./spike/7/av.ps1 -Mode eicar
+ ./spike/7/av.ps1 -Mode history
+ shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+ env:
+   GITHUB_TOKEN: ***
+   NODE18: C:\hostedtoolcache\windows\node\18.20.8\x64\node.exe
+   NODE_LTS: C:\hostedtoolcache\windows\node\26.15.0\x64\node.exe
+ ##[endgroup]
+ --- Get-MpThreatDetection
+ 
+ --- Get-MpThreat
+ 
+ --- Defender operational log, detections (event 1116/1117)
+ 
+ EICAR file still present and readable: False
+ --- Get-MpThreatDetection
+ 
+ PSComputerName                 : localhost
+ RunspaceId                     : db4758c6-693b-4adb-870c-878dbae3a678
+ PSShowComputerName             : False
+ ActionSuccess                  : True
+ AdditionalActionsBitMask       : 0
+ AMProductVersion               : 4.18.26100.4
+ CleaningActionID               : 9
+ CurrentThreatExecutionStatusID : 1
+ DetectionID                    : {8A58FF8E-1808-408C-9911-54712D32F2AE}
+ DetectionSourceTypeID          : 3
+ DomainUser                     : runnervm97w80\runneradmin
+ InitialDetectionTime           : 12/12/2026 11:00:56 AM
+ LastThreatStatusChangeTime     : 12/12/2026 11:00:56 AM
+ ProcessName                    : C:\Program Files\PowerShell\7\pwsh.exe
+ RemediationTime                : 
+ Resources                      : {file:_D:\a\_temp\eicar-spike7.txt}
+ ThreatID                       : 2147519003
+ ThreatStatusErrorCode          : 0
+ ThreatStatusID                 : 1
+ CimClass                       : ROOT/Microsoft/Windows/Defender:MSFT_MpThreatDetection
+ CimInstanceProperties          : {ActionSuccess, AdditionalActionsBitMask, AMProductVersion, CleaningActionID…}
+ CimSystemProperties            : Microsoft.Management.Infrastructure.CimSystemProperties
+ 
+ PSComputerName                 : localhost
+ RunspaceId                     : db4758c6-693b-4adb-870c-878dbae3a678
+ PSShowComputerName             : False
+ ActionSuccess                  : True
+ AdditionalActionsBitMask       : 0
+ AMProductVersion               : 4.18.26100.4
+ CleaningActionID               : 9
+ CurrentThreatExecutionStatusID : 1
+ DetectionID                    : {CE26F12C-1499-4347-A60F-ED9FB9E514DA}
+ DetectionSourceTypeID          : 3
+ DomainUser                     : runnervm97w80\runneradmin
+ InitialDetectionTime           : 12/12/2026 11:00:46 AM
+ LastThreatStatusChangeTime     : 12/12/2026 11:00:46 AM
+ ProcessName                    : C:\Program Files\PowerShell\7\pwsh.exe
+ RemediationTime                : 
+ Resources                      : {file:_D:\a\_temp\eicar-spike7.txt}
+ ThreatID                       : 2147519003
+ ThreatStatusErrorCode          : 0
+ ThreatStatusID                 : 1
+ CimClass                       : ROOT/Microsoft/Windows/Defender:MSFT_MpThreatDetection
+ CimInstanceProperties          : {ActionSuccess, AdditionalActionsBitMask, AMProductVersion, CleaningActionID…}
+ CimSystemProperties            : Microsoft.Management.Infrastructure.CimSystemProperties
+ 
+ 
+ --- Get-MpThreat
+ 
+ PSComputerName        : localhost
+ RunspaceId            : db4758c6-693b-4adb-870c-878dbae3a678
+ PSShowComputerName    : False
+ CategoryID            : 42
+ DidThreatExecute      : False
+ IsActive              : True
+ Resources             : 
+ RollupStatus          : 1
+ SchemaVersion         : 1.0.0.0
+ SeverityID            : 5
+ ThreatID              : 2147519003
+ ThreatName            : Virus:DOS/EICAR_Test_File
+ TypeID                : 0
+ CimClass              : ROOT/Microsoft/Windows/Defender:MSFT_MpThreat
+ CimInstanceProperties : {CategoryID, DidThreatExecute, IsActive, Resources…}
+ CimSystemProperties   : Microsoft.Management.Infrastructure.CimSystemProperties
+ 
+ 
+ --- Defender operational log, detections (event 1116/1117)
+ 
+ TimeCreated : 12/12/2026 11:00:46 AM
+ Id          : 1116
+ Message     : Microsoft Defender Antivirus has detected malware or other potentially unwanted software.
+                For more information please see the following:
+               https://go.microsoft.com/fwlink/?linkid=37020&name=Virus:DOS/EICAR_Test_File&threatid=2147519003&enterprise=0
+                	Name: Virus:DOS/EICAR_Test_File
+                	ID: 2147519003
+                	Severity: Severe
+                	Category: Virus
+                	Path: file:_D:\a\_temp\eicar-spike7.txt
+                	Detection Origin: Local machine
+                	Detection Type: Concrete
+                	Detection Source: Real-Time Protection
+                	User: runnervm97w80\runneradmin
+                	Process Name: C:\Program Files\PowerShell\7\pwsh.exe
+                	Security intelligence Version: AV: 1.465.58.0, AS: 1.465.58.0, NIS: 1.465.58.0
+                	Engine Version: AM: 1.1.26110.6, NIS: 1.1.26110.6
+ 
+ 
+ ##[group]Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+ with:
+   name: spike-7-windows
+   path: out
+son
+
+   if-no-files-found: warn
+   compression-level: 6
+   overwrite: false
+   include-hidden-files: false
+   archive: true
+ env:
+   GITHUB_TOKEN: ***
+   NODE18: C:\hostedtoolcache\windows\node\18.20.8\x64\node.exe
+   NODE_LTS: C:\hostedtoolcache\windows\node\26.15.0\x64\node.exe
+ ##[endgroup]
+ Multiple search paths detected. Calculating the least common ancestor of all paths
+ The least common ancestor is D:\a. This will be the root directory of the artifact
+ With the provided path, there will be 6 files uploaded
+ Artifact name is valid!
+ Root directory input is valid!
+ Uploading artifact: spike-7-windows.zip
+ Beginning upload of artifact content to blob storage
+ Uploaded bytes 20479
+ Finished uploading artifact content to blob storage!
+ SHA256 digest of uploaded artifact is 2d60ab07ca6eeccd35e7e43c1da37c80812be57466ac24d90bbecebda0cb0a1c
+ Finalizing artifact upload
+ Artifact spike-7-windows successfully finalized. Artifact ID 16613029552
+ Artifact spike-7-windows has been successfully uploaded! Final size is 20479 bytes. Artifact ID is 16613029552
+ Artifact download URL: https://github.com/WhoPrompted/extension/actions/runs/48964466362/artifacts/16613029552
+ Post job cleanup.
+ Post job cleanup.
+ Post job cleanup.
+ Post job cleanup.
+ [command]"C:\Program Files\Git\bin\git.exe" version
+ git version 2.56.1.windows.2
+ Temporarily overriding HOME='D:\a\_temp\62c0a5c2-29a3-414b-8b2e-f0a48f6713d9' before making global git config changes
+ Adding repository directory to the temporary git global config as a safe directory
+ [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\extension\extension
+ Removing SSH command configuration
+ [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+ [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+ Removing HTTP extra header
+ [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+ [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+ Removing includeIf entries pointing to credentials config files
+ [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+ includeif.gitdir:D:/a/extension/extension/.git.path
+ includeif.gitdir:D:/a/extension/extension/.git/worktrees/*.path
+ includeif.gitdir:/github/workspace/.git.path
+ includeif.gitdir:/github/workspace/.git/worktrees/*.path
+ [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:D:/a/extension/extension/.git.path
+ D:\a\_temp\git-credentials-1721adf3-1797-4451-a5e9-948ea7449682.config
+ [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:D:/a/extension/extension/.git.path D\:\\a\\_temp\\git\-credentials\-1721adf3\-1797\-4451\-a5e9\-948ea7449682\.config
+ [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:D:/a/extension/extension/.git/worktrees/*.path
+ D:\a\_temp\git-credentials-1721adf3-1797-4451-a5e9-948ea7449682.config
+ [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:D:/a/extension/extension/.git/worktrees/*.path D\:\\a\\_temp\\git\-credentials\-1721adf3\-1797\-4451\-a5e9\-948ea7449682\.config
+ [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:/github/workspace/.git.path
+ /github/runner_temp/git-credentials-1721adf3-1797-4451-a5e9-948ea7449682.config
+ [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-1721adf3\-1797\-4451\-a5e9\-948ea7449682\.config
+ [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+ /github/runner_temp/git-credentials-1721adf3-1797-4451-a5e9-948ea7449682.config
+ [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-1721adf3\-1797\-4451\-a5e9\-948ea7449682\.config
+ [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+ Removing credentials config 'D:\a\_temp\git-credentials-1721adf3-1797-4451-a5e9-948ea7449682.config'
+ Cleaning up orphan processes
