@@ -1,6 +1,7 @@
 // opencode's hook part (ADR 0017, 0028). opencode has no command hook: the plugin bundle (src/hooks/plugin.ts) snapshots each edited
-// file before the edit and gives this part `{ callID, sessionID, model?, files: [{ path, before? }] }` after it. The file as it is now is read here.
-import { readFileSync } from 'node:fs';
+// file before the edit and gives this part `{ callID, sessionID, model?, roots, files: [{ path, before? }] }` after it. The file as it is now is read here.
+import { readFileSync, statSync } from 'node:fs';
+import { safePath } from '../repo';
 import type { Pending } from '../spool';
 import { changedSpans, toLines } from '../lines';
 import type { Draft, HookAgent } from './index';
@@ -10,12 +11,13 @@ export interface OpencodePending extends Pending {
 }
 
 function read(ev: any): Draft[] | undefined {
-  if (typeof ev?.callID !== 'string' || typeof ev.sessionID !== 'string' || !Array.isArray(ev.files)) return;
+  if (typeof ev?.callID !== 'string' || typeof ev.sessionID !== 'string' || !Array.isArray(ev.files) || !Array.isArray(ev.roots)) return;
   const drafts: Draft[] = [];
   for (const f of ev.files) {
-    if (typeof f?.path !== 'string') continue;
+    if (typeof f?.path !== 'string' || !safePath(f.path, ev.roots)) continue; // the same checks as the before-read: inside the project, no UNC or device path
     let after: string[];
     try {
+      if (!statSync(f.path).isFile()) continue;
       after = toLines(readFileSync(f.path, 'utf8'));
     } catch {
       continue; // deleted or unreadable: nothing to attribute
