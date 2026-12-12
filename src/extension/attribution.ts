@@ -12,15 +12,22 @@ export const SESSION_ID = /^[A-Za-z0-9._:-]{1,128}$/;
 // Matching hashes every buffer line per keystroke (about 35 ms at 50,000 lines). Bigger files use the whole-range check (ADR 0006).
 export const MAX_MATCH_LINES = 50_000;
 
+// Entries are used newest first (a stable sort, so on equal times the first in load order wins, as before; ADR 0021).
+// A whole-range check hashes at most this many lines per event; past that the line shows nothing.
+export const MAX_RANGE_LINES_PER_EVENT = 100_000;
+
 // Per document version, so typing re-hashes only the entries under the cursor.
 const verified = new WeakMap<vscode.TextDocument, WeakMap<Entry, { version: number; ok: boolean }>>();
 
-function matches(doc: vscode.TextDocument, e: Entry): boolean {
+// undefined: not enough budget left to check this range.
+function matches(doc: vscode.TextDocument, e: Entry, left: { n: number }): boolean | undefined {
   if (!e.hash?.startsWith('sha256:') || e.end > doc.lineCount) return false;
   let perDoc = verified.get(doc);
   if (!perDoc) verified.set(doc, (perDoc = new WeakMap()));
   const hit = perDoc.get(e);
   if (hit?.version === doc.version) return hit.ok;
+  if (e.end - e.start + 1 > left.n) return undefined;
+  left.n -= e.end - e.start + 1;
   const lines: string[] = [];
   for (let i = e.start - 1; i < e.end; i++) lines.push(doc.lineAt(i).text);
   const ok = hash(lines) === e.hash;
@@ -33,45 +40,85 @@ interface Hit {
   e: Entry;
   k: number;
 }
-const byHash = new WeakMap<Entry[], Map<string, Hit[]>>(); // per index load: a keystroke does not rebuild it
-const matched = new WeakMap<vscode.TextDocument, { version: number; entries: Entry[]; hits: (Hit[] | undefined)[] }>();
+// Hits in entry order, so pos[0] is the newest. In a chain: the hits whose lines so far equal a buffer's strong line and the weak lines after it.
+interface Node {
+  pos: Hit[];
+  kids?: Map<string, Node>; // by the next line's hash, built on first use
+}
+interface Index {
+  byHash: Map<string, Hit[]>;
+  roots: [Map<string, Node>, Map<string, Node>]; // by the strong line's hash, for chains going forward and backward
+  sorted: Entry[]; // the file's entries, newest first
+  whole: Entry[]; // those without line hashes
+}
+const indexes = new WeakMap<Entry[], Index>(); // per index load: a keystroke does not rebuild it
+const matched = new WeakMap<vscode.TextDocument, { version: number; entries: Entry[]; found: (Entry | undefined)[] }>();
 
-function hashIndex(entries: Entry[]): Map<string, Hit[]> {
-  let idx = byHash.get(entries);
+function indexFor(entries: Entry[]): Index {
+  let idx = indexes.get(entries);
   if (!idx) {
-    byHash.set(entries, (idx = new Map()));
-    for (const e of entries)
+    const sorted = [...entries].sort((a, b) => b.ms - a.ms);
+    const byHash = new Map<string, Hit[]>();
+    for (const e of sorted)
       e.lines?.forEach((h, k) => {
-        const l = idx!.get(h);
+        const l = byHash.get(h);
         if (l) l.push({ e, k });
-        else idx!.set(h, [{ e, k }]);
+        else byHash.set(h, [{ e, k }]);
       });
+    indexes.set(entries, (idx = { byHash, roots: [new Map(), new Map()], sorted, whole: sorted.filter((e) => !e.lines) }));
   }
   return idx;
 }
 
-// Per document version, hit lists for every buffer line. A strong line matches anywhere in the file. A weak line
-// ("}", blank) matches only as the next or previous line of a matched line of the same record range, in order.
-function matchLines(doc: vscode.TextDocument, entries: Entry[]): (Hit[] | undefined)[] {
+function root(idx: Index, h: string, d: 1 | -1): Node | undefined {
+  const roots = idx.roots[d === 1 ? 0 : 1];
+  const pos = idx.byHash.get(h);
+  if (pos && !roots.has(h)) roots.set(h, { pos });
+  return roots.get(h);
+}
+
+// The hits of n whose next line, one step in direction d, has hash h.
+function step(n: Node, h: string, d: 1 | -1): Node | undefined {
+  if (!n.kids) {
+    n.kids = new Map();
+    for (const p of n.pos) {
+      const g = p.e.lines![p.k + d];
+      if (g === undefined) continue;
+      const kid = n.kids.get(g);
+      if (kid) kid.pos.push({ e: p.e, k: p.k + d });
+      else n.kids.set(g, { pos: [{ e: p.e, k: p.k + d }] });
+    }
+  }
+  return n.kids.get(h);
+}
+
+// Per document version, the newest entry whose line hash matches each buffer line. A strong line matches anywhere in the file.
+// A weak line ("}", blank) matches only as the next or previous line of a matched line of the same record range, in order (ADR 0008).
+// One walk per direction over the buffer; the work does not grow with the number of entries that match (ADR 0021).
+function matchLines(doc: vscode.TextDocument, entries: Entry[]): (Entry | undefined)[] {
   const done = matched.get(doc);
-  if (done?.version === doc.version && done.entries === entries) return done.hits;
-  const idx = hashIndex(entries);
-  const hits: (Hit[] | undefined)[] = [];
-  if (idx.size) {
+  if (done?.version === doc.version && done.entries === entries) return done.found;
+  const idx = indexFor(entries);
+  const found: (Entry | undefined)[] = [];
+  if (idx.byHash.size) {
     const text = doc.getText().split('\n');
     const h = text.map(lineHash);
-    text.forEach((t, i) => isStrong(t) && (hits[i] = idx.get(h[i])));
-    const extend = (i: number, d: 1 | -1) => {
-      const prev = hits[i - d];
-      if (!prev || isStrong(text[i])) return;
-      const next = (idx.get(h[i]) ?? []).filter((c) => prev.some((p) => p.e === c.e && p.k + d === c.k));
-      if (next.length) hits[i] = [...(hits[i] ?? []), ...next];
-    };
-    for (let i = 1; i < text.length; i++) extend(i, 1);
-    for (let i = text.length - 2; i >= 0; i--) extend(i, -1);
+    text.forEach((t, i) => isStrong(t) && (found[i] = idx.byHash.get(h[i])?.[0].e));
+    for (const d of [1, -1] as const) {
+      let n: Node | undefined;
+      for (let i = d === 1 ? 0 : text.length - 1; i >= 0 && i < text.length; i += d) {
+        if (isStrong(text[i])) n = root(idx, h[i], d);
+        else {
+          n = n && step(n, h[i], d);
+          const e = n?.pos[0].e;
+          // Strictly newer: on a tie the forward answer stays, as it comes first today.
+          if (e && (!found[i] || e.ms > found[i]!.ms)) found[i] = e;
+        }
+      }
+    }
   }
-  matched.set(doc, { version: doc.version, entries, hits });
-  return hits;
+  matched.set(doc, { version: doc.version, entries, found });
+  return found;
 }
 
 // The newest matching entry for the 0-based line, if it is AI-written. Entries without line hashes
@@ -82,9 +129,20 @@ function lookup(store: Store, doc: vscode.TextDocument, line: number): Entry | u
   const rel = relative(repo.root, doc.uri.fsPath).split('\\').join('/');
   const entries = repo.index.get(rel) ?? [];
   const big = doc.lineCount > MAX_MATCH_LINES;
-  const found = (big ? [] : (matchLines(doc, entries)[line] ?? [])).map((c) => c.e);
-  found.push(...entries.filter((e) => (big || !e.lines) && e.start <= line + 1 && line + 1 <= e.end && matches(doc, e)));
-  const hit = found.reduce<Entry | undefined>((a, b) => (!a || b.ms > a.ms ? b : a), undefined);
+  let hit = big ? undefined : matchLines(doc, entries)[line];
+  // Whole ranges, newest first, only those newer than the line answer; the first that verifies wins (ADR 0021).
+  const left = { n: MAX_RANGE_LINES_PER_EVENT };
+  const idx = indexFor(entries);
+  for (const e of big ? idx.sorted : idx.whole) {
+    if (hit && e.ms <= hit.ms) break;
+    if (e.start > line + 1 || line + 1 > e.end) continue;
+    const ok = matches(doc, e, left);
+    if (ok === undefined) return undefined; // a newer range might verify, so show nothing
+    if (ok) {
+      hit = e;
+      break;
+    }
+  }
   return hit?.ai ? hit : undefined;
 }
 
