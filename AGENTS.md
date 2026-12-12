@@ -160,3 +160,4 @@ touches are updated in the same PR · `docs/status.md` is current · the final r
 - 2026-12-11: Tests gate PRs into `main` and every publish; PRs into `dev` keep only the phase's checks (#52).
 - 2026-12-12: Claude runs `/plan`, `/build` and `/review`; the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016).
 - 2026-12-12: The release audit stays `npm audit --omit=dev`; dev-only advisories are fixed through issues, not by widening the gate (#34).
+- 2026-12-12: WIP limit is 3 in `stage:building` for v1.1 (`docs/workflow.md`).

@@ -1,5 +1,5 @@
 // Read model (ADR 0006): one in-memory index per repository from committed packs plus the local spool, kept fresh by file watchers.
-import { readdir, readFile, realpath } from 'node:fs/promises';
+import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import { agentOf, hookAgent } from '../hooks/agents';
@@ -21,6 +21,10 @@ export interface Entry {
 }
 
 const MAX_LINE = 1_000_000; // skip absurd pack lines instead of parsing them
+// Caps on untrusted packs (ADR 0021): a pack over MAX_PACK_BYTES, or not a regular file, is skipped whole; each file keeps its newest ranges.
+const MAX_PACK_BYTES = 16 * 1024 * 1024;
+const MAX_FILE_RANGES = 50_000;
+const MAX_FILE_LINE_HASHES = 500_000;
 const str = (v: unknown) => (typeof v === 'string' ? v.slice(0, 200) : undefined);
 const int = (v: unknown) => (Number.isSafeInteger(v) && (v as number) > 0 ? (v as number) : undefined);
 
@@ -70,6 +74,12 @@ function fromPending(p: any, seen: Set<string>, out: Map<string, Entry[]>) {
   p.ranges.forEach((r: any, i: number) => addRange(out, p.file, e, r, Array.isArray(p.line_hashes) ? p.line_hashes[i] : undefined));
 }
 
+// A symlink to /dev/zero reports size 0 and never ends, so the size alone is not enough.
+const smallFile = (file: string) =>
+  stat(file).then(
+    (s) => s.isFile() && s.size <= MAX_PACK_BYTES,
+    () => false,
+  );
 const names = (dir: string) => readdir(dir).catch(() => [] as string[]);
 async function json(file: string): Promise<any[]> {
   try {
@@ -141,11 +151,18 @@ export class Repo implements vscode.Disposable {
     const seen = new Set<string>();
     // Packs first: a committed copy wins over a spool copy of the same id (ADR 0006).
     const packs = join(this.root, PACK_DIR);
-    for (const n of (await names(packs)).filter((n) => n.endsWith('.jsonl')).sort()) for (const rec of await json(join(packs, n))) fromPack(rec, seen, index);
+    for (const n of (await names(packs)).filter((n) => n.endsWith('.jsonl')).sort()) if (await smallFile(join(packs, n))) for (const rec of await json(join(packs, n))) fromPack(rec, seen, index);
     const spool = (dir: string) => names(dir).then((l) => l.filter((n) => n.endsWith('.json') && !n.startsWith('.')).map((n) => join(dir, n)));
     const files = await spool(join(this.spool, 'pending'));
     for (const d of await names(join(this.spool, 'inflight'))) files.push(...(await spool(join(this.spool, 'inflight', d))));
     for (const f of files) for (const p of await json(f)) fromPending(p, seen, index);
+    // Newest first (stable: equal times keep load order); drop only the oldest ranges, so a kept range is never older than a dropped one.
+    for (const list of index.values()) {
+      list.sort((a, b) => b.ms - a.ms);
+      let hashes = 0;
+      const n = list.findIndex((e, i) => i >= MAX_FILE_RANGES || (hashes += e.lines?.length ?? 0) > MAX_FILE_LINE_HASHES);
+      if (n >= 0) list.length = n;
+    }
     this.index = index;
   }
 

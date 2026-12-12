@@ -21,4 +21,6 @@ One file per decision: `NNNN-kebab-title.md`. Write them with the `adr` skill. A
 | [0015](0015-local-record-names-its-agent.md) | A local record names its agent in `tool.name`; absent means Claude Code | accepted |
 | [0016](0016-claude-runs-plan.md) | Claude runs `/plan` (G1) for ideas in scope; the human keeps `/approve`, merging, `/harden` and `/release` | accepted |
 | [0017](0017-agent-adapters.md) | One adapter per agent, in a hook part and an editor part; the hook command names its agent, and none means Claude Code | accepted |
+| [0018](0018-containment-by-folder-identity.md) | A check that acts only on a path outside some folders compares folders by identity (device and inode), not by path text | accepted |
+| [0021](0021-bound-matching-work-per-event.md) | Bound the work per keystroke and hover by precomputing each line's newest match, and cap what the store loads (amends 0006, 0008) | accepted |
 | [0027](0027-codex-hooks-json-and-user-trust.md) | Codex CLI hooks go in hooks.json only; Codex's hook trust stays the user's step | accepted |

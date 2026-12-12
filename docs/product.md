@@ -17,14 +17,14 @@ the session that wrote a confusing block, compare code quality across models, or
 The guiding principle: instead of debugging the code, you debug the session that generated it. A line therefore keeps pointing at the agent and session that produced it until a person changes it.
 
 ## Goals
-- Hover shows agent, model, session ID and relative time for any agent-written line (Claude Code and, on macOS and Linux, Codex CLI; Codex keeps **Copy session ID**, see #87), plus a faint end-of-line annotation. On a Claude Code line the hover's action is **Open session**: it resumes that session in a VS Code terminal with the Claude Code command-line tool (the `claude` command; the editor extension alone is not enough). If the session's conversation is not on this machine (recorded elsewhere, or removed by Claude Code's cleanup) or `claude` is not installed, one message says so and offers to copy the ID. Other agents keep **Copy session ID** ([ADR 0010](decisions/0010-open-claude-code-session-in-terminal.md)). Not on Windows until #7.
+- Hover shows agent, model, session ID and relative time for any agent-written line (Claude Code and, on macOS and Linux, Codex CLI; Codex keeps **Copy session ID**, see #87), plus a faint end-of-line annotation. On a Claude Code line the hover's action is **Open session**: it resumes that session in a VS Code terminal with the Claude Code command-line tool (the `claude` command; the editor extension alone is not enough). If the session's conversation is not on this machine (recorded elsewhere, or removed by Claude Code's cleanup) or `claude` is not installed, one message says so and offers to copy the ID. Other agents keep **Copy session ID** ([ADR 0010](decisions/0010-open-claude-code-session-in-terminal.md)). Not on Windows yet (#97).
 - Capture works whether the agent runs inside VS Code or in a terminal with VS Code closed.
 - One-click onboarding: detect installed agents, preview and back up each config change, install hooks only after approval
   (user scope or this repo only). It ships for Claude Code first and grows agent by agent as each capture adapter lands: Codex CLI is supported, on macOS and Linux (hooks in Codex's `hooks.json` only; the user trusts the hook with `/hooks` in Codex, which WhoPrompted never does for them). Node.js 18+ is required
   (the extension says so when it is missing). "Manage agent hooks" shows what is installed and whether it works, and removes or restores it after a diff. Uninstalling the extension removes the hooks it installed (at the next start of the last editor that has it).
 - Attribution follows lines as they move or are copied within their file ([ADR 0008](decisions/0008-match-lines-by-content.md)): it survives inserted lines, restarts and a teammate's clone, and lines a person changes stop showing the agent. Crediting them to the person is #15. Renaming a file or moving code to another file drops it.
-- Zero extra token usage: hooks print nothing, always exit 0, make no model calls, and add under 50 ms per edit.
-- Hover lookup is in memory; new records appear within about 1 second; hooks run on macOS, Linux and Windows without VS Code. Automatic setup is macOS and Linux first; on Windows setup is manual until #7.
+- Zero extra token usage: hooks print nothing, always exit 0, make no model calls, and add under 50 ms to at least 95 in 100 edits, timed as the agent starts the hook. Measured in #7 (2026-12-12): met on an Apple M3 laptop; not met on the Windows hosted runner or for a 5,000-line Write on slower hardware ([ADR 0002](decisions/0002-stack.md)); the fix is #95.
+- Hover lookup is in memory; new records appear within about 1 second; hooks run on macOS, Linux and Windows without VS Code. Automatic setup is macOS and Linux first; on Windows setup is manual until #96.
 
 P0 agents: Claude Code, Codex CLI, opencode, pi, Copilot (agent mode and CLI). P1: Gemini CLI, Cursor (Grok Build), Auggie,
 Factory Droid. P2: Devin, Amp, Cline, Kiro.
@@ -42,7 +42,7 @@ Factory Droid. P2: Devin, Amp, Cline, Kiro.
 Agreed 2026-12-10, v1.0.1 added 2026-12-11; GitHub milestones hold the issue lists.
 - **v1**: Claude Code only, launchable. Moved and copied lines (#5), open the session from the hover (#11), hook status, remove and restore (#13), Marketplace and Open VSX publishing after the name check (#8), landing page (#9). Then one harden pass, then release. The listing states the known limits: shell-command edits are not recorded and Windows setup is manual.
 - **v1.0.1** (patch, from the 1.0 review): trust fixes before any new agent. No wrong or lost attribution (#45, #46), no silent capture failures (#47, #48, #49), the agent field that older installs need before v1.1 ships (#51), and tests gate merges into `main` and every publish (#52, #35). It also ships the store listing changes (#44).
-- **v1.1**: the other P0 agents (#6, one issue per agent; the critical path for the 3-month goal), crediting human rewrites (#15), Windows automatic setup (#7), the new-agent notice (#18).
+- **v1.1**: the other P0 agents (#6, one issue per agent; the critical path for the 3-month goal), crediting human rewrites (#15), Windows automatic setup (#96) and the Windows hook-start decision it waits for (#95), the new-agent notice (#18).
 - **v1.2**: multi-repo workspaces (#17) and fixes reported against v1.
 
 ## How people get it
@@ -60,7 +60,7 @@ Decided in [ADR 0003](decisions/0003-trace-store-in-repository.md) and [ADR 0004
 
 ## Open decisions (from the problem statement)
 - Trace store location: decided, in the repository ([ADR 0003](decisions/0003-trace-store-in-repository.md)).
-- Hook runtime: decided in ADR 0002 (Node script); Node.js 18+ is required ([ADR 0007](decisions/0007-onboarding-install-locations.md)). The Windows and no-Node spikes (#7) gate automatic Windows setup and any no-Node fallback.
+- Hook runtime: decided in ADR 0002 (Node script); Node.js 18+ is required ([ADR 0007](decisions/0007-onboarding-install-locations.md)). The Windows and no-Node spike (#7, measured 2026-12-12, recorded in ADR 0002) found that on the Windows hosted runner the Node hook through Git Bash or PowerShell does not meet the budget, and that the editor's own executable runs the hook but misses the same budget (slower than Node on macOS and Linux). Windows automatic setup (#96) waits for the runtime decision (#95); setup without Node.js is #98.
 - Model source for Copilot, Devin, Amp, Cline, Kiro (needs hands-on tests).
 - Shell-command edits (`sed`, scripts, formatters) bypass edit hooks and are not recorded yet: accept the gap or diff the tree at `Stop`. Still open.
 - Which other agents support "open session" from the hover: Claude Code is done (#11, terminal only; an editor-panel path for people with only the Claude Code extension is a possible v1.1 idea); other agents, Codex CLI included (#87), keep "Copy session ID" until decided per agent.
