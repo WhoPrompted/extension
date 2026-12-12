@@ -60,7 +60,7 @@ Decided in [ADR 0003](decisions/0003-trace-store-in-repository.md) and [ADR 0004
 
 ## Open decisions (from the problem statement)
 - Trace store location: decided, in the repository ([ADR 0003](decisions/0003-trace-store-in-repository.md)).
-- Hook runtime: decided in ADR 0002 (Node script); Node.js 18+ is required ([ADR 0007](decisions/0007-onboarding-install-locations.md)). The Windows and no-Node spike (#7, measured 2026-12-12, recorded in ADR 0002) found that on the Windows hosted runner the Node hook through Git Bash or PowerShell does not meet the budget, and that the editor's own executable runs the hook but is no faster. Windows automatic setup (#96) waits for the runtime decision (#95); setup without Node.js is #98.
+- Hook runtime: decided in ADR 0002 (Node script); Node.js 18+ is required ([ADR 0007](decisions/0007-onboarding-install-locations.md)). The Windows and no-Node spike (#7, measured 2026-12-12, recorded in ADR 0002) found that on the Windows hosted runner the Node hook through Git Bash or PowerShell does not meet the budget, and that the editor's own executable runs the hook but misses the same budget (slower than Node on macOS and Linux). Windows automatic setup (#96) waits for the runtime decision (#95); setup without Node.js is #98.
 - Model source for Copilot, Devin, Amp, Cline, Kiro (needs hands-on tests).
 - Shell-command edits (`sed`, scripts, formatters) bypass edit hooks and are not recorded yet: accept the gap or diff the tree at `Stop`. Still open.
 - Which other agents support "open session" from the hover: Claude Code is done (#11, terminal only; an editor-panel path for people with only the Claude Code extension is a possible v1.1 idea); other agents keep "Copy session ID" until decided per agent.
