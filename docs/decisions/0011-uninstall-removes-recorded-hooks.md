@@ -39,3 +39,6 @@
 
 ## Confirmation
 Accepted when the human approved the plan of #13 (G2, 2026-12-10), with the answers recorded on the issue. Implemented in #13 (`src/extension/uninstall.ts`). Not yet run in a real editor uninstall (see `docs/status.md`).
+
+## Note, 2026-12-12 (from #7)
+#7 is done ([finding](https://github.com/WhoPrompted/extension/issues/7#issuecomment-7650553687)). The Windows work left to it now belongs to #96: automatic setup, cleanup on uninstall for Windows, and the manual hook lines that point into the versioned extension folder and break on update. Where this ADR says "until #7" or "Left to #7", read #96. Decisions above are unchanged.

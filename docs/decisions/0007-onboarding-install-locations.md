@@ -55,3 +55,6 @@
 
 ## Confirmation
 Accepted with the plan of #4 at G2 on 2026-12-10. The Node.js requirement (decision 8) was decided by the human in #4 the same day. Built in #4.
+
+## Note, 2026-12-12 (from #7)
+The spike this ADR waited on is done ([finding](https://github.com/WhoPrompted/extension/issues/7#issuecomment-7650553687); [ADR 0002](0002-stack.md), section dated 2026-12-12). The editor-executable fallback (`ELECTRON_RUN_AS_NODE=1`) runs the hook but misses the 50 ms budget everywhere it was timed, and its path was confirmed stable only for VS Code and VSCodium on Windows: it is now #98. Windows automatic setup is #96, and what it writes depends on the runtime decision in #95; a compiled hook, if #95 chooses one, still lives in `~/.whoprompted/`. Where this ADR says "until #7" or "deferred to #7", read #96 (Windows setup), #95 (runtime) and #98 (no-Node). Decisions above are unchanged.

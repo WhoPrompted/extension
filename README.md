@@ -12,7 +12,7 @@ Install **WhoPrompted** (`PrakashSewani.whoprompted`) from the Extensions view i
 
 **Known limits**
 - Edits made by shell commands (`sed`, scripts, formatters) are not recorded: agents run those without an edit hook.
-- Windows setup is manual for now (automatic setup is planned, #7).
+- Windows setup is manual for now (automatic setup is planned, [#96](https://github.com/WhoPrompted/extension/issues/96)).
 - v1 supports Claude Code only. Other agents are not recorded.
 - Code written before you set up capture shows no agent.
 - A record with more than about 6,850 separate ranges is dropped (#26).
