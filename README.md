@@ -17,7 +17,7 @@ Install **WhoPrompted** (`PrakashSewani.whoprompted`) from the Extensions view i
 - Edits Codex makes through shell commands other than `apply_patch` are not recorded.
 - Code written before you set up capture shows no agent.
 - A record with more than about 6,850 separate ranges is dropped (#26).
-- Trace packs are capped so a crafted one cannot freeze the editor: a pack above 16 MB, or one that is not a regular file, is skipped; each file keeps its newest 50,000 ranges and 500,000 line hashes (older lines may show no agent); a line is checked against at most 100,000 lines and 8,000,000 characters of whole-range records per hover or keystroke, past that it shows nothing, so a single whole-range record longer than 100,000 lines never shows (#32).
+- Trace packs are capped so a crafted one cannot freeze the editor: a pack above 16 MB, or one that is not a regular file, is skipped; each file keeps its newest 50,000 ranges and 500,000 line hashes (older lines may show no agent); a line is checked against at most 100,000 lines and 8,000,000 characters of whole-range records per hover or keystroke, past that it shows nothing, so a single whole-range record longer than 100,000 lines never shows (#32). On a very long history of one file with many long repeated lines, the per-version matching budget can run out before the last lines of the file: those lines show nothing (#57).
 
 From source: `npm ci && npm run package`, then `code --install-extension whoprompted-<version>.vsix`.
 
@@ -36,9 +36,9 @@ When a line shows nothing:
 - The buffer has unsaved changes to it.
 - Its record has no per-line hashes (one from another tool) and the whole range no longer matches at its recorded position.
 - The file could not be read when the edit was captured.
-- It is blank or punctuation-only, such as `}`, and not next to a matched line: these follow only the lines beside them, so a range made only of such lines shows no agent.
+- It is short (at most 12 letters or digits, such as `}`, `return false;` or `init();`) or appears more than once in the file, and it is not part of a block: a short or repeated line shows the agent only together with the lines beside it from the same edit, in order, and at least one of them longer. An agent edit made only of short lines shows no agent, even in place, and neither does a lone line copied elsewhere in the file.
 
-A line you type that is identical to an agent's line (ignoring whitespace) shows the agent, as a copy would.
+Two or more lines you type that repeat, in order, adjacent lines an agent wrote show the agent, as a copied block would. A single line shows it only if it is long and appears once in the file.
 
 ### Set up capture (Claude Code and Codex CLI)
 
