@@ -82,8 +82,9 @@ export const symlinkWhy = 'it, or a folder above it, is a symlink or leads outsi
 export const safeNode = (p: string) => !/["$`\\\n]/.test(p); // the path goes inside double quotes in a shell line
 
 // ADR 0007 decision 2: no Node or no hook means no capture, never an error for the agent or a blocked commit.
-export function hookLine(node: string, share: boolean, hook = '$HOME/.whoprompted/hook.js'): string {
-  return `[ -f "${hook}" ] && [ -x "${node}" ] && "${node}" "${hook}"${share ? ' share' : ''} || true`;
+export function hookLine(node: string, share: boolean, hook = '$HOME/.whoprompted/hook.js', agent?: string): string {
+  // agent: the slug the hook command names (ADR 0017); none is Claude Code's form, byte for byte as in 1.0.1
+  return `[ -f "${hook}" ] && [ -x "${node}" ] && "${node}" "${hook}"${agent ? ' ' + agent : ''}${share ? ' share' : ''} || true`;
 }
 // The Node a WhoPrompted hook command points to, if the shell guard names one and that file is no longer executable (#47).
 export function nodeGone(command: string): boolean {
@@ -99,8 +100,8 @@ export function nodeGone(command: string): boolean {
 }
 export const fence = (lang: string, body: string) => '```' + lang + '\n' + body + '\n```';
 
-export type Kind = 'claude' | 'script' | 'gitconfig'; // what a file's WhoPrompted part looks like; a new agent with its own file format adds its kind
-export type Item = 'claude-user' | 'claude-repo' | 'git'; // ids of the status and Remove lists; a new agent adds its own
+export type Kind = 'claude' | 'codex' | 'script' | 'gitconfig'; // what a file's WhoPrompted part looks like; a new agent with its own file format adds its kind
+export type Item = 'claude-user' | 'claude-repo' | 'codex-user' | 'codex-repo' | 'git'; // ids of the status and Remove lists; a new agent adds its own
 
 export interface Status {
   id: Item;
