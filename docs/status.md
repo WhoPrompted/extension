@@ -2,11 +2,13 @@
 
 > Owned by the `release-train-engineer`. Updated as work lands. The GitHub `stage:` labels are the source of truth; this is the readable summary.
 
-- **Phase:** release
+- **Phase:** build (since 2026-12-12, for v1.1)
 - **Stack:** TypeScript VS Code extension + Node hook ([ADR 0002](decisions/0002-stack.md))
 - **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
+**v1.1 (1.1.0) is in planning** (2026-12-12). The human picked the whole v1.1 milestone. Claude now runs `/plan` for ideas in scope; the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016). #54 (agent adapter layer) is planned as its own PR, before #6.
+
 **1.0.1 is released** (2026-12-11, `patch`). Promotion PR #76 merged into `main` with a merge commit (68f38ff); GitHub release `v1.0.1`; `publish.yml` run 48817446312 green. Branch protection on `main` is on: `checks` and `hook-node18` required, no admin bypass, `strict: false` (ADR 0014).
 
 Shipped in 1.0.1, now `stage:released`: #45 to #49 (fixes), #51 and #52 (enablers), #35 (security), plus the store listing (#44). Milestone `v1.0.1` is closed.
@@ -16,27 +18,29 @@ Shipped in 1.0.1, now `stage:released`: #45 to #49 (fixes), #51 and #52 (enabler
 #9 (product website, code in the private website repo) is done. The site deploys only on release day: the deploy refuses while the hover screenshot is a placeholder or either store listing is missing.
 
 ## Queue (ordered)
-1. `/phase build` (human) to start v1.1.
-2. v1.1: split #6 per agent at `/plan` (Codex CLI first); the #54 adapter folds into the first agent (pending the human's decision).
-3. Website release day for #9, once both listings are live.
+1. v1.1 (1.1.0), whole milestone: #54 (adapter layer, its own PR) first, then #6 split per agent (Codex CLI first), then #18. #32 before #55. Then #33 (right after #54: both change `mayRun` in `onboarding.ts`), then #7, #15, #34, #53 and #57 by value and size. #54 is `stage:approved`; keep #7, #15, #32, #33, #55 and #57 out of building while it builds; #34 may build in parallel.
+2. Website release day for #9: both store listings are live (2026-12-12); the hover screenshot and the secrets remain.
 
 Not queued, all `stage:idea`:
-- v1.1: #6, #7, #15, #18, #32, #33, #34, #53, #55, #57.
+- v1.1: #6, #7, #15, #18, #32, #34, #53, #55, #57.
+
+Approved (2026-12-12): #54 adapter layer (v1.1, enabler). Blocks #6 and #18.
+- #33 containment by folder identity (v1.1, security, low). ADR 0018 lands with its PR. Build after #54 merges (same function, `mayRun`).
 - v1.2: #17, #23, #26, #50, #56, #58, #59, #69, #70, #72. v2: #30, #39, #40.
-- No milestone: #54 (fold into #6's first agent, pending decision) and #31 (parked).
+- No milestone: #31 (parked).
 
 WIP: 0 of 2 in `stage:building`.
 
 ## Blocked
-- Open VSX listing: waits for the namespace claim EclipseFdn/open-vsx.org#17039 (state not rechecked for 1.0.1).
-- Marketplace install: waits for Microsoft's verification of the new extension (state not rechecked for 1.0.1).
+None. Rechecked 2026-12-12: EclipseFdn/open-vsx.org#17039 closed on 2026-12-11 and Open VSX serves 1.0.0 and 1.0.1; the Marketplace returns `PrakashSewani.whoprompted` 1.0.1 (`vsce show`).
 
 ## Handoff
 Next, in order (the human):
 1. Optional: verify the `main` protection with a test PR into `main` that fails a check on purpose; the merge must be blocked with no bypass. Close it unmerged.
-2. When the Marketplace has verified the extension: install `PrakashSewani.whoprompted`, run "WhoPrompted: Manage agent hooks", and do the manual checks below once against the published build.
+2. Install `PrakashSewani.whoprompted` from the Marketplace (listed as of 2026-12-12), run "WhoPrompted: Manage agent hooks", and do the manual checks below once against the published build.
 3. Website release day (#9): the hover screenshot, the Cloudflare token and the website repo secrets, then deploy.
-4. `/phase build` to start v1.1.
+4. Merge #78, then `/build 54`. Then `/build 33` once #54's PR is merged.
+5. G2: `/approve` each v1.1 plan as Claude finishes it.
 
 Manual checks with no automated test (ADR 0012), once against the published build:
 - #3: a new edit shows within about 1 s in a repo whose `.git/whoprompted` did not exist yet, and in a worktree.
