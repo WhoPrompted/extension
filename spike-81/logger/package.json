@@ -1,0 +1,20 @@
+{
+  "name": "spike81-logger",
+  "displayName": "Spike 81 logger (throwaway)",
+  "publisher": "spike81",
+  "version": "0.0.0",
+  "private": true,
+  "engines": { "vscode": "^1.150.0" },
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      { "command": "spike81.nextRow", "title": "Spike81: Next row" },
+      { "command": "spike81.log", "title": "Spike81: Log a marker (used by other extensions)" },
+      { "command": "spike81.clear", "title": "Spike81: Clear the log" }
+    ],
+    "keybindings": [
+      { "command": "spike81.nextRow", "key": "ctrl+alt+cmd+n" }
+    ]
+  }
+}

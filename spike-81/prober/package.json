@@ -1,0 +1,16 @@
+{
+  "name": "spike81-prober",
+  "displayName": "Spike 81 prober (throwaway)",
+  "publisher": "spike81",
+  "version": "0.0.0",
+  "private": true,
+  "engines": { "vscode": "^1.150.0" },
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      { "command": "spike81prober.run", "title": "Spike81 prober: run the automatic probe suite" },
+      { "command": "spike81prober.timer", "title": "Spike81 prober: insert a character at the caret every 200 ms for 10 s" }
+    ]
+  }
+}

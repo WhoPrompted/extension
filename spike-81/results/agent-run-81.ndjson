@@ -1,0 +1,183 @@
+{"n":1,"t":11.86,"row":0,"focus":false,"ev":"start","vscode":"1.150.0","os":"darwin 27.2.0","exts":["spike81.spike81-logger@0.0.0","spike81.spike81-prober@0.0.0"]}
+{"n":2,"t":489.95,"row":0,"focus":false,"ev":"doc","doc":"d1","scheme":"chatSessionInput","reason":null,"inActive":false,"visible":false,"inSave":false,"sinceKb":null,"caret":null,"ch":[{"s":[0,0],"e":[0,0],"del":0,"ins":0,"insLines":0}]}
+{"n":3,"t":3033.13,"row":0,"focus":false,"ev":"doc","doc":"d2","scheme":"file","reason":null,"inActive":false,"visible":false,"inSave":false,"sinceKb":null,"caret":null,"ch":[{"s":[13,0],"e":[13,35],"del":35,"ins":69,"insLines":1}]}
+{"n":4,"t":3033.83,"row":0,"focus":false,"ev":"doc","doc":"d2","scheme":"file","reason":null,"inActive":false,"visible":false,"inSave":false,"sinceKb":null,"caret":null,"ch":[]}
+{"n":5,"t":3035.16,"row":0,"focus":false,"ev":"willSave","doc":"d2","reason":1}
+{"n":6,"t":3093.68,"row":0,"focus":false,"ev":"doc","doc":"d2","scheme":"file","reason":null,"inActive":false,"visible":false,"inSave":true,"sinceKb":null,"caret":null,"ch":[]}
+{"n":7,"t":3093.92,"row":0,"focus":false,"ev":"doc","doc":"d2","scheme":"file","reason":null,"inActive":false,"visible":false,"inSave":true,"sinceKb":null,"caret":null,"ch":[]}
+{"n":8,"t":3094.01,"row":0,"focus":false,"ev":"didSave","doc":"d2"}
+{"n":9,"t":5155.55,"row":0,"focus":false,"ev":"activeEditor","doc":"d3","scheme":"file"}
+{"n":10,"t":10268.21,"row":1,"focus":false,"ev":"ROW","label":"typing letters"}
+{"n":11,"t":10268.49,"row":1,"focus":false,"ev":"MARK","label":"PROBE 00a organizeImports code action"}
+{"n":12,"t":12375.58,"row":1,"focus":false,"ev":"MARK","label":"PROBE 00b rename provider result applied as workspace edit"}
+{"n":13,"t":12509.31,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":null,"caret":[[0,0,0,0]],"ch":[{"s":[4,14],"e":[4,14],"del":0,"ins":2,"insLines":0},{"s":[1,11],"e":[1,11],"del":0,"ins":2,"insLines":0}]}
+{"n":14,"t":12510.05,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":null,"caret":[[0,0,0,0]],"ch":[]}
+{"n":15,"t":14014.8,"row":1,"focus":false,"ev":"MARK","label":"PROBE 01 TextEditor.edit insert at caret"}
+{"n":16,"t":14136.63,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Command","inActive":true,"before":null,"after":[[1,0,1,0]],"sinceChange":1626.53}
+{"n":17,"t":14147.96,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":null,"caret":[[1,0,1,0]],"ch":[{"s":[1,0],"e":[1,0],"del":0,"ins":1,"insLines":0}]}
+{"n":18,"t":14148.66,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":null,"inActive":true,"before":[[1,0,1,0]],"after":[[1,1,1,1]],"sinceChange":0.71}
+{"n":19,"t":14651.56,"row":1,"focus":false,"ev":"MARK","label":"PROBE 02 TextEditor.edit insert away from caret"}
+{"n":20,"t":14773.55,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Command","inActive":true,"before":[[1,1,1,1]],"after":[[1,0,1,0]],"sinceChange":625.6}
+{"n":21,"t":14774.84,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":null,"caret":[[1,0,1,0]],"ch":[{"s":[7,0],"e":[7,0],"del":0,"ins":1,"insLines":0}]}
+{"n":22,"t":15277.82,"row":1,"focus":false,"ev":"MARK","label":"PROBE 03 workspace.applyEdit insert at caret"}
+{"n":23,"t":15398.83,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Command","inActive":true,"before":[[1,0,1,0]],"after":[[2,0,2,0]],"sinceChange":624}
+{"n":24,"t":15404.71,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":null,"caret":[[2,0,2,0]],"ch":[{"s":[2,0],"e":[2,0],"del":0,"ins":1,"insLines":0}]}
+{"n":25,"t":15405.31,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":null,"inActive":true,"before":[[2,0,2,0]],"after":[[2,1,2,1]],"sinceChange":0.6}
+{"n":26,"t":15908.79,"row":1,"focus":false,"ev":"MARK","label":"PROBE 04 workspace.applyEdit insert away from caret"}
+{"n":27,"t":16027.63,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Command","inActive":true,"before":[[2,1,2,1]],"after":[[2,0,2,0]],"sinceChange":622.91}
+{"n":28,"t":16030.9,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":null,"caret":[[2,0,2,0]],"ch":[{"s":[7,0],"e":[7,0],"del":0,"ins":1,"insLines":0}]}
+{"n":29,"t":16534.2,"row":1,"focus":false,"ev":"MARK","label":"PROBE 05 executeCommand type \"a\""}
+{"n":30,"t":16638.24,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Command","inActive":true,"before":[[2,0,2,0]],"after":[[3,0,3,0]],"sinceChange":607.34}
+{"n":31,"t":16647.17,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":null,"caret":[[3,0,3,0]],"ch":[{"s":[3,0],"e":[3,0],"del":0,"ins":1,"insLines":0}]}
+{"n":32,"t":16648.52,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Keyboard","inActive":true,"before":[[3,0,3,0]],"after":[[3,1,3,1]],"sinceChange":1.35}
+{"n":33,"t":17152.49,"row":1,"focus":false,"ev":"MARK","label":"PROBE 06 executeCommand type \"b\" x3 in a row"}
+{"n":34,"t":17261.64,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":613.11,"caret":[[3,1,3,1]],"ch":[{"s":[3,1],"e":[3,1],"del":0,"ins":1,"insLines":0}]}
+{"n":35,"t":17262.92,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Keyboard","inActive":true,"before":[[3,1,3,1]],"after":[[3,2,3,2]],"sinceChange":1.3}
+{"n":36,"t":17267.62,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":4.7,"caret":[[3,2,3,2]],"ch":[{"s":[3,2],"e":[3,2],"del":0,"ins":1,"insLines":0}]}
+{"n":37,"t":17268.34,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Keyboard","inActive":true,"before":[[3,2,3,2]],"after":[[3,3,3,3]],"sinceChange":0.72}
+{"n":38,"t":17270.13,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":1.79,"caret":[[3,3,3,3]],"ch":[{"s":[3,3],"e":[3,3],"del":0,"ins":1,"insLines":0}]}
+{"n":39,"t":17270.58,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Keyboard","inActive":true,"before":[[3,3,3,3]],"after":[[3,4,3,4]],"sinceChange":0.45}
+{"n":40,"t":17773.76,"row":1,"focus":false,"ev":"MARK","label":"PROBE 07 executeCommand type newline"}
+{"n":41,"t":17895.14,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":624.54,"caret":[[3,4,3,4]],"ch":[{"s":[3,4],"e":[3,4],"del":0,"ins":1,"insLines":1}]}
+{"n":42,"t":17897.69,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":null,"inActive":true,"before":[[3,4,3,4]],"after":[[4,0,4,0]],"sinceChange":2.57}
+{"n":43,"t":18403.46,"row":1,"focus":false,"ev":"MARK","label":"PROBE 08 executeCommand deleteLeft"}
+{"n":44,"t":18518.69,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":1248.09,"caret":[[4,0,4,0]],"ch":[{"s":[3,4],"e":[4,0],"del":1,"ins":0,"insLines":0}]}
+{"n":45,"t":18519.87,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":null,"inActive":true,"before":[[4,0,4,0]],"after":[[3,4,3,4]],"sinceChange":1.2}
+{"n":46,"t":19022.32,"row":1,"focus":false,"ev":"MARK","label":"PROBE 09 executeCommand deleteRight"}
+{"n":47,"t":19127.92,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Command","inActive":true,"before":[[3,4,3,4]],"after":[[3,0,3,0]],"sinceChange":609.25}
+{"n":48,"t":19128.73,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":1858.15,"caret":[[3,0,3,0]],"ch":[{"s":[3,0],"e":[3,1],"del":1,"ins":0,"insLines":0}]}
+{"n":49,"t":19631.18,"row":1,"focus":false,"ev":"MARK","label":"PROBE 10 executeCommand tab"}
+{"n":50,"t":19741.21,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":2470.63,"caret":[[3,0,3,0]],"ch":[{"s":[3,0],"e":[3,0],"del":0,"ins":4,"insLines":0}]}
+{"n":51,"t":19741.89,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":null,"inActive":true,"before":[[3,0,3,0]],"after":[[3,4,3,4]],"sinceChange":0.68}
+{"n":52,"t":20244.61,"row":1,"focus":false,"ev":"MARK","label":"PROBE 11 clipboardPasteAction (clipboard holds dummy text)"}
+{"n":53,"t":20352.16,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Command","inActive":true,"before":[[3,4,3,4]],"after":[[4,0,4,0]],"sinceChange":610.95}
+{"n":54,"t":20360.52,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":3089.94,"caret":[[4,0,4,0]],"ch":[{"s":[4,0],"e":[4,0],"del":0,"ins":7,"insLines":0}]}
+{"n":55,"t":20360.95,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Keyboard","inActive":true,"before":[[4,0,4,0]],"after":[[4,7,4,7]],"sinceChange":0.43}
+{"n":56,"t":21167.8,"row":1,"focus":false,"ev":"MARK","label":"PROBE 12 clipboardCutAction (select first 3 chars of line 5)"}
+{"n":57,"t":21279.13,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Command","inActive":true,"before":[[4,7,4,7]],"after":[[5,0,5,1]],"sinceChange":918.6}
+{"n":58,"t":21289.9,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":928.93,"caret":[[5,0,5,1]],"ch":[{"s":[5,0],"e":[5,1],"del":1,"ins":0,"insLines":0}]}
+{"n":59,"t":21290.87,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Keyboard","inActive":true,"before":[[5,0,5,1]],"after":[[5,0,5,0]],"sinceChange":0.98}
+{"n":60,"t":22097.66,"row":1,"focus":false,"ev":"MARK","label":"PROBE 13 insertSnippet with tab stops"}
+{"n":61,"t":22208.19,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Command","inActive":true,"before":[[5,0,5,0]],"after":[[6,0,6,0]],"sinceChange":918.29}
+{"n":62,"t":22219.04,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":928.17,"caret":[[6,0,6,0]],"ch":[{"s":[6,0],"e":[6,0],"del":0,"ins":16,"insLines":2}]}
+{"n":63,"t":22219.78,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":null,"inActive":true,"before":[[6,0,6,0]],"after":[[8,1,8,1]],"sinceChange":0.75}
+{"n":64,"t":22220.03,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":null,"inActive":true,"before":[[8,1,8,1]],"after":[[6,4,6,5]],"sinceChange":1}
+{"n":65,"t":22723.63,"row":1,"focus":false,"ev":"MARK","label":"PROBE 14 jumpToNextSnippetPlaceholder"}
+{"n":66,"t":22839.71,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Command","inActive":true,"before":[[6,4,6,5]],"after":[[7,4,7,5]],"sinceChange":620.66}
+{"n":67,"t":23344.43,"row":1,"focus":false,"ev":"MARK","label":"PROBE 15 leaveSnippet"}
+{"n":68,"t":23954.9,"row":1,"focus":false,"ev":"MARK","label":"PROBE 16 toggle comment"}
+{"n":69,"t":24065.4,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Command","inActive":true,"before":[[7,4,7,5]],"after":[[2,0,2,0]],"sinceChange":1846.35}
+{"n":70,"t":24076.06,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":2785.18,"caret":[[2,0,2,0]],"ch":[{"s":[2,0],"e":[2,0],"del":0,"ins":3,"insLines":0}]}
+{"n":71,"t":24077.53,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":null,"inActive":true,"before":[[2,0,2,0]],"after":[[2,3,2,3]],"sinceChange":1.48}
+{"n":72,"t":24578.95,"row":1,"focus":false,"ev":"MARK","label":"PROBE 17 move line down"}
+{"n":73,"t":24685.21,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":3394.32,"caret":[[2,3,2,3]],"ch":[{"s":[2,21],"e":[3,24],"del":25,"ins":0,"insLines":0},{"s":[2,0],"e":[2,0],"del":0,"ins":8,"insLines":0},{"s":[2,0],"e":[2,0],"del":0,"ins":21,"insLines":1}]}
+{"n":74,"t":24686.37,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":null,"inActive":true,"before":[[2,3,2,3]],"after":[[3,11,3,11]],"sinceChange":1.17}
+{"n":75,"t":25190.28,"row":1,"focus":false,"ev":"MARK","label":"PROBE 18 copy line down"}
+{"n":76,"t":25303.65,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":4012.76,"caret":[[3,11,3,11]],"ch":[{"s":[3,0],"e":[3,0],"del":0,"ins":30,"insLines":1}]}
+{"n":77,"t":25305.07,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":null,"inActive":true,"before":[[3,11,3,11]],"after":[[4,11,4,11]],"sinceChange":1.44}
+{"n":78,"t":25808.52,"row":1,"focus":false,"ev":"MARK","label":"PROBE 19 indent lines"}
+{"n":79,"t":25915.28,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":4624.39,"caret":[[4,11,4,11]],"ch":[{"s":[4,0],"e":[4,8],"del":8,"ins":12,"insLines":0}]}
+{"n":80,"t":25916.94,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":null,"inActive":true,"before":[[4,11,4,11]],"after":[[4,15,4,15]],"sinceChange":1.67}
+{"n":81,"t":26420.57,"row":1,"focus":false,"ev":"MARK","label":"PROBE 20 outdent lines"}
+{"n":82,"t":26537.75,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":5246.86,"caret":[[4,15,4,15]],"ch":[{"s":[4,0],"e":[4,12],"del":12,"ins":8,"insLines":0}]}
+{"n":83,"t":26539.42,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":null,"inActive":true,"before":[[4,15,4,15]],"after":[[4,11,4,11]],"sinceChange":1.69}
+{"n":84,"t":27043.23,"row":1,"focus":false,"ev":"MARK","label":"PROBE 21 delete line"}
+{"n":85,"t":27160.79,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":5869.9,"caret":[[4,11,4,11]],"ch":[{"s":[4,0],"e":[5,0],"del":30,"ins":0,"insLines":0}]}
+{"n":86,"t":27162.87,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":null,"inActive":true,"before":[[4,11,4,11]],"after":[[4,0,4,0]],"sinceChange":2.08}
+{"n":87,"t":27163.59,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":null,"inActive":true,"before":[[4,0,4,0]],"after":[[4,11,4,11]],"sinceChange":2.82}
+{"n":88,"t":27666.85,"row":1,"focus":false,"ev":"MARK","label":"PROBE 22 undo"}
+{"n":89,"t":27782.26,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":"Undo","inActive":true,"visible":true,"inSave":false,"sinceKb":6491.36,"caret":[[4,11,4,11]],"ch":[{"s":[4,0],"e":[4,0],"del":0,"ins":30,"insLines":1}]}
+{"n":90,"t":28285.81,"row":1,"focus":false,"ev":"MARK","label":"PROBE 23 redo"}
+{"n":91,"t":28401.08,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":"Redo","inActive":true,"visible":true,"inSave":false,"sinceKb":7110.2,"caret":[[4,11,4,11]],"ch":[{"s":[4,0],"e":[5,0],"del":30,"ins":0,"insLines":0}]}
+{"n":92,"t":28905.19,"row":1,"focus":false,"ev":"MARK","label":"PROBE 24 find + replace one"}
+{"n":93,"t":29010.13,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Command","inActive":true,"before":[[4,11,4,11]],"after":[[0,0,0,0]],"sinceChange":609.06}
+{"n":94,"t":29527.54,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Command","inActive":true,"before":[[0,0,0,0]],"after":[[9,2,9,5]],"sinceChange":1126.48}
+{"n":95,"t":30331.19,"row":1,"focus":false,"ev":"MARK","label":"PROBE 25 find + replace all"}
+{"n":96,"t":30438.73,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":9147.85,"caret":[[9,2,9,5]],"ch":[{"s":[9,10],"e":[9,13],"del":3,"ins":5,"insLines":0},{"s":[9,6],"e":[9,9],"del":3,"ins":5,"insLines":0},{"s":[9,2],"e":[9,5],"del":3,"ins":5,"insLines":0}]}
+{"n":97,"t":31245.26,"row":1,"focus":false,"ev":"MARK","label":"PROBE 26 formatDocument"}
+{"n":98,"t":31360.35,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":10069.48,"caret":[[9,2,9,5]],"ch":[{"s":[14,0],"e":[14,0],"del":0,"ins":4,"insLines":0},{"s":[13,0],"e":[13,0],"del":0,"ins":4,"insLines":0},{"s":[12,0],"e":[12,0],"del":0,"ins":4,"insLines":0},{"s":[11,0],"e":[11,0],"del":0,"ins":4,"insLines":0},{"s":[10,0],"e":[10,0],"del":0,"ins":4,"insLines":0},{"s":[8,0],"e":[8,0],"del":0,"ins":4,"insLines":0},{"s":[7,4],"e":[7,4],"del":0,"ins":4,"insLines":0},{"s":[6,0],"e":[6,0],"del":0,"ins":4,"insLines":0},{"s":[4,16],"e":[4,16],"del":0,"ins":1,"insLines":0},{"s":[4,15],"e":[4,15],"del":0,"ins":1,"insLines":0}]}
+{"n":99,"t":32863.06,"row":1,"focus":false,"ev":"MARK","label":"PROBE 27 formatSelection"}
+{"n":100,"t":32967.69,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Command","inActive":true,"before":[[9,2,9,5]],"after":[[3,0,5,0]],"sinceChange":1607.34}
+{"n":101,"t":34479.5,"row":1,"focus":false,"ev":"MARK","label":"PROBE 30 type \"}\" with formatOnType (settings.json)"}
+{"n":102,"t":34586.19,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Command","inActive":true,"before":[[3,0,5,0]],"after":[[4,0,4,0]],"sinceChange":3225.84}
+{"n":103,"t":34595.56,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":13304.67,"caret":[[4,0,4,0]],"ch":[{"s":[4,0],"e":[4,0],"del":0,"ins":1,"insLines":0}]}
+{"n":104,"t":34596.58,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":13305.71,"caret":[[4,0,4,0]],"ch":[{"s":[4,1],"e":[4,1],"del":0,"ins":1,"insLines":0}]}
+{"n":105,"t":34597.39,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":null,"inActive":true,"before":[[4,0,4,0]],"after":[[4,1,4,1]],"sinceChange":0.82}
+{"n":106,"t":34598.33,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":13307.46,"caret":[[4,1,4,1]],"ch":[{"s":[4,2],"e":[4,2],"del":0,"ins":2,"insLines":0}]}
+{"n":107,"t":34598.79,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":null,"inActive":true,"before":[[4,1,4,1]],"after":[[4,2,4,2]],"sinceChange":0.46}
+{"n":108,"t":34624.54,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":13333.68,"caret":[[4,2,4,2]],"ch":[{"s":[4,3],"e":[4,3],"del":0,"ins":1,"insLines":0}]}
+{"n":109,"t":34625.01,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":null,"inActive":true,"before":[[4,2,4,2]],"after":[[4,3,4,3]],"sinceChange":0.47}
+{"n":110,"t":34625.21,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":13334.34,"caret":[[4,3,4,3]],"ch":[{"s":[4,4],"e":[4,5],"del":1,"ins":1,"insLines":0}]}
+{"n":111,"t":34625.4,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":null,"inActive":true,"before":[[4,3,4,3]],"after":[[4,4,4,4]],"sinceChange":0.19}
+{"n":112,"t":34625.61,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":13334.74,"caret":[[4,4,4,4]],"ch":[{"s":[4,5],"e":[4,5],"del":0,"ins":2,"insLines":0}]}
+{"n":113,"t":34625.79,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":null,"inActive":true,"before":[[4,4,4,4]],"after":[[4,5,4,5]],"sinceChange":0.19}
+{"n":114,"t":34626.63,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Keyboard","inActive":true,"before":[[4,5,4,5]],"after":[[4,6,4,6]],"sinceChange":1.02}
+{"n":115,"t":34632.98,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":6.35,"caret":[[4,6,4,6]],"ch":[{"s":[4,6],"e":[4,6],"del":0,"ins":6,"insLines":2}]}
+{"n":116,"t":34633.4,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":null,"inActive":true,"before":[[4,6,4,6]],"after":[[5,4,5,4]],"sinceChange":0.43}
+{"n":117,"t":34639.25,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":12.62,"caret":[[5,4,5,4]],"ch":[{"s":[5,4],"e":[5,4],"del":0,"ins":1,"insLines":0}]}
+{"n":118,"t":34639.69,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Keyboard","inActive":true,"before":[[5,4,5,4]],"after":[[5,5,5,5]],"sinceChange":0.44}
+{"n":119,"t":34642.91,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":3.22,"caret":[[5,5,5,5]],"ch":[{"s":[4,5],"e":[4,5],"del":0,"ins":1,"insLines":0},{"s":[4,2],"e":[4,2],"del":0,"ins":1,"insLines":0},{"s":[4,0],"e":[4,0],"del":0,"ins":4,"insLines":0}]}
+{"n":120,"t":36144.54,"row":1,"focus":false,"ev":"MARK","label":"PROBE 31 format on save (formatOnSave on, dirty doc, save command)"}
+{"n":121,"t":36270.64,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":1630.91,"caret":[[5,5,5,5]],"ch":[{"s":[16,0],"e":[16,4],"del":4,"ins":0,"insLines":0},{"s":[15,0],"e":[15,4],"del":4,"ins":0,"insLines":0},{"s":[14,0],"e":[14,4],"del":4,"ins":0,"insLines":0},{"s":[13,0],"e":[13,4],"del":4,"ins":0,"insLines":0},{"s":[12,0],"e":[12,4],"del":4,"ins":0,"insLines":0},{"s":[10,0],"e":[10,4],"del":4,"ins":0,"insLines":0},{"s":[9,4],"e":[9,8],"del":4,"ins":0,"insLines":0},{"s":[8,0],"e":[8,4],"del":4,"ins":0,"insLines":0},{"s":[3,4],"e":[3,8],"del":4,"ins":0,"insLines":0}]}
+{"n":122,"t":36272.56,"row":1,"focus":false,"ev":"willSave","doc":"d3","reason":1}
+{"n":123,"t":36290.03,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":true,"sinceKb":1650.32,"caret":[[5,5,5,5]],"ch":[]}
+{"n":124,"t":36290.64,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":true,"sinceKb":1650.95,"caret":[[5,5,5,5]],"ch":[]}
+{"n":125,"t":36290.84,"row":1,"focus":false,"ev":"didSave","doc":"d3"}
+{"n":126,"t":38294.06,"row":1,"focus":false,"ev":"MARK","label":"PROBE 32 edit in unfocused split (other-81.js, active editor is dummy-81.js)"}
+{"n":127,"t":38454.14,"row":1,"focus":false,"ev":"activeEditor","doc":"d4","scheme":"file"}
+{"n":128,"t":38495.98,"row":1,"focus":false,"ev":"doc","doc":"d4","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":3856.28,"caret":[[0,0,0,0]],"ch":[{"s":[0,0],"e":[0,0],"del":0,"ins":1,"insLines":0}]}
+{"n":129,"t":38496.43,"row":1,"focus":false,"ev":"sel","doc":"d4","kind":null,"inActive":true,"before":null,"after":[[0,1,0,1]],"sinceChange":0.46}
+{"n":130,"t":38496.57,"row":1,"focus":false,"ev":"doc","doc":"d4","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":3856.88,"caret":[[0,1,0,1]],"ch":[]}
+{"n":131,"t":38798.35,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":false,"visible":true,"inSave":false,"sinceKb":4158.65,"caret":null,"ch":[{"s":[0,0],"e":[0,0],"del":0,"ins":1,"insLines":0}]}
+{"n":132,"t":38798.76,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":false,"visible":true,"inSave":false,"sinceKb":4159.07,"caret":null,"ch":[]}
+{"n":133,"t":39799.35,"row":1,"focus":false,"ev":"MARK","label":"PROBE 33 applyEdit on a document that is not visible (hidden-81.js)"}
+{"n":134,"t":39907.6,"row":1,"focus":false,"ev":"doc","doc":"d5","scheme":"file","reason":null,"inActive":false,"visible":false,"inSave":false,"sinceKb":5267.89,"caret":null,"ch":[{"s":[0,0],"e":[0,0],"del":0,"ins":1,"insLines":0}]}
+{"n":135,"t":39908.24,"row":1,"focus":false,"ev":"doc","doc":"d5","scheme":"file","reason":null,"inActive":false,"visible":false,"inSave":false,"sinceKb":5268.55,"caret":null,"ch":[]}
+{"n":136,"t":40410.78,"row":1,"focus":false,"ev":"MARK","label":"PROBE 34 timer: TextEditor.edit at caret every 200ms x10"}
+{"n":137,"t":40552.83,"row":1,"focus":false,"ev":"doc","doc":"d4","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":5913.12,"caret":[[0,1,0,1]],"ch":[{"s":[0,1],"e":[0,1],"del":0,"ins":1,"insLines":0}]}
+{"n":138,"t":40553.92,"row":1,"focus":false,"ev":"sel","doc":"d4","kind":null,"inActive":true,"before":[[0,1,0,1]],"after":[[0,2,0,2]],"sinceChange":1.1}
+{"n":139,"t":40755.4,"row":1,"focus":false,"ev":"doc","doc":"d4","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":6115.7,"caret":[[0,2,0,2]],"ch":[{"s":[0,2],"e":[0,2],"del":0,"ins":1,"insLines":0}]}
+{"n":140,"t":40755.79,"row":1,"focus":false,"ev":"sel","doc":"d4","kind":null,"inActive":true,"before":[[0,2,0,2]],"after":[[0,3,0,3]],"sinceChange":0.39}
+{"n":141,"t":40962.31,"row":1,"focus":false,"ev":"doc","doc":"d4","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":6322.61,"caret":[[0,3,0,3]],"ch":[{"s":[0,3],"e":[0,3],"del":0,"ins":1,"insLines":0}]}
+{"n":142,"t":40963.2,"row":1,"focus":false,"ev":"sel","doc":"d4","kind":null,"inActive":true,"before":[[0,3,0,3]],"after":[[0,4,0,4]],"sinceChange":0.9}
+{"n":143,"t":41168.98,"row":1,"focus":false,"ev":"doc","doc":"d4","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":6529.26,"caret":[[0,4,0,4]],"ch":[{"s":[0,4],"e":[0,4],"del":0,"ins":1,"insLines":0}]}
+{"n":144,"t":41170.08,"row":1,"focus":false,"ev":"sel","doc":"d4","kind":null,"inActive":true,"before":[[0,4,0,4]],"after":[[0,5,0,5]],"sinceChange":1.12}
+{"n":145,"t":41376.07,"row":1,"focus":false,"ev":"doc","doc":"d4","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":6736.35,"caret":[[0,5,0,5]],"ch":[{"s":[0,5],"e":[0,5],"del":0,"ins":1,"insLines":0}]}
+{"n":146,"t":41377.95,"row":1,"focus":false,"ev":"sel","doc":"d4","kind":null,"inActive":true,"before":[[0,5,0,5]],"after":[[0,6,0,6]],"sinceChange":1.89}
+{"n":147,"t":41580.81,"row":1,"focus":false,"ev":"doc","doc":"d4","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":6941.11,"caret":[[0,6,0,6]],"ch":[{"s":[0,6],"e":[0,6],"del":0,"ins":1,"insLines":0}]}
+{"n":148,"t":41581.61,"row":1,"focus":false,"ev":"sel","doc":"d4","kind":null,"inActive":true,"before":[[0,6,0,6]],"after":[[0,7,0,7]],"sinceChange":0.81}
+{"n":149,"t":41789.3,"row":1,"focus":false,"ev":"doc","doc":"d4","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":7149.59,"caret":[[0,7,0,7]],"ch":[{"s":[0,7],"e":[0,7],"del":0,"ins":1,"insLines":0}]}
+{"n":150,"t":41791.21,"row":1,"focus":false,"ev":"sel","doc":"d4","kind":null,"inActive":true,"before":[[0,7,0,7]],"after":[[0,8,0,8]],"sinceChange":1.9}
+{"n":151,"t":41993.03,"row":1,"focus":false,"ev":"doc","doc":"d4","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":7353.34,"caret":[[0,8,0,8]],"ch":[{"s":[0,8],"e":[0,8],"del":0,"ins":1,"insLines":0}]}
+{"n":152,"t":41993.37,"row":1,"focus":false,"ev":"sel","doc":"d4","kind":null,"inActive":true,"before":[[0,8,0,8]],"after":[[0,9,0,9]],"sinceChange":0.34}
+{"n":153,"t":42196.6,"row":1,"focus":false,"ev":"doc","doc":"d4","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":7556.9,"caret":[[0,9,0,9]],"ch":[{"s":[0,9],"e":[0,9],"del":0,"ins":1,"insLines":0}]}
+{"n":154,"t":42197.03,"row":1,"focus":false,"ev":"sel","doc":"d4","kind":null,"inActive":true,"before":[[0,9,0,9]],"after":[[0,10,0,10]],"sinceChange":0.44}
+{"n":155,"t":42401.29,"row":1,"focus":false,"ev":"doc","doc":"d4","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":false,"sinceKb":7761.6,"caret":[[0,10,0,10]],"ch":[{"s":[0,10],"e":[0,10],"del":0,"ins":1,"insLines":0}]}
+{"n":156,"t":42401.79,"row":1,"focus":false,"ev":"sel","doc":"d4","kind":null,"inActive":true,"before":[[0,10,0,10]],"after":[[0,11,0,11]],"sinceChange":0.5}
+{"n":157,"t":43105.07,"row":1,"focus":false,"ev":"MARK","label":"PROBE 35 timer: executeCommand type at caret every 200ms x10"}
+{"n":158,"t":43216.18,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":false,"visible":true,"inSave":false,"sinceKb":8576.45,"caret":null,"ch":[{"s":[5,5],"e":[5,5],"del":0,"ins":1,"insLines":0}]}
+{"n":159,"t":43218.18,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Keyboard","inActive":false,"before":[[5,5,5,5]],"after":[[5,6,5,6]],"sinceChange":2.03}
+{"n":160,"t":43420.99,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":false,"visible":true,"inSave":false,"sinceKb":202.81,"caret":null,"ch":[{"s":[5,6],"e":[5,6],"del":0,"ins":1,"insLines":0}]}
+{"n":161,"t":43421.47,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Keyboard","inActive":false,"before":[[5,6,5,6]],"after":[[5,7,5,7]],"sinceChange":0.49}
+{"n":162,"t":43629.48,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":false,"visible":true,"inSave":false,"sinceKb":207.97,"caret":null,"ch":[{"s":[5,7],"e":[5,7],"del":0,"ins":1,"insLines":0}]}
+{"n":163,"t":43631.14,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Keyboard","inActive":false,"before":[[5,7,5,7]],"after":[[5,8,5,8]],"sinceChange":1.68}
+{"n":164,"t":43836.12,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":false,"visible":true,"inSave":false,"sinceKb":204.97,"caret":null,"ch":[{"s":[5,8],"e":[5,8],"del":0,"ins":1,"insLines":0}]}
+{"n":165,"t":43837.46,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Keyboard","inActive":false,"before":[[5,8,5,8]],"after":[[5,9,5,9]],"sinceChange":1.35}
+{"n":166,"t":44038.53,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":false,"visible":true,"inSave":false,"sinceKb":201.08,"caret":null,"ch":[{"s":[5,9],"e":[5,9],"del":0,"ins":1,"insLines":0}]}
+{"n":167,"t":44038.88,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Keyboard","inActive":false,"before":[[5,9,5,9]],"after":[[5,10,5,10]],"sinceChange":0.35}
+{"n":168,"t":44244.79,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":false,"visible":true,"inSave":false,"sinceKb":205.88,"caret":null,"ch":[{"s":[5,10],"e":[5,10],"del":0,"ins":1,"insLines":0}]}
+{"n":169,"t":44245.98,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Keyboard","inActive":false,"before":[[5,10,5,10]],"after":[[5,11,5,11]],"sinceChange":1.22}
+{"n":170,"t":44452.36,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":false,"visible":true,"inSave":false,"sinceKb":206.37,"caret":null,"ch":[{"s":[5,11],"e":[5,11],"del":0,"ins":1,"insLines":0}]}
+{"n":171,"t":44453.43,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Keyboard","inActive":false,"before":[[5,11,5,11]],"after":[[5,12,5,12]],"sinceChange":1.07}
+{"n":172,"t":44659.39,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":false,"visible":true,"inSave":false,"sinceKb":205.96,"caret":null,"ch":[{"s":[5,12],"e":[5,12],"del":0,"ins":1,"insLines":0}]}
+{"n":173,"t":44660.04,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Keyboard","inActive":false,"before":[[5,12,5,12]],"after":[[5,13,5,13]],"sinceChange":0.65}
+{"n":174,"t":44866.75,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":false,"visible":true,"inSave":false,"sinceKb":206.7,"caret":null,"ch":[{"s":[5,13],"e":[5,13],"del":0,"ins":1,"insLines":0}]}
+{"n":175,"t":44868.15,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Keyboard","inActive":false,"before":[[5,13,5,13]],"after":[[5,14,5,14]],"sinceChange":1.41}
+{"n":176,"t":45069.61,"row":1,"focus":false,"ev":"doc","doc":"d3","scheme":"file","reason":null,"inActive":false,"visible":true,"inSave":false,"sinceKb":201.46,"caret":null,"ch":[{"s":[5,14],"e":[5,14],"del":0,"ins":1,"insLines":0}]}
+{"n":177,"t":45069.99,"row":1,"focus":false,"ev":"sel","doc":"d3","kind":"Keyboard","inActive":false,"before":[[5,14,5,14]],"after":[[5,15,5,15]],"sinceChange":0.39}
+{"n":178,"t":45774.01,"row":1,"focus":false,"ev":"MARK","label":"PROBE 36 reload from disk (file written outside the editor)"}
+{"n":179,"t":45881.87,"row":1,"focus":false,"ev":"willSave","doc":"d4","reason":1}
+{"n":180,"t":45886.95,"row":1,"focus":false,"ev":"doc","doc":"d4","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":true,"sinceKb":816.95,"caret":[[0,11,0,11]],"ch":[]}
+{"n":181,"t":45887.51,"row":1,"focus":false,"ev":"doc","doc":"d4","scheme":"file","reason":null,"inActive":true,"visible":true,"inSave":true,"sinceKb":817.52,"caret":[[0,11,0,11]],"ch":[]}
+{"n":182,"t":45887.63,"row":1,"focus":false,"ev":"didSave","doc":"d4"}
+{"n":183,"t":49392.39,"row":1,"focus":false,"ev":"MARK","label":"PROBE DONE"}
