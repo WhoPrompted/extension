@@ -40,7 +40,7 @@ const SCHEME = 'whoprompted-preview';
 const NODE_URL = 'https://nodejs.org/en/download';
 const tilde = (p: string) => p.replace(homedir(), '~');
 
-// P0 agents (docs/product.md) are listed in ./agents. Only ones with a complete part can be selected; the rest are listed when detected (#6 adds them).
+// P0 agents (docs/product.md) are listed in ./agents. Only ones with a complete part can be selected; the rest are listed when detected (#6 adds them; Codex CLI is selectable on macOS and Linux only).
 // Files and PATH only: no agent process is started.
 export const detect = () =>
   AGENTS.filter((a) => (a.cli && find(a.cli)) || (a.dir && existsSync(isAbsolute(a.dir) ? a.dir : join(homedir(), a.dir))) || (a.ext && vscode.extensions.getExtension(a.ext)));
@@ -126,12 +126,12 @@ async function runOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo): Prom
   const repo = await currentRepo();
   const found = detect();
   if (!found.some((a) => a.setup)) {
-    vscode.window.showInformationMessage('WhoPrompted found no supported agent. Claude Code is the only one supported so far.');
+    vscode.window.showInformationMessage('WhoPrompted found no supported agent. Supported so far: Claude Code, and Codex CLI on macOS and Linux.');
     return;
   }
   // Unsupported agents appear as headers: listed, never selectable.
   const items: (vscode.QuickPickItem & { agent?: EditorAgent })[] = found.map((a) =>
-    a.setup ? { label: a.name, description: 'detected', picked: true, agent: a } : { label: `${a.name}: detected, not supported yet`, kind: vscode.QuickPickItemKind.Separator },
+    a.setup ? { label: a.name, description: 'detected', picked: true, agent: a } : { label: `${a.name}: detected, ${a.slug ? 'macOS and Linux only for now' : 'not supported yet'}`, kind: vscode.QuickPickItemKind.Separator },
   );
   const agents = await vscode.window.showQuickPick(items, { title: 'WhoPrompted: set up capture for which agents?', canPickMany: true });
   if (!agents) return;

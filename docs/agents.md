@@ -1,8 +1,8 @@
 # Adding an agent
 
 > Written for #54 ([ADR 0017](decisions/0017-agent-adapters.md)) before the code, as a paper check of the adapter layer against the other P0 agents.
-> Nothing here was run against a real agent. The "gives" and "lacks" lines come from each agent's published hook or plugin documentation as the
-> product notes and issue #6 summarise them; the issue that adds the agent confirms every line by hand and corrects this file in the same PR.
+> The "gives" and "lacks" lines come from each agent's published hook or plugin documentation as the
+> product notes and issue #6 summarise them; the issue that adds an agent checks every line and corrects this file in the same PR (Codex CLI: done in #88, against its published documentation).
 
 ## What an agent is made of
 
@@ -31,7 +31,8 @@ The layer is built from Claude Code alone. These are the places a second complet
 3. **The scope picker in onboarding** asks once per selected agent, using the part's `choices()`. A plugin agent whose "scope" is a file in the repository needs its own choices (see below).
 4. **Plugin delivery** (in-process agents). `dist/hook.js` cannot be loaded into an agent as a plugin; a plugin agent needs either a small plugin file that runs `hook.js <slug>` (one process per edit, same contract as a command hook) or a plugin built from `src/hooks/` as a fourth bundle. Choosing between them is the first plugin agent's re-plan (ADR 0017, Consequences).
 5. **A before/after line diff** for agents that send no patch. Not built here (non-goal); it lands in the first agent that needs it, as a helper under `src/hooks/` that a part calls from `read()`.
-6. **`hookLine`** (`src/extension/setup.ts`) writes `hook.js` with no agent argument, which is Claude Code's form. The first other agent gives it an agent parameter (`hook.js <slug>`); Claude Code's line must stay byte for byte as it is.
+6. **`hookLine`** (`src/extension/setup.ts`) writes `hook.js` with no agent argument, which is Claude Code's form. The first other agent gives it an agent parameter (`hook.js <slug>`); Claude Code's line must stay byte for byte as it is. Done in #88 (a fourth parameter).
+7. **Several files per event** (`src/hooks/agents/index.ts`, `capture.ts`). Found in #88: a patch can edit several files, so `read()` may return a draft or a list of drafts; `capture.ts` writes one spool record per draft, adding the index to the spool key when there is more than one (owner's decision, 2026-12-12). Claude Code's part, records and hook line are unchanged.
 
 ## Listing an agent as supported
 
@@ -48,14 +49,19 @@ For each: what its edit event, model, session ID, session reopening and hook loc
 
 ### Codex CLI (`codex`): command hook
 
-- **Kind:** runs a command on each edit (PostToolUse on the `apply_patch` tool), like Claude Code.
-- **Edit event:** the tool input holds patch text in Codex's own format (`*** Begin Patch`, `*** Update File: <path>`, hunks of `+`, `-` and context lines under `@@`). It names the file and the lines the agent added, but gives **no new-file line numbers**: they come from the `@@` context matched against the file, or from the file's line hashes alone. Added lines (`+`) are the agent's own, so `line_hashes` work. A whole-file add has all lines.
-- **Line numbers:** lacks them directly. The part computes them by locating the hunk in the file after the edit; if it cannot, it writes the range without `content_hash` (the store's existing fallback). Needs no shared change.
-- **Session ID:** a session id is in the event; the transcript path too. **Model:** the event is expected to carry the model name; the part's `model()` reads it from the local record's own fields (the part stores it as a local-only field), so no transcript lookup. To be confirmed hands-on.
-- **Session reopening:** `codex resume <id>` exists, so an Open session action is possible later; not in this issue's scope (it keeps Copy session ID).
-- **Name to `hook.js`:** the hook command in `~/.codex` config is `... hook.js codex`, written by the part's setup. `hookLine` needs its agent parameter (item 6).
-- **Hook file location:** the user's `~/.codex` (user scope) or a repository-level `.codex` folder; a repository one can be committed, so setup must refuse a tracked file as it does for `.claude/settings.local.json` (shared `git ls-files` check).
-- **Shared pieces:** items 1, 3 and 6.
+Facts below are from Codex CLI's published documentation (version 0.177.3, read 2026-12-12): the hooks page (<https://developers.openai.com/codex/hooks>), the hook schemas and release notes of that version, and the `apply_patch` grammar in its source (`codex-rs/apply-patch/src/parser.rs`). What the documentation does not state is listed as open, not assumed.
+
+- **Kind:** runs a command on each edit: `PostToolUse` with `tool_name` `apply_patch` (a `matcher` of `apply_patch`, `Edit` or `Write` selects it; the event still reports `apply_patch`). The command gets one JSON object on stdin and runs with the session `cwd` as its working directory. Hooks are on by default; `[features] hooks = false` in `config.toml` turns them off. Release 0.124.0's notes are the first to call hooks stable and to list hooks for `apply_patch` edits, so older releases are refused.
+- **Edit event:** `tool_input.command` holds the patch text. `tool_response` is "tool-specific output" with no documented shape, so the part does not read it. The patch grammar: optional `*** Environment ID:`, then `*** Add File: <path>` (every following line starts with `+`), `*** Delete File: <path>`, or `*** Update File: <path>` with an optional `*** Move to: <path>` line and then hunks (`@@` or `@@ <context>`, lines starting `+`, `-` or a space, optionally `*** End of File`). The new path of a moved file is the one after `Move to`. The patch gives **no new-file line numbers**: the part locates each hunk in the file after the edit, and writes the range without `content_hash` where it cannot (ADR 0008). A whole-file add has all its lines. A delete writes nothing.
+- **Paths:** the 0.177.3 parser accepts relative and absolute hunk paths and resolves a relative one against the `cwd`; the event carries `cwd`.
+- **Session ID and model:** `session_id` (a subagent's hooks carry the parent's) and `model` ("active model slug") are in the common input; in the 0.177.3 `PostToolUse` schema `model`, `session_id`, `cwd`, `transcript_path`, `tool_use_id` and `turn_id` are required. No version field exists in the schema, so the version is `unknown`. The provider is not in the event; the part writes `openai/<model>` (ADR 0027). The part stores `model` as a local-only field and `model()` reads it back: no transcript read (the documentation calls the transcript format unstable).
+- **Remote targets:** the 0.177.3 schema has an optional `tool_target_is_remote`; when true the hook must not read the target locally, so the part reads nothing.
+- **Session reopening:** `codex resume <id>` exists, so an Open session action is possible later (#87); this issue keeps Copy session ID.
+- **Name to `hook.js`:** the hook command in `hooks.json` is `... hook.js codex`, written by the part's setup (`hookLine` takes an agent argument, item 6).
+- **Hook file location:** `$CODEX_HOME/hooks.json` (`~/.codex/hooks.json` when `CODEX_HOME` is unset) at user scope, and `<repo>/.codex/hooks.json` at project scope. Codex also reads `/etc/codex/hooks.json` and inline `[hooks]` tables in `config.toml`, loads every source, and warns when one layer uses both formats; WhoPrompted writes `hooks.json` only (ADR 0027). A project layer loads only in a project the user trusted; user hooks load in untrusted projects too. A repository `hooks.json` can be committed, so setup refuses a tracked file as it does for `.claude/settings.local.json` and keeps an untracked one in `info/exclude`.
+- **Trust:** a non-managed hook runs only after the user reviews and trusts it with `/hooks` in the CLI; Codex records trust against the hook's hash, so a new or changed hook is skipped until trusted, and prints a warning at startup that tells the user to open `/hooks`. `--dangerously-bypass-hook-trust` skips it for one run; WhoPrompted never uses it. Where trust is stored is not documented, so WhoPrompted cannot read it and its status row always asks the user to trust the hook.
+- **Open (not in the documentation):** which shell runs a hook command (the documentation's own examples use `$(...)` and quoting, which need one; `hookLine` is a POSIX `sh` line and prints nothing and exits 0); whether an `apply_patch` the model runs as a shell command is reported as `apply_patch` or as `Bash` (the documentation says shell commands match as `Bash`; an edit reported as `Bash` is the existing known limit and is not recorded); and the shape of `tool_response`.
+- **Shared pieces:** items 1, 3, 6 and 7 (item 7 is the one the paper check did not name: an `apply_patch` can change several files). Item 3 needed no change to the picker: the part's `choices()` offer all projects and this repository only.
 
 ### opencode (`opencode`): in-process plugin
 
