@@ -1,7 +1,7 @@
 // First-run onboarding (#4, ADR 0007): find agents, ask scope, preview every change, back up, write. Each agent's part supplies its own choices and plan (ADR 0017); Claude Code is the only complete one.
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, isAbsolute, join, relative } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative } from 'node:path';
 import * as vscode from 'vscode';
 import { findRepo } from '../hooks/repo';
 import {
@@ -218,9 +218,25 @@ export function mayRun(repo: Repo | undefined) {
     }
   };
   const roots = [...(vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath), ...(repo ? [repo.root] : [])].map(real);
+  // A folder has several spellings on macOS (letter case, Unicode form, `/System/Volumes/Data`, `/.vol/<device>/2/`) that text comparison
+  // calls different. Device and inode are the same for all of them (ADR 0018). bigint: some inodes exceed 2^53.
+  const id = (p: string) => {
+    try {
+      const s = statSync(p, { bigint: true });
+      return `${s.dev}:${s.ino}`;
+    } catch {
+      return undefined;
+    }
+  };
+  const rootIds = new Set(roots.map(id));
   return (node: string) => {
     if (!vscode.workspace.isTrusted || !isAbsolute(node)) return false;
     const n = real(node);
+    for (let p = n; ; p = dirname(p)) {
+      const i = id(p);
+      if (i && rootIds.has(i)) return false;
+      if (dirname(p) === p) break;
+    }
     return roots.every((r) => outside(relative(r, n)));
   };
 }
