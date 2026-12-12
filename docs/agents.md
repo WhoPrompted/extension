@@ -2,7 +2,7 @@
 
 > Written for #54 ([ADR 0017](decisions/0017-agent-adapters.md)) before the code, as a paper check of the adapter layer against the other P0 agents.
 > The "gives" and "lacks" lines come from each agent's published hook or plugin documentation as the
-> product notes and issue #6 summarise them; the issue that adds an agent checks every line and corrects this file in the same PR (Codex CLI: done in #88, against its published documentation).
+> product notes and issue #6 summarise them; the issue that adds an agent checks every line and corrects this file in the same PR (Codex CLI: done in #88, opencode: done in #89, each against its published documentation; pi and Copilot are still the summaries).
 
 ## What an agent is made of
 
@@ -10,7 +10,7 @@ Two files, neither importing `vscode`, plus one line in each registry.
 
 | Part | Runs in | Provides |
 |---|---|---|
-| `src/hooks/agents/<slug>.ts` | `dist/hook.js` (Node 18, once per edit, under 50 ms) | `read(event)`: the event as a draft record (edited file, line spans with the agent's own lines, session ID, spool key, local-only fields), or nothing. Optional `model(record)`: `{ model_id: '<provider>/<model>', version }` or `{}`. Imports only from `src/hooks/`. |
+| `src/hooks/agents/<slug>.ts` | `dist/hook.js` (Node 18, once per edit, under 50 ms) | `read(event)`: the event as a draft record (edited file, line spans with the agent's own lines, session ID, spool key, local-only fields), or nothing. A plugin agent's event is built by its transport in the plugin bundle (item 4), not read from stdin. Optional `model(record)`: `{ model_id: '<provider>/<model>', version }` or `{}`. Imports only from `src/hooks/`. |
 | `src/extension/agents/<slug>.ts` | `dist/extension.js` and, for the clean-up, `dist/uninstall.js` | Display name, detection hints, the hover's session action, and (for a complete part) setup, status rows, Remove targets and the Windows manual step. |
 
 Registries: `src/hooks/agents/index.ts` (slug to hook part, plus ADR 0015's `agentOf`) and `src/extension/agents/index.ts` (ordered list shown in onboarding).
@@ -29,16 +29,17 @@ The layer is built from Claude Code alone. These are the places a second complet
 1. **`Item` and `Kind`** (`src/extension/setup.ts`). `Item` (the ids in the status and Remove lists: `claude-user`, `claude-repo`, `git`) and `Kind` (`claude`, `script`, `gitconfig`) are closed unions. An agent with its own files adds its ids and its kind.
 2. **`windowsPlan`'s signature** (`install.ts`) takes one scope for Claude Code. It has to take a scope per agent once a second agent can be set up by hand on Windows.
 3. **The scope picker in onboarding** asks once per selected agent, using the part's `choices()`. A plugin agent whose "scope" is a file in the repository needs its own choices (see below).
-4. **Plugin delivery** (in-process agents). `dist/hook.js` cannot be loaded into an agent as a plugin; a plugin agent needs either a small plugin file that runs `hook.js <slug>` (one process per edit, same contract as a command hook) or a plugin built from `src/hooks/` as a fourth bundle. Choosing between them is the first plugin agent's re-plan (ADR 0017, Consequences).
-5. **A before/after line diff** for agents that send no patch. Not built here (non-goal); it lands in the first agent that needs it, as a helper under `src/hooks/` that a part calls from `read()`.
-6. **`hookLine`** (`src/extension/setup.ts`) writes `hook.js` with no agent argument, which is Claude Code's form. The first other agent gives it an agent parameter (`hook.js <slug>`); Claude Code's line must stay byte for byte as it is. Done in #88 (a fourth parameter).
+4. **Plugin delivery** (in-process agents). Done in #89 ([ADR 0028](decisions/0028-in-process-plugin-delivery-and-changed-lines.md)): `src/hooks/plugin.ts` is a fourth bundle, `dist/plugin.cjs`, copied to `~/.whoprompted/plugin.cjs` next to `hook.js` (same version file, never downgraded, deleted by uninstall). The agent's plugin folder gets one small loader file, written by the part's setup, that imports the bundle and returns the agent's plugin. No process is started per edit. Another plugin agent adds its transport to the bundle (its events to the part's `read()` event) and a loader of its own shape; the loader file for opencode is `LOADER` in `src/extension/agents/opencode.ts`.
+5. **A before/after line diff** for agents that send no patch. Done in #89: `src/hooks/lines.ts`, `changedSpans(before, after)`, with no agent knowledge. The transport reads the file before the edit, the part reads it after.
+8. **Plugin files on Windows** (found in #89). Uninstall used to do nothing on Windows and setup wrote nothing there. A part whose `setup.windows` is true runs its setup, status and Remove on Windows (no shell, no git; repository scope is not offered, because the tracked-file check needs git); `setup.whole` marks a file that is only ours, which Remove deletes. Uninstall deletes `~/.whoprompted/plugin.cjs` and the loaders the backup index records, on every operating system.
+6. **`hookLine`** (`src/extension/setup.ts`) writes `hook.js` with no agent argument, which is Claude Code's form. The first other agent gives it an agent parameter (`hook.js <slug>`); Claude Code's line must stay byte for byte as it is. Done in #88 (a fourth parameter). opencode needs none (no shell line).
 7. **Several files per event** (`src/hooks/agents/index.ts`, `capture.ts`). Found in #88: a patch can edit several files, so `read()` may return a draft or a list of drafts; `capture.ts` writes one spool record per draft, adding the index to the spool key when there is more than one (owner's decision, 2026-12-12). Claude Code's part, records and hook line are unchanged.
 
 ## Listing an agent as supported
 
 When an agent's part is complete, a pull request that lists it touches exactly these, and nothing else shared:
 - its **registry lines**: one in `src/hooks/agents/index.ts`, one in `src/extension/agents/index.ts` (its row there stops being detection-only);
-- the **"only one supported so far" message** in `runOnboarding` (`src/extension/onboarding.ts`), which names Claude Code;
+- the **supported-agents message** in `runOnboarding` (`src/extension/onboarding.ts`), which names the supported agents;
 - the **README** (supported agents, usage, known limits) and `docs/product.md`;
 - the **Marketplace keywords** in `package.json` (the agent's name, added in the release that ships it, never before; see AGENTS.md);
 - `docs/architecture.md` (the agent's row in the hook description) and this file's section for it.
@@ -65,34 +66,40 @@ Facts below are from Codex CLI's published documentation (version 0.177.3, read 
 
 ### opencode (`opencode`): in-process plugin
 
-- **Kind:** loads a plugin inside the agent (`tool.execute.after`).
-- **Edit event:** the plugin receives the tool name, arguments (file path, new text or an edit's old and new strings) and the output. Edits arrive as **old and new strings**, not a patch, so there are **no line numbers** and the agent's lines are the new string's lines: this is the first agent that needs the before/after line diff (item 5).
-- **Session ID:** the plugin context has a session id. **Model:** the plugin can see the model for the message; to be confirmed. It reaches capture as a local-only field written by the plugin.
-- **Session reopening:** `opencode --session <id>` is possible; out of scope here.
-- **Name to `hook.js`:** a plugin file that spawns `hook.js opencode` with the event JSON on stdin (one process per edit, the same contract and under-50-ms rule as a command hook), or in-process capture built from `src/hooks/` (item 4). Either way `tool.name` is written by the shared writer.
-- **Hook file location:** a plugin file in the user's config (`~/.config/opencode/plugin/`) or in the repository (`.opencode/plugin/`), which can be committed; same tracked-file refusal.
-- **Shared pieces:** items 1, 3, 4, 5, 6.
+Facts below are from opencode's published documentation (version 2.5.1, read 2026-12-12; the docs site's main pages and the previous-version pages at `/v1/docs`) and the published `@opencode/plugin` 2.5.1 and `@opencode-ai/plugin` 1.19.6 types. What the documentation does not state is listed as open, not assumed.
+
+- **Versions:** the release users install now is opencode 2.x (GitHub release v2.5.1, 2026-12-09; the install page installs `@opencode/cli`). It loads only the V2 plugin API. The npm package `opencode-ai` is the older 1.x line (last release 1.19.6, 2026-11-17), whose plugin API is different and which the documentation says V2 does not run. WhoPrompted captures opencode 2.x only; 1.x is a known limit.
+- **Kind:** loads a plugin inside the agent's server process: a default export `Plugin.define({ id, setup(ctx) })` (`define` returns its argument). `setup` may return a cleanup function. The plugin runtime is not named in the V2 pages read (1.x ran plugins under Bun).
+- **Edit events:** `ctx.tool.hook("execute.before", e)` and `("execute.after", e)`. Both carry `e.tool`, `e.sessionID`, `e.id` (the call ID, the same on both) and `e.input` (the tool's arguments, with the file path); `execute.after` adds `status` (`completed` or `error`). The edit tools are `edit` (`path`, `oldString`, `newString`, `replaceAll`), `write` (`path`, `content`; creates or completely replaces) and the patch tool (`patchText` with `*** Add File:`, `*** Update File:`, `*** Move to:` and `*** Delete File:` sections, paths relative to the project; the V2 tools page calls it `patch` and says it is offered for supported GPT models only; the 1.x docs call it `apply_patch`). The part reads `path` or `filePath`, and both patch names. `multiedit` is on neither tools page. The documentation does not say per tool that the hooks fire, only for tools in general. Edits arrive as old and new strings or whole content, never line numbers, and the old content is gone after the tool runs: so the before hook reads the file, and `changedSpans` (item 5) finds the changed lines after.
+- **Paths:** `ctx.location.directory` is the working directory; the plugin resolves a relative path against it.
+- **Session ID and model:** the tool events carry `sessionID`. The model is on `ctx.session.hook("model.request", e)` (`e.sessionID`, `e.model` with `providerID` and `id`), not on the tool events; the plugin keeps `sessionID` to `<provider>/<model>` and writes it into the record as a local-only field, so a session whose model call the plugin has not seen (for example, the plugin loaded mid-session) shows "model unknown". opencode gives no version, so it is `unknown`.
+- **Session reopening:** opencode can resume a session by ID; out of scope here, the hover keeps Copy session ID.
+- **Name to capture:** no `hook.js` command: the loader imports `~/.whoprompted/plugin.cjs` (item 4) and the transport calls `capture(event, 'opencode')`. `tool.name` is written by the shared writer. The spool key is the call ID, so a user and a repository loader both firing write one record (a patch over several files adds the file's index, as in #88).
+- **Plugin file location:** `~/.config/opencode/plugins/` (all projects) and `<repo>/.opencode/plugins/` (this repository): `plugins/` plural. The pages read give `~/.config/opencode` for every operating system and name no other Windows user folder; the system folder on Windows is `%ProgramData%\opencode`. A `.js` or `.ts` file there loads at start-up, and changes under watched config folders reload without a restart. A repository file can be committed, so setup refuses a tracked file as it does for Codex and keeps an untracked one in `info/exclude`. On Windows only user scope is offered (item 8).
+- **Open (not in the documentation):** whether a plugin file may import a file outside its folder (the loader imports an absolute file URL and catches every failure, so a refusal means no capture and nothing else); whether two loaders with the same plugin `id` (user and repository) both load; whether the tool hooks fire for each edit tool; whether the formatter that may run after a write has run when `execute.after` fires (a formatter that runs later moves lines, which line hashes absorb).
+- **Not recorded:** opencode 1.x; edits made through opencode's shell tool; a deleted file; a file over 4 MB or one that cannot be read when the edit starts.
+- **Shared pieces:** items 1, 3, 4, 5 and 8.
 
 ### pi (`pi`): in-process extension
 
 - **Kind:** an extension loaded inside the agent (`tool_result`).
-- **Edit event:** like opencode, the extension sees the tool's input and result; edits are old/new text or a whole file write. **No line numbers**; needs the before/after diff (item 5). Whole-file writes give all lines as the agent's.
+- **Edit event:** the extension sees the tool's input and result; edits are old/new text or a whole file write. **No line numbers**; it uses `changedSpans` (item 5), with the file read before the edit by its own transport. Whole-file writes over an existing file credit only the lines that differ.
 - **Session ID / model:** the extension context has both; to be confirmed. Written by the extension as local-only fields.
 - **Session reopening:** `pi --resume`-style reopening is unconfirmed; the hover keeps Copy session ID.
-- **Name to `hook.js`:** as opencode: the extension runs `hook.js pi` or captures in-process.
+- **Name to capture:** as opencode (item 4): a transport for pi in the plugin bundle and a loader file in pi's extension folder; the loader, the bundle and `changedSpans` are reused as they are. To be confirmed against pi's published documentation by #90.
 - **Hook file location:** the user's `~/.pi` folder or a repository `.pi` folder (can be committed; same refusal).
-- **Shared pieces:** items 1, 3, 4, 5, 6.
+- **Shared pieces:** items 1, 3, 4 (reused), 5 (reused), 8.
 
 ### Copilot agent mode and CLI (`copilot`): repository hook files
 
 - **Kind:** runs a command on each edit, configured by a **repository** file under `.github/hooks`. The CLI and agent mode in VS Code both read it.
-- **Edit event:** a PostToolUse-style event with tool name and input; edits carry the new text or a patch depending on the tool; line numbers and the agent's lines are **not guaranteed** and have to be confirmed per tool (a whole-file create gives all lines; an edit may need the before/after diff, item 5).
+- **Edit event:** a PostToolUse-style event with tool name and input; edits carry the new text or a patch depending on the tool; line numbers and the agent's lines are **not guaranteed** and have to be confirmed per tool (a whole-file create gives all lines; an edit may need the before/after diff: it reuses `changedSpans` (item 5), and #92 decides where its before content comes from, since a command hook runs after the edit).
 - **Session ID:** present in the event. **Model:** **not in the documented payload** (issue #6 open question); needs a hands-on test, and until then `model()` returns nothing and the record shows "model unknown".
 - **Session reopening:** none known; the hover keeps Copy session ID.
 - **Name to `hook.js`:** the hook file's command is `... hook.js copilot`.
 - **Hook file location:** `.github/hooks/*.json` is **a committed path**: writing it changes a file the team shares. Setup needs a different consent step from Claude Code's local-only file: the preview marks it "you will commit this" (the shared `commit` flag on a change already does), and the remove path must not delete a teammate's hooks (markers, as today).
-- **Shared pieces:** items 1, 3, 5, 6; and a "committed hook file" consent wording in onboarding that today's wording does not have.
+- **Shared pieces:** items 1, 3, 5 (reused), 6; and a "committed hook file" consent wording in onboarding that today's wording does not have.
 
 ## Result of the check
 
-No P0 agent needs a change to capture's shared writer, share, the store or the hover beyond what an agent's own part provides, except the shared pieces listed above. The one open design question is plugin delivery (item 4), which the first plugin agent settles by re-plan, as ADR 0017 already says.
+No P0 agent needs a change to capture's shared writer, share, the store or the hover beyond what an agent's own part provides, except the shared pieces listed above. Plugin delivery (item 4) and the changed-lines comparison (item 5) were the open design questions; #89 settled them in ADR 0028.
