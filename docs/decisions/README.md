@@ -19,3 +19,4 @@ One file per decision: `NNNN-kebab-title.md`. Write them with the `adr` skill. A
 | [0013](0013-capture-hashes-the-agents-lines.md) | Capture takes line hashes from the agent's own lines and checks the file only for the exact range hash (amends 0005) | accepted |
 | [0014](0014-full-checks-gate-main-and-publish.md) | The full `release` checks gate every PR into `main` and every publish, whatever the phase; `main` requires them with no admin bypass | accepted |
 | [0015](0015-local-record-names-its-agent.md) | A local record names its agent in `tool.name`; absent means Claude Code | accepted |
+| [0017](0017-agent-adapters.md) | One adapter per agent, in a hook part and an editor part; the hook command names its agent, and none means Claude Code | accepted |
