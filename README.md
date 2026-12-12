@@ -11,7 +11,8 @@ See which AI agent, model and session wrote each line of code, on hover in VS Co
 Install **WhoPrompted** (`PrakashSewani.whoprompted`) from the Extensions view in VS Code, from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=PrakashSewani.whoprompted), or from [Open VSX](https://open-vsx.org/extension/PrakashSewani/whoprompted) for VSCodium, Cursor and Windsurf (now Devin Desktop). Only VS Code is tested by the maintainer; the forks are best-effort.
 
 **Known limits**
-- Edits made by shell commands (`sed`, scripts, formatters) are not recorded: agents run those without an edit hook.
+- Edits made by shell commands (`sed`, scripts, formatters) are not recorded: agents run those without an edit hook. A line such a command changes inside an agent's block shows `changed since <agent> wrote it`.
+- `changed since` can also appear on an unrelated line: two partial copies of one block with exactly the missing number of lines between them, or an unchanged short line between two changed lines. It always names the agent that wrote the surrounding lines.
 - Windows setup is manual for now (automatic setup is planned, [#96](https://github.com/WhoPrompted/extension/issues/96)).
 - Claude Code and Codex CLI are supported. Codex capture is macOS and Linux only for now. Other agents are not recorded.
 - Edits Codex makes through shell commands other than `apply_patch` are not recorded.
@@ -27,14 +28,14 @@ From source: `npm ci && npm run package`, then `code --install-extension whoprom
 
 Open a file in a git repository that holds Agent Trace records (committed in `.agent-trace/`, or captured on this machine and not yet committed).
 
-Hover a line an agent wrote to see the agent, model, session ID and when. The line your cursor is on also gets a faint end-of-line note; turn it off with the setting `whoprompted.annotation.enabled`.
+Hover a line an agent wrote to see the agent, model, session ID and when. A line inside an agent's block that something changed afterwards (you, a formatter, a script) shows the same hover starting with `changed since <agent> wrote it`, and its note ends with `· changed since`, so you can still open the session behind it. The line your cursor is on also gets a faint end-of-line note; turn it off with the setting `whoprompted.annotation.enabled`.
 
 On a Claude Code line, **Open session** resumes that session in a VS Code terminal. It needs the `claude` command-line tool (the Claude Code editor extension alone is not enough), and Windows is not supported yet. If the conversation is not on your machine (a teammate recorded it, or Claude Code removed it after its cleanup period), you get one message saying so and can copy the ID instead. Lines from other agents, Codex CLI included, show a **Copy session ID** link.
 
 Attribution follows the line's content. It survives lines inserted above, moved or copied blocks (both copies show the agent), re-indenting, undo and a restart. It shows on a teammate's clone after commit and pull. It follows a line within its file: renaming the file or moving code to another file drops it.
 
 When a line shows nothing:
-- You changed it. Crediting it to you is planned (#15).
+- You changed it at the edge of a block, added it between agent lines, or rewrote the whole block, or something changed it and the line count between the agent's unchanged lines differs (for example a formatter splitting one line in two). Crediting your own changes to you is planned (#15).
 - The buffer has unsaved changes to it.
 - Its record has no per-line hashes (one from another tool) and the whole range no longer matches at its recorded position.
 - The file could not be read when the edit was captured.

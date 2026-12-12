@@ -58,7 +58,12 @@ interface Index {
   whole: Entry[]; // those without line hashes
 }
 const indexes = new WeakMap<Entry[], Index>(); // per index load: a keystroke does not rebuild it
-const matched = new WeakMap<vscode.TextDocument, { version: number; entries: Entry[]; found: (Entry | undefined)[] }>();
+// found: the record each line shows; pos: that line's place in it plus one, 0 when not known to be a single place (ADR 0024).
+interface Matched {
+  found: (Entry | undefined)[];
+  pos: Int32Array;
+}
+const matched = new WeakMap<vscode.TextDocument, Matched & { version: number; entries: Entry[] }>();
 
 function indexFor(entries: Entry[]): Index {
   let idx = indexes.get(entries);
@@ -92,11 +97,12 @@ function indexFor(entries: Entry[]): Index {
 //     The longest run wins, then the newest record.
 // (b) else a line that is neither short nor repeated in the buffer: the newest record line with its hash, anywhere in the file.
 // Runs start only at non-short lines and each is walked once, so the work is about the line hashes of the file; MAX_MATCH_STEPS bounds crafted packs.
-function matchLines(doc: vscode.TextDocument, entries: Entry[]): (Entry | undefined)[] {
+function matchLines(doc: vscode.TextDocument, entries: Entry[]): Matched {
   const done = matched.get(doc);
-  if (done?.version === doc.version && done.entries === entries) return done.found;
+  if (done?.version === doc.version && done.entries === entries) return done;
   const idx = indexFor(entries);
   const found: (Entry | undefined)[] = [];
+  const pos = new Int32Array(doc.lineCount);
   if (idx.byHash.size) {
     const text = doc.getText().split('\n');
     const h = text.map(lineHash);
@@ -128,24 +134,45 @@ function matchLines(doc: vscode.TextDocument, entries: Entry[]): (Entry | undefi
         ends.set(diag, b);
         if (b > a)
           for (let j = a; j <= b; j++)
-            if (!len[j] || b - a + 1 > len[j] || (b - a + 1 === len[j] && r < rank[j])) (len[j] = b - a + 1), (rank[j] = r), (found[j] = e);
+            if (!len[j] || b - a + 1 > len[j] || (b - a + 1 === len[j] && r < rank[j])) (len[j] = b - a + 1), (rank[j] = r), (found[j] = e), (pos[j] = ka + (j - a) + 1);
       }
     }
-    h.forEach((x, i) => !found[i] && !short[i] && count.get(x) === 1 && (found[i] = idx.byHash.get(x)?.[0].e));
+    h.forEach((x, i) => {
+      if (found[i] || short[i] || count.get(x) !== 1) return;
+      const hits = idx.byHash.get(x);
+      const top = hits?.[0];
+      if (!top) return;
+      found[i] = top.e;
+      if (hits.filter((y) => y.e === top.e).length === 1) pos[i] = top.k + 1; // a hash repeated inside the record has no single place
+    });
   }
-  matched.set(doc, { version: doc.version, entries, found });
-  return found;
+  const m = { version: doc.version, entries, found, pos };
+  matched.set(doc, m);
+  return m;
+}
+
+// ADR 0024: an unmatched line between two anchors of one record, with as many lines as the record has between them, is that record's line changed since.
+function changedSince(m: Matched, whole: Entry[], line: number, count: number): Entry | undefined {
+  let i = line;
+  while (i >= 0 && !m.found[i]) i--;
+  let j = line;
+  while (j < count && !m.found[j]) j++;
+  const e = m.found[i];
+  // shortcut: a whole-range record anywhere over the run blocks the label rather than being checked line by line; upgrade if other producers need it.
+  if (!e?.ai || m.found[j] !== e || !m.pos[i] || m.pos[j] <= m.pos[i] || j - i !== m.pos[j] - m.pos[i] || whole.some((w) => w.start <= j && w.end >= i + 2)) return undefined;
+  return e;
 }
 
 // The newest matching entry for the 0-based line, if it is AI-written. Entries without line hashes
 // (other producers) keep the whole-range check at their recorded position (ADR 0006).
-function lookup(store: Store, doc: vscode.TextDocument, line: number): Entry | undefined {
+function lookup(store: Store, doc: vscode.TextDocument, line: number): { entry: Entry; changed: boolean } | undefined {
   const repo = store.repoFor(doc.uri.fsPath);
   if (!repo) return undefined;
   const rel = relative(repo.root, doc.uri.fsPath).split('\\').join('/');
   const entries = repo.index.get(rel) ?? [];
   const big = doc.lineCount > MAX_MATCH_LINES;
-  let hit = big ? undefined : matchLines(doc, entries)[line];
+  const m = big ? undefined : matchLines(doc, entries);
+  let hit = m?.found[line];
   // Whole ranges, newest first, only those newer than the line answer; the first that verifies wins (ADR 0021).
   const left = { n: MAX_RANGE_LINES_PER_EVENT, chars: MAX_RANGE_CHARS_PER_EVENT };
   const idx = indexFor(entries);
@@ -159,7 +186,9 @@ function lookup(store: Store, doc: vscode.TextDocument, line: number): Entry | u
       break;
     }
   }
-  return hit?.ai ? hit : undefined;
+  if (hit) return hit.ai ? { entry: hit, changed: false } : undefined;
+  const e = m && changedSince(m, idx.whole, line, doc.lineCount);
+  return e && { entry: e, changed: true };
 }
 
 const agentName = (tool: string) => agentFor(tool)?.name ?? tool; // no part: the bare name
@@ -188,9 +217,10 @@ function ago(ms: number): string {
 
 // Record text is untrusted: appendText escapes it, the link label is fixed, and exactly one command is enabled:
 // the agent's own session action (Open session for Claude Code with a UUID session) or Copy session ID (ADR 0006, 0010).
-function hoverFor(e: Entry): vscode.MarkdownString {
+function hoverFor(e: Entry, changed: boolean): vscode.MarkdownString {
   const md = new vscode.MarkdownString();
   md.supportHtml = false;
+  if (changed) md.appendText(`changed since ${agentName(e.tool)} wrote it\n\n`);
   const opens = e.session ? agentFor(e.tool)?.openCommand?.(e.session) : undefined;
   const open = !!opens;
   md.appendText([agentName(e.tool), model(e), ...(e.session ? [`session ${open ? e.session : e.session.slice(0, 8)}`] : []), ago(e.ms)].join(' · '));
@@ -212,9 +242,10 @@ export function register(store: Store, context: vscode.ExtensionContext): void {
     const editor = vscode.window.activeTextEditor;
     if (!editor) return;
     const line = editor.selection.active.line;
-    const e = enabled() && editor.document.uri.scheme === 'file' ? lookup(store, editor.document, line) : undefined;
+    const hit = enabled() && editor.document.uri.scheme === 'file' ? lookup(store, editor.document, line) : undefined;
+    const e = hit?.entry;
     const end = editor.document.lineAt(line).range.end;
-    const text = e && [agentName(e.tool), ...(e.session ? [e.session.slice(0, 8)] : []), ago(e.ms)].join(' · ');
+    const text = e && [agentName(e.tool), ...(e.session ? [e.session.slice(0, 8)] : []), ago(e.ms), ...(hit?.changed ? ['changed since'] : [])].join(' · ');
     editor.setDecorations(note, e ? [{ range: new vscode.Range(end, end), renderOptions: { after: { contentText: text } } }] : []);
   };
 
@@ -227,8 +258,8 @@ export function register(store: Store, context: vscode.ExtensionContext): void {
       { scheme: 'file' },
       {
         provideHover(doc, pos) {
-          const e = lookup(store, doc, pos.line);
-          return e && new vscode.Hover(hoverFor(e));
+          const hit = lookup(store, doc, pos.line);
+          return hit && new vscode.Hover(hoverFor(hit.entry, hit.changed));
         },
       },
     ),
