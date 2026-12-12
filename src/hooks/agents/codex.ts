@@ -9,7 +9,7 @@ export interface CodexPending extends Pending {
 }
 
 // A patch has no new-file line numbers. Each hunk is found in the file as it is after the edit, by its context and added lines
-// (whitespace ignored, as line hashes are); a hunk not found is written at line 1 and so never gets a content_hash (ADR 0008).
+// (whitespace ignored, as line hashes are); a hunk not found is written at line 1, and gets a content_hash only if the file's lines there equal the added lines (ADR 0008).
 // shortcut: the search is capped at this many line comparisons per patch, beyond that every hunk is unplaced; raise it if real patches hit it.
 const MAX_COMPARES = 2_000_000;
 const strip = (l: string) => l.replace(/\s+/g, '');
@@ -91,7 +91,7 @@ function read(ev: any): Draft[] | undefined {
       let cur: Span | undefined;
       let unplaced = 0;
       for (const [idx, text] of h.added) {
-        const n = at >= 0 ? at + idx + 1 : 1 + unplaced++; // unplaced: line 1.., which never verifies a content_hash on its own
+        const n = at >= 0 ? at + idx + 1 : 1 + unplaced++; // unplaced: line 1.., which gets a content_hash only if the file's first lines equal them
         if (cur && cur.end === n - 1) (cur.end = n), cur.text.push(text);
         else spans.push((cur = { start: n, end: n, text: [text] }));
       }

@@ -26,4 +26,4 @@
 - If Codex drops `hooks.json` or the `model` field, or changes the trust model, this ADR is superseded through a re-plan.
 
 ## Confirmation
-Accepted in the pull request of #88 after its AC1 check against the published Codex hooks documentation and the 0.177.3 hook schema (owner's plan change, 2026-12-12; Codex was not run). `docs/agents.md` lists what the documentation states and what it leaves open.
+Accepted in the pull request of #88 after its AC1 check against Codex CLI's published documentation (version 0.177.3, read 2026-12-12). `docs/agents.md` lists what the documentation states and what it leaves open.

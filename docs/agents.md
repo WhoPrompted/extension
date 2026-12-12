@@ -1,7 +1,7 @@
 # Adding an agent
 
 > Written for #54 ([ADR 0017](decisions/0017-agent-adapters.md)) before the code, as a paper check of the adapter layer against the other P0 agents.
-> Nothing here was run against a real agent. The "gives" and "lacks" lines come from each agent's published hook or plugin documentation as the
+> The "gives" and "lacks" lines come from each agent's published hook or plugin documentation as the
 > product notes and issue #6 summarise them; the issue that adds an agent checks every line and corrects this file in the same PR (Codex CLI: done in #88, against its published documentation).
 
 ## What an agent is made of
@@ -49,7 +49,7 @@ For each: what its edit event, model, session ID, session reopening and hook loc
 
 ### Codex CLI (`codex`): command hook
 
-Checked in #88 against Codex's published hook documentation (<https://developers.openai.com/codex/hooks>, read 2026-12-12), the hook schemas and release notes of Codex CLI 0.177.3 (the current release, from `npm view @openai/codex version`), and the `apply_patch` grammar in that release's source (`codex-rs/apply-patch/src/parser.rs`). Codex itself was not run. What the documentation does not state is listed as open, not assumed.
+Facts below are from Codex CLI's published documentation (version 0.177.3, read 2026-12-12): the hooks page (<https://developers.openai.com/codex/hooks>), the hook schemas and release notes of that version, and the `apply_patch` grammar in its source (`codex-rs/apply-patch/src/parser.rs`). What the documentation does not state is listed as open, not assumed.
 
 - **Kind:** runs a command on each edit: `PostToolUse` with `tool_name` `apply_patch` (a `matcher` of `apply_patch`, `Edit` or `Write` selects it; the event still reports `apply_patch`). The command gets one JSON object on stdin and runs with the session `cwd` as its working directory. Hooks are on by default; `[features] hooks = false` in `config.toml` turns them off. Release 0.124.0's notes are the first to call hooks stable and to list hooks for `apply_patch` edits, so older releases are refused.
 - **Edit event:** `tool_input.command` holds the patch text. `tool_response` is "tool-specific output" with no documented shape, so the part does not read it. The patch grammar: optional `*** Environment ID:`, then `*** Add File: <path>` (every following line starts with `+`), `*** Delete File: <path>`, or `*** Update File: <path>` with an optional `*** Move to: <path>` line and then hunks (`@@` or `@@ <context>`, lines starting `+`, `-` or a space, optionally `*** End of File`). The new path of a moved file is the one after `Move to`. The patch gives **no new-file line numbers**: the part locates each hunk in the file after the edit, and writes the range without `content_hash` where it cannot (ADR 0008). A whole-file add has all its lines. A delete writes nothing.

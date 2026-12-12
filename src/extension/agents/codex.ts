@@ -34,7 +34,7 @@ import { claudeHasHook, stripClaude } from './claude-code';
 const REPO_FILE = '.codex/hooks.json';
 export const MIN_CODEX = [0, 124, 0]; // the first release whose notes call hooks stable and list them for apply_patch edits (0.124.0)
 
-const entry = (command: string) => ({ matcher: '^apply_patch$', hooks: [{ type: 'command', command }] });
+const entry = (command: string) => ({ matcher: 'apply_patch', hooks: [{ type: 'command', command }] });
 const hasOurs = (e: any) => Array.isArray(e?.hooks) && e.hooks.some((h: any) => typeof h?.command === 'string' && h.command.includes(MARK));
 const staleHook = (h: any) => typeof h?.command === 'string' && h.command.includes(MARK) && nodeGone(h.command);
 
