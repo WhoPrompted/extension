@@ -66,16 +66,20 @@ const cmpVersion = (a: string, b: string) => {
 const HOOK_PACKAGE = '{"type":"commonjs"}\n';
 export const HOOK_PACKAGE_FILE = join(HOOK_HOME, 'package.json');
 
+export const PLUGIN_FILE = join(HOOK_HOME, 'plugin.cjs'); // the in-process bundle opencode's loader imports (ADR 0028)
+
 export async function syncHook(extensionPath: string, version: string): Promise<void> {
   const src = await readFile(join(extensionPath, 'dist', 'hook.js'), 'utf8');
+  const plugin = await read(join(extensionPath, 'dist', 'plugin.cjs')); // undefined: this build has none
   const dest = join(HOOK_HOME, 'hook.js');
   const verFile = join(HOOK_HOME, 'version');
-  const [cur, curVer, pkg] = await Promise.all([read(dest), read(verFile), read(HOOK_PACKAGE_FILE)]);
+  const [cur, curVer, pkg, curPlugin] = await Promise.all([read(dest), read(verFile), read(HOOK_PACKAGE_FILE), read(PLUGIN_FILE)]);
   if (curVer && cmpVersion(curVer.trim(), version) > 0) return; // another editor has a newer extension: never downgrade
-  if (cur === src && curVer?.trim() === version && pkg === HOOK_PACKAGE) return;
+  if (cur === src && curVer?.trim() === version && pkg === HOOK_PACKAGE && (plugin === undefined || curPlugin === plugin)) return;
   await mkdir(HOOK_HOME, { recursive: true, mode: 0o700 });
   if (pkg !== HOOK_PACKAGE) await writeAtomic(HOOK_PACKAGE_FILE, HOOK_PACKAGE); // before hook.js: never a moment where the new bundle has no marker
   if (cur !== src) await writeAtomic(dest, src);
+  if (plugin !== undefined && curPlugin !== plugin) await writeAtomic(PLUGIN_FILE, plugin);
   await writeAtomic(verFile, version + '\n');
 }
 
@@ -104,12 +108,13 @@ const gitManual = (why: string, command: string) =>
 const ignoreManual = (root: string) =>
   `### Ignore and attribute lines\n\nAdd to \`${join(root, '.gitignore')}\`:\n\n${fence('', IGNORE)}\n\nAdd to \`${join(root, '.gitattributes')}\`:\n\n${fence('', ATTR)}`;
 
-// Windows (until #7): manual steps only, nothing written. Hooks point at the extension's own copy of hook.js.
+// Windows (until #7): manual steps only, nothing written (opencode's plugin is the exception: its setup writes by itself). Hooks point at the extension's own copy of hook.js.
 export function windowsPlan(node: string, hookPath: string, scope: Scope | undefined, repo: Repo | undefined): Plan {
   const hook = hookPath.replace(/\\/g, '/');
   const line = (share: boolean) => `"${node.replace(/\\/g, '/')}" "${hook}"${share ? ' share' : ''}`;
+  if (!scope && !repo) return { changes: [], manual: [] }; // only agents that set up by themselves on Windows (opencode) were chosen
   const manual = ['> Automatic setup on Windows is not built yet. These steps are manual, and the path to `hook.js` changes when the extension updates.'];
-  if (scope) for (const a of supported()) manual.push(a.setup!.manual(scope, repo, line(false)));
+  if (scope) for (const a of supported()) manual.push(...[a.setup!.manual(scope, repo, line(false))].filter(Boolean));
   if (repo) manual.push(gitManual('Windows', `${line(true)} || true`), ignoreManual(repo.root)); // never block a commit
   return { changes: [], manual };
 }
@@ -321,7 +326,7 @@ export async function removeChange(file: string, kind: Kind, root?: string): Pro
   } else {
     const empty = part ? part.empty(after) : after.split('\n').every((l) => !l.trim() || l.startsWith('#!'));
     // Only a file onboarding created (its oldest backup record says so) is deleted; the user's own file is kept even if empty.
-    if (empty && (await readIndex()).find((e) => e.original === file)?.created) Object.assign(change, { after: '', run: () => rm(file) });
+    if (empty && (part?.whole || (await readIndex()).find((e) => e.original === file)?.created)) Object.assign(change, { after: '', run: () => rm(file) });
   }
   return change;
 }
@@ -329,15 +334,16 @@ export async function removeChange(file: string, kind: Kind, root?: string): Pro
 export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
   const plan: Plan = { changes: [], manual: [] };
   if (win) {
+    // Windows: only an agent whose setup is automatic there (opencode) is removed here; the rest stays manual.
     plan.manual.push(
       '> Automatic removal on Windows is not built yet, and nothing was changed. Delete these by hand:\n\n' +
-        [...supported().map((a) => a.setup!.removeManual()), '- in the pre-commit hook of each clone: the line that runs `hook.js share`'].join('\n'),
+        [...supported().map((a) => a.setup!.removeManual()), '- in the pre-commit hook of each clone: the line that runs `hook.js share`'].filter(Boolean).join('\n'),
     );
-    return plan;
   }
   try {
     for (const item of items) {
       const t = supported()
+        .filter((a) => !win || a.setup!.windows)
         .map((a) => a.setup!.removes(item, repo))
         .find((x) => x);
       if (t) {
@@ -346,7 +352,7 @@ export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
           const c = await removeChange(t.file, t.kind, t.root);
           if (c) plan.changes.push(c);
         }
-      } else if (item === 'git' && repo) {
+      } else if (item === 'git' && repo && !win) {
         for (const [file, kind] of [
           [await gitPath(repo.root, 'config'), 'gitconfig'],
           [join(await gitPath(repo.root, 'hooks'), 'pre-commit'), 'script'],
