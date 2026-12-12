@@ -89,6 +89,7 @@ async function execute(ctx: vscode.ExtensionContext, plan: Plan, install = true)
       if (install) {
         await syncHook(ctx.extension.extensionPath, ctx.extension.packageJSON.version);
         if (!existsSync(join(HOOK_HOME, 'hook.js'))) throw new Error(`${tilde(HOOK_HOME)}/hook.js is missing`);
+        await recordEditor(ctx.extension.extensionPath).catch(() => {}); // Windows records here too: uninstall needs it to find the last editor (ADR 0011)
       }
     } catch (e: any) {
       vscode.window.showErrorMessage(`WhoPrompted: could not install the hook file, nothing was changed (${e?.message ?? e}).`);
@@ -126,7 +127,7 @@ async function runOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo): Prom
   const repo = await currentRepo();
   const found = detect();
   if (!found.some((a) => a.setup)) {
-    vscode.window.showInformationMessage('WhoPrompted found no supported agent. Supported so far: Claude Code, and Codex CLI on macOS and Linux.');
+    vscode.window.showInformationMessage('WhoPrompted found no supported agent. Supported so far: Claude Code, opencode, and Codex CLI on macOS and Linux.');
     return;
   }
   // Unsupported agents appear as headers: listed, never selectable.
@@ -163,7 +164,15 @@ async function runOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo): Prom
   if (!scopes.size && !sharing) return;
 
   if (isWindows) {
-    await execute(ctx, windowsPlan(node.path, join(ctx.extension.extensionPath, 'dist', 'hook.js'), [...scopes.values()][0], sharing ? repo : undefined));
+    // Windows: what has no automatic setup there stays a manual step; opencode's plugin is written (user scope, no shell, no git).
+    const plan = windowsPlan(node.path, join(ctx.extension.extensionPath, 'dist', 'hook.js'), [...scopes].find(([a]) => !a.setup!.windows)?.[1], sharing ? repo : undefined);
+    for (const [a, s] of scopes) {
+      if (!a.setup!.windows) continue;
+      const p = await a.setup!.plan(node.path, s, repo);
+      plan.changes.push(...p.changes);
+      plan.manual.push(...p.manual);
+    }
+    await execute(ctx, plan);
     return;
   }
   const plans = await Promise.all([...[...scopes].map(([a, s]) => a.setup!.plan(node.path, s, repo)), sharing && repo ? planSharing(node.path, repo) : undefined]);
@@ -321,8 +330,8 @@ async function hooksInstalled(repo?: Repo): Promise<boolean> {
 
 async function startup(ctx: vscode.ExtensionContext): Promise<void> {
   const g = ctx.globalState;
-  // Keep the stable hook copy current (ADR 0007, decision 1). Windows writes nothing until #7.
-  if (!isWindows) {
+  // Keep the stable hook copy current (ADR 0007, decision 1). Windows writes nothing until #7, except once opencode's plugin bundle is there.
+  if (!isWindows || existsSync(join(HOOK_HOME, 'plugin.cjs'))) {
     await syncHook(ctx.extension.extensionPath, ctx.extension.packageJSON.version).catch(() => {});
     await recordEditor(ctx.extension.extensionPath).catch(() => {}); // ADR 0011: lets the uninstall script find the last editor
   }

@@ -2,6 +2,7 @@
 import type { Pending } from '../spool';
 import { claudeCode } from './claude-code';
 import { codex } from './codex';
+import { opencode } from './opencode';
 
 export interface Span {
   start: number;
@@ -37,6 +38,7 @@ const TOOL_SLUG = /^[a-z0-9][a-z0-9-]{0,31}$/; // a local record's tool.name (AD
 const AGENTS = new Map<string, HookAgent>([
   [CLAUDE, claudeCode],
   ['codex', codex],
+  ['opencode', opencode],
 ]);
 
 export const hookAgent = (slug: string) => AGENTS.get(slug); // a Map: a slug like "constructor" must not find an inherited member

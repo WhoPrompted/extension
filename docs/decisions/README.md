@@ -27,3 +27,4 @@ One file per decision: `NNNN-kebab-title.md`. Write them with the `adr` skill. A
 | [0024](0024-changed-runs-inside-a-block-show-changed-since.md) | A changed run between two unchanged lines of one agent edit shows "changed since", judged per gap (amends 0008) | accepted |
 | [0026](0026-reload-only-what-changed.md) | Reload only what changed: cache sources by size and mtime, rebuild in two layers and swap whole, read transcripts in the background, release idle repositories (amends 0004, 0006) | accepted |
 | [0027](0027-codex-hooks-json-and-user-trust.md) | Codex CLI hooks go in hooks.json only; Codex's hook trust stays the user's step | accepted |
+| [0028](0028-in-process-plugin-delivery-and-changed-lines.md) | Plugin agents capture in-process through a stable loader; changed lines come from a before/after file comparison | accepted |

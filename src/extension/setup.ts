@@ -100,8 +100,8 @@ export function nodeGone(command: string): boolean {
 }
 export const fence = (lang: string, body: string) => '```' + lang + '\n' + body + '\n```';
 
-export type Kind = 'claude' | 'codex' | 'script' | 'gitconfig'; // what a file's WhoPrompted part looks like; a new agent with its own file format adds its kind
-export type Item = 'claude-user' | 'claude-repo' | 'codex-user' | 'codex-repo' | 'git'; // ids of the status and Remove lists; a new agent adds its own
+export type Kind = 'claude' | 'codex' | 'opencode' | 'script' | 'gitconfig'; // what a file's WhoPrompted part looks like; a new agent with its own file format adds its kind
+export type Item = 'claude-user' | 'claude-repo' | 'codex-user' | 'codex-repo' | 'opencode-user' | 'opencode-repo' | 'git'; // ids of the status and Remove lists; a new agent adds its own
 
 export interface Status {
   id: Item;
@@ -159,5 +159,7 @@ export interface EditorAgent {
     kind: Kind;
     strip(text: string): string | undefined; // the text without our part, or undefined if there is none
     empty(after: string): boolean; // true if nothing but our part was in the file
+    windows?: true; // its setup, status and Remove write files without a shell or git, so they run on Windows too (ADR 0028)
+    whole?: true; // the file is only ours: Remove deletes it even where the backup index does not say onboarding created it
   };
 }
