@@ -159,3 +159,4 @@ touches are updated in the same PR · `docs/status.md` is current · the final r
 <!-- One dated line each. Added when the human states a durable preference. -->
 - 2026-12-11: Tests gate PRs into `main` and every publish; PRs into `dev` keep only the phase's checks (#52).
 - 2026-12-12: Claude runs `/plan`, `/build` and `/review`; the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016).
+- 2026-12-12: The release audit stays `npm audit --omit=dev`; dev-only advisories are fixed through issues, not by widening the gate (#34).
