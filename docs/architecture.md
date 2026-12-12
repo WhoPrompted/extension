@@ -53,7 +53,7 @@ Data flows one way: **agent hook → spool → git commit → trace packs → ex
    - `onboarding.ts`: start-up flow, agent detection (PATH, config folders, VS Code extensions; no agent process), pickers, diff preview, Apply.
      State is in `globalState`: onboarding offered, Node message hidden, Node was missing, repositories already offered sharing (by git common dir).
      Start-up: copy the hook, find Node; no Node means the message at every start until "Don't show again" and no hooks; first activation, or Node returning (unless a WhoPrompted hook entry exists), offers onboarding once;
-     a repository without sharing setup is offered it once. Windows: manual steps, nothing written, until #7.
+     a repository without sharing setup is offered it once. Windows: manual steps, nothing written, until #96.
 
 Heavy work (line mapping, git, transcript lookups) lives in the extension or the share step, never in capture. Capture may read the edited file once to hash the lines it wrote.
 
@@ -74,7 +74,7 @@ See [ADR 0002](decisions/0002-stack.md). TypeScript 6.0.3, esbuild 0.28.2, `engi
 Release: `.github/workflows/publish.yml` runs on a published GitHub release `v<version>` whose commit is on `main`. The `package` job first runs the full `release` checks (`node .claude/hooks/run-checks.mjs release`; it holds no secrets), then packages one `.vsix`; a failing check stops both store jobs, which need `package`. Two independent jobs then publish that same file to the VS Code Marketplace (`VSCE_PAT`) and Open VSX (`OVSX_PAT`), both with `--skip-duplicate`. Identity `PrakashSewani.whoprompted`: [ADR 0009](decisions/0009-publish-identity-and-release-workflow.md). CI on a PR into `main` runs the same `release` suite and a Node 18 run of `dist/hook.js`; `main` requires both: [ADR 0014](decisions/0014-full-checks-gate-main-and-publish.md).
 
 ## Contracts
-- Capture: `node dist/hook.js [<agent>]`, JSON event on stdin; prints nothing to stdout or stderr; always exits 0; under 50 ms.
+- Capture: `node dist/hook.js [<agent>]`, JSON event on stdin; prints nothing to stdout or stderr; always exits 0; adds under 50 ms to at least 95 in 100 edits, timed as the agent starts the hook (a new process per edit, including any shell the agent wraps it in). Measured in #7: see ADR 0002.
 - Share: `node dist/hook.js share`; prints nothing; always exits 0; never blocks a commit; no network or model calls.
 - Command `whoprompted.manageHooks` ("WhoPrompted: Manage agent hooks"): opens a status view (per scope: installed, not installed, broken with the reason, or "check by hand") with actions: set up or repair (onboarding), Remove, Restore.
   Remove (only what the markers identify; `hook.whoprompted` is taken out with `git config --file <config> --remove-section`; a file onboarding created, per its oldest backup record, is deleted if left empty) and Restore (the whole backed-up file; a created file is deleted) both show a diff first. Restore lists full original paths and warns that restoring a clone's git config also reverts later remotes and upstreams. Restore refuses a target that is, or sits under, a symlink (checked again at apply), and says so; a deleted backup file gives a message, not an error.
@@ -92,7 +92,7 @@ Release: `.github/workflows/publish.yml` runs on a published GitHub release `v<v
   the clone's git config (`hook.whoprompted.*`, git 2.54+) or `.git/hooks/pre-commit` (older git, only when none exists and `core.hooksPath` is unset), `.gitignore`, `.gitattributes`.
 - Command `whoprompted.copySessionId`: registered in code only, not in the Command Palette. Its only effect is writing a session ID matching
   `^[A-Za-z0-9._:-]{1,128}$` to the clipboard. It is enabled (`isTrusted.enabledCommands`) on the hover's Markdown string alone; record text is escaped and never builds a link.
-- Command `whoprompted.openSession`: registered in code only. Argument: a session ID; it must be a UUID (checked again in the handler). Steps, in order: Windows shows a fallback message (until #7);
+- Command `whoprompted.openSession`: registered in code only. Argument: a session ID; it must be a UUID (checked again in the handler). Steps, in order: Windows shows a fallback message (until #97);
   `<claudeDir()>/projects/*/<id>.jsonl` must exist (names and existence only, the transcript is never read), else "not found on this machine"; `claude` must be found by `find()` in `node.ts`, else "not installed";
   then `createTerminal({ shellPath: <absolute claude>, shellArgs: ['--resume', id], cwd: <repo root of the active document> })`. Never `sendText`; no shell parses the ID. Both messages offer "Copy session ID".
   Known gap: an ID held by two or more other projects (none the current one) passes the check, and the CLI prints "No conversation found" in the terminal; no session starts.

@@ -1,6 +1,6 @@
 # 0002. Build a TypeScript VS Code extension with a single-file Node capture hook
 
-- Status: accepted; the no-Node fallback and the spike gate are amended by [ADR 0007](0007-onboarding-install-locations.md) (accepted)
+- Status: accepted; the no-Node fallback and the spike gate are amended by [ADR 0007](0007-onboarding-install-locations.md) (accepted); the spike result is recorded in the section dated 2026-12-12 below
 - Date: 2026-12-09
 - Issue: none (bootstrap)
 
@@ -38,6 +38,30 @@ Versions resolved live on 2026-12-09 (exact pins in `package.json`):
 - To watch (spikes in #7, before automatic install on Windows or any no-Node fallback ships): Windows Node cold start vs the 50 ms budget; Electron-as-node fallback start time.
   If either fails, a new ADR moves the hook to a compiled binary. (Amended by ADR 0007: onboarding ships first on macOS and Linux and requires Node.js 18+; Windows gets manual steps until #7 lands.)
 - Hook capture needs Node or VS Code installed; onboarding needs VS Code (or a fork) opened at least once.
+
+## Windows and no-Node measurement (from #7, 2026-12-12)
+The two things "To watch" above were measured. This is a record, not a new decision: no runtime is chosen here. Full finding, tables and method: [issue #7](https://github.com/WhoPrompted/extension/issues/7#issuecomment-7650553687). Harness: branch `spike/7-windows-timing` (never merged, kept so the spike can be repeated), timed run [48964466362](https://github.com/WhoPrompted/extension/actions/runs/48964466362), commit 9486350, hook 1.0.1 as built from `dev` at 46b4f4e (before the adapter layer of #54).
+
+**Budget, as the owner defined it (2026-12-12):** the hook adds under 50 ms to at least 95 in 100 edits, timed as the agent starts it (a new process per edit, including any shell the agent wraps it in). Every figure is from at least 100 runs, first run counted.
+
+**Where:** GitHub-hosted `windows-2025` (Windows Server 2025, x64, 2-core AMD EPYC VM; GitHub has no x64 Windows 11 runner), Node 18.20.8 and Node 26.15.0 (the current LTS), Microsoft Defender both as the image ships it (protection off, `C:\` and `D:\` excluded) and turned back on with the exclusions removed (confirmed with `Get-MpComputerStatus`, `Get-MpPreference` and an EICAR check). Hosted-runner times are not a reliable proxy for a developer's Windows 11 machine, in either direction: the same hook ran 1.6 to 2 times slower on the hosted macOS VM than on a laptop, and two runs of the Windows job differed by 12 to 40 percent.
+
+| Median ms, Node LTS, Edit of a few lines in a 300-line file | Defender off | Defender on |
+|---|---|---|
+| a small native executable (`hostname.exe`), the floor for any compiled binary | 16 | 25 |
+| Node starting an empty script | 45 | 53 |
+| the hook, started with no shell (exec form) | 49 (79 of 100 under 50) | 61 (0) |
+| the hook through Git Bash | 77 (0) | 102 (0) |
+| the hook through Windows PowerShell 5.1 | 188 (0) | 217 (0) |
+| the hook through PowerShell 7 | 298 (0) | 311 (0) |
+
+Node 18 was 13 to 15 ms slower than the LTS on the Edit cells. A 5,000-line Write costs another 24 to 35 ms: no Windows cell passes it (exec form 73 ms, Git Bash 112 ms, Defender off), and it already fails on the Linux hosted runner (61 ms, Node LTS) though it passes on a laptop (37 ms).
+
+**Can Windows keep the current hook runtime? No.** All three parts contribute: the shell (a Git Bash no-op alone is 34 ms, Windows PowerShell 140 ms, PowerShell 7 219 ms, Defender off), the runtime starting (Node on an empty script is 45 to 47 ms, on the line by itself), and the hook's own work (4 to 16 ms for the Edit, 28 to 41 ms for the Write, over an empty Node start). Removing the shell alone does not rescue it. Not a provisional yes: Defender could be turned back on, and the result is a no with it on and off.
+
+**Setup without Node.js, through the editor's own executable (`ELECTRON_RUN_AS_NODE=1`): it runs, but is viable for no editor and no operating system within the budget.** VS Code, VSCodium, Windsurf (Devin Desktop) and Cursor on Windows and macOS, and VS Code on Linux, ran the hook with no Node on `PATH`, wrote its record and exited 0. Times: Windows 45 to 47 ms median for the Edit, 62 to 67 ms for the Write, Defender off (54 to 56 and 69 to 76 on); macOS hosted VM 97 to 197 ms; VS Code on an M3 laptop 61 and 70 ms, about twice Node's 28 and 37 ms; Linux hosted runner 66 and 90 ms. The executable path stayed the same across an update only where checked and installed with the vendor installer (VS Code and VSCodium on Windows); for Cursor, Windsurf, macOS and Linux it is "not determined" (no older build available, or no installer to run), which counts as not viable. Defender recorded no detection for any run. A headless runner cannot show SmartScreen or Gatekeeper prompts or company endpoint-security tools, and running a signed editor binary as a script host matches a known proxy-execution pattern (MITRE ATT&CK T1218.015, Electron applications) that those tools may flag.
+
+**What this changes.** The rule above ("If either fails, a new ADR moves the hook to a compiled binary") is not applied as written: it predates two options (starting the hook with no shell, Claude Code's exec form; and background hooks, `async: true`), and a binary does not remove the shell's cost (the native-executable floor plus a Git Bash start is already about 50 ms). The runtime decision, and the new ADR it needs, belong to #95. Until then the hook is unchanged and Windows setup stays manual. Owners of the work that waited on this spike: #95 (runtime change), #96 (Windows automatic setup and hook management, including the manual Windows lines and a Windows run of the share step's git lookup), #97 (Open session on Windows), #98 (setup without Node.js).
 
 ## Engine floor (recorded from #20, closed as not needed, 2026-12-10)
 `engines.vscode ^1.108.0` is unchanged: every fork's current stable base is at or above it. Bases checked live by the architect on 2026-12-10:
