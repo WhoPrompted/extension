@@ -18,13 +18,14 @@ Shipped in 1.0.1, now `stage:released`: #45 to #49 (fixes), #51 and #52 (enabler
 #9 (product website, code in the private website repo) is done. The site deploys only on release day: the deploy refuses while the hover screenshot is a placeholder or either store listing is missing.
 
 ## Queue (ordered)
-1. v1.1 (1.1.0), whole milestone: #54 (adapter layer, its own PR) first, then #6 split per agent (Codex CLI first), then #18. #32 before #55. Then #7, #15, #33, #34, #53 and #57 by value and size. #54 is `stage:approved`; keep #7, #15, #32, #33, #55 and #57 out of building while it builds; #34 may build in parallel.
+1. v1.1 (1.1.0), whole milestone: #54 (adapter layer, its own PR) first, then #6 split per agent (Codex CLI first), then #18. #32 before #55. Then #33 (right after #54: both change `mayRun` in `onboarding.ts`), then #7, #15, #34, #53 and #57 by value and size. #54 is `stage:approved`; keep #7, #15, #32, #33, #55 and #57 out of building while it builds; #34 may build in parallel.
 2. Website release day for #9: both store listings are live (2026-12-12); the hover screenshot and the secrets remain.
 
 Not queued, all `stage:idea`:
-- v1.1: #6, #7, #15, #18, #32, #33, #34, #53, #55, #57.
+- v1.1: #6, #7, #15, #18, #32, #34, #53, #55, #57.
 
 Approved (2026-12-12): #54 adapter layer (v1.1, enabler). Blocks #6 and #18.
+- #33 containment by folder identity (v1.1, security, low). ADR 0018 lands with its PR. Build after #54 merges (same function, `mayRun`).
 - v1.2: #17, #23, #26, #50, #56, #58, #59, #69, #70, #72. v2: #30, #39, #40.
 - No milestone: #31 (parked).
 
@@ -38,7 +39,7 @@ Next, in order (the human):
 1. Optional: verify the `main` protection with a test PR into `main` that fails a check on purpose; the merge must be blocked with no bypass. Close it unmerged.
 2. Install `PrakashSewani.whoprompted` from the Marketplace (listed as of 2026-12-12), run "WhoPrompted: Manage agent hooks", and do the manual checks below once against the published build.
 3. Website release day (#9): the hover screenshot, the Cloudflare token and the website repo secrets, then deploy.
-4. Merge #78, then `/build 54`.
+4. Merge #78, then `/build 54`. Then `/build 33` once #54's PR is merged.
 5. G2: `/approve` each v1.1 plan as Claude finishes it.
 
 Manual checks with no automated test (ADR 0012), once against the published build:
