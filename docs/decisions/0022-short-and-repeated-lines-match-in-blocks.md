@@ -37,6 +37,6 @@
 Proposed in the architect review of #57 (2026-12-12). Accepted at G2 (2026-12-12).
 
 ## Note 2026-12-12 (build of #57)
-- The step budget is `MAX_MATCH_STEPS` = 1,000,000 per document version (one step per candidate hit and per line walked or credited). #32 added no matching budget, so this is the only one. Past it, lines not yet reached show nothing.
+- The step budget is `MAX_MATCH_STEPS` = 1,000,000 per document version (one step per candidate hit and per line walked or credited). #32 added no matching budget, so this is the only one. Past it, lines not yet reached show nothing. On a very long history of one file with many long repeated lines, the budget can run out before the last lines of the file: those lines show nothing, not another agent.
 - A hit with no equal neighbouring line cannot start a run and costs one step, so a line repeated across hundreds of records stays cheap.
 - Measured (Node 26, macOS, per document version, scratch script): the 10,000-line file of AC7 with 300 edits costs about 8 ms (13 ms for the first version after an index load) and with 600 edits about 9 ms; 10,000 edits of up to 40 lines cost about 31 ms. At the store caps on a 50,000-line buffer the whole-file work (hashing alone is 39 ms) reaches 28 to 59 ms, so the block step adds at most about 17 ms.
