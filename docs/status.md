@@ -7,6 +7,8 @@
 - **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
+**1.1.0 is on hold until #81 and #91 pass** (owner, 2026-12-12). All other v1.1 work completes as planned; the release (G4) waits for the owner's #81 checklist and #91 agent-mode prompt, planned for 2026-12-13, and for #15 and #92, which depend on them.
+
 **v1.1 (1.1.0) is in build** (2026-12-12). The human picked the whole v1.1 milestone; Claude runs `/plan`, the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016). 1.1.0 ships without Windows automatic setup: #95 and #96 moved to v1.2 (owner, 2026-12-12).
 
 **Merged into `dev` for 1.1.0:** #78 (G1 by Claude, phase=build), #85 (#34 minimatch override), #86 (#54 adapter layer), #93 (WIP limit 3), #94 (#33 folder identity), #99 (#7 Windows and no-Node measurement), #101 (#32 matching bounds, pack caps), #100 (#88 Codex CLI, merged). The issues behind them stay at `stage:review` until `/harden`.
