@@ -24,4 +24,5 @@ One file per decision: `NNNN-kebab-title.md`. Write them with the `adr` skill. A
 | [0018](0018-containment-by-folder-identity.md) | A check that acts only on a path outside some folders compares folders by identity (device and inode), not by path text | accepted |
 | [0021](0021-bound-matching-work-per-event.md) | Bound the work per keystroke and hover by precomputing each line's newest match, and cap what the store loads (amends 0006, 0008) | accepted |
 | [0022](0022-short-and-repeated-lines-match-in-blocks.md) | Short and repeated lines match only inside a block of one agent edit; a block's session wins over a match elsewhere (amends 0008) | accepted |
+| [0026](0026-reload-only-what-changed.md) | Reload only what changed: cache sources by size and mtime, rebuild in two layers and swap whole, read transcripts in the background, release idle repositories (amends 0004, 0006) | accepted |
 | [0027](0027-codex-hooks-json-and-user-trust.md) | Codex CLI hooks go in hooks.json only; Codex's hook trust stays the user's step | accepted |
