@@ -5,6 +5,8 @@ The release PR updates this file (see the `release-procedure` skill).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-13
+
 A minor release: four more agents, "a person" for lines you rewrite by typing, `changed since` on lines something else changed, and **Remove all data**. The record format is unchanged, and records written by 1.0.x read as before.
 
 ### Added
@@ -77,6 +79,7 @@ First public release. WhoPrompted shows which AI agent wrote a line of code, whi
 - Code written before you set up capture shows no agent.
 - A record with more than about 6,850 separate ranges is dropped (#26).
 
-[Unreleased]: https://github.com/WhoPrompted/extension/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/WhoPrompted/extension/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/WhoPrompted/extension/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/WhoPrompted/extension/releases/tag/v1.0.1
 [1.0.0]: https://github.com/WhoPrompted/extension/releases/tag/v1.0.0
