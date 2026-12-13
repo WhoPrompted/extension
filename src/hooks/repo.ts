@@ -38,3 +38,15 @@ export function safePath(p: string, roots: string[]): boolean {
     return true;
   });
 }
+
+// The roots a hook part passes to `safePath` for an event's `cwd`: the folder itself and the repository it sits in.
+export const projectRoots = (cwd: string): string[] => [resolve(cwd), findRepo(join(cwd, 'x'))?.root].filter((r): r is string => !!r);
+
+// Only a regular file is read: a FIFO would block the hook and a device file could exhaust its memory.
+export function isRegular(p: string): boolean {
+  try {
+    return statSync(p).isFile();
+  } catch {
+    return false;
+  }
+}
