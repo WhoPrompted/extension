@@ -10,7 +10,8 @@ import type { Pending } from '../spool';
 import type { Draft, HookAgent, Span } from './index';
 
 export interface CopilotPending extends Pending {
-  model: string; // as Copilot's session log gave it for this call; empty when it could not be found
+  model: string; // as Copilot's session log gave it for this call; empty when it could not be found at capture
+  call?: string; // the tool call ID, local only (never in a pack): the start event is often not in the log yet at capture, so `model` looks again later (#113)
 }
 
 // Assumption (AC1): an absolute COPILOT_HOME moves Copilot's folder, else ~/.copilot. One place: the editor part uses it too.
@@ -151,15 +152,34 @@ function read(ev: any): Draft[] | undefined {
   const found = drafts(name, argsOf(raw), cwd, session, key);
   if (!found.length) return;
   const model = modelOf(session, key); // once per event, not per file
-  for (const d of found) d.local = { model };
+  for (const d of found) d.local = { model, call: key };
   return found;
 }
 
 const valid = (p: Pending) => typeof (p as CopilotPending).model === 'string';
 
-// Copilot gives a name only: no version. The model comes from the record (read at capture), never guessed.
-function model(p: Pending) {
-  const m = valid(p) ? (p as CopilotPending).model : '';
+// The hover's answers for records captured without a model: found ones kept, a miss retried at most every RETRY ms.
+const later = new Map<string, { model: string; at: number }>();
+const RETRY = 5000;
+
+function lookup(p: CopilotPending, background: boolean): string {
+  if (p.model) return p.model;
+  if (typeof p.call !== 'string' || !p.call) return ''; // an older record: stays unknown
+  if (!background) return modelOf(p.session_id, p.call); // share: a short-lived process, a bounded read is fine
+  const key = `${p.session_id}/${p.call}`;
+  const hit = later.get(key);
+  if (hit?.model) return hit.model;
+  if (!hit || Date.now() - hit.at >= RETRY) {
+    const entry = { model: '', at: Date.now() };
+    later.set(key, entry);
+    setImmediate(() => (entry.model = modelOf(p.session_id, p.call!))); // off the hover's path (ADR 0026); the answer is there on a later call
+  }
+  return '';
+}
+
+// Copilot gives a name only: no version. The model comes from the record or, when capture could not see it yet, from a later look at the log; never guessed.
+function model(p: Pending, background = false) {
+  const m = valid(p) ? lookup(p as CopilotPending, background) : '';
   return m ? { model_id: `copilot/${m}` } : {};
 }
 

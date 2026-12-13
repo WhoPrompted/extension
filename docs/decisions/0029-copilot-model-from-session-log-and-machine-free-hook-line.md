@@ -5,7 +5,7 @@
 - Issue: #92 (spike #91)
 
 ## Context
-- Spike #91 (VS Code 1.150.0, Copilot Chat 0.78.0, default session target = the Copilot agent runtime): the `postToolUse` / `PostToolUse` hook payloads carry no model and no transcript path. `~/.copilot/session-state/<sessionId>/events.jsonl` (JSON Lines, local, undocumented) holds `tool.execution_start` with the hook's `toolCallId` and the `model` actually used under Auto, written **before** the hook runs. Its retention is unknown.
+- Spike #91 (VS Code 1.150.0, Copilot Chat 0.78.0, default session target = the Copilot agent runtime): the `postToolUse` / `PostToolUse` hook payloads carry no model and no transcript path. `~/.copilot/session-state/<sessionId>/events.jsonl` (JSON Lines, local, undocumented) holds `tool.execution_start` with the hook's `toolCallId` and the `model` actually used under Auto, written **before** the hook runs (amended 2026-12-13, #113: it is not; see Confirmation). Its retention is unknown.
 - ADR 0017 decision 4: a part finds the model "in share or the hover and never in capture". Architecture: "transcript lookups ... never in capture". ADR 0027 already lets capture keep a model the event carries, with no file read.
 - Capture is a new process per edit with a 50 ms p95 budget (#7). A session log grows with the session and its lines can hold whole file contents.
 - Today every hook command line (`hookLine`) embeds the absolute Node path found on this machine (for example under the user's home folder). Every file that holds one is local-only: user settings, `info/exclude`d repository files, git config. Copilot's repository scope is the first **committed** hook file: a machine path there would publish a user name and would be inert or wrong on every teammate's machine.
@@ -31,3 +31,5 @@
 
 ## Confirmation
 Proposed in the architect review of #92; accepted at G2 (2026-12-13). The owner deferred the hands-on AC1 check (no Mac run before the build): the Windows session logs support the model join, and the points they cannot show are built defensively and listed under "Assumptions to confirm before release (AC1)" in #92's pull request. A wrong assumption shows "model unknown" or credits nothing, never a wrong author.
+
+Amendment (#113, hands-on check of #92, 2026-12-13): assumption 11, that the start event is in the log before the hook runs, is false. About 100 ms after the edit starts the `tool.execution_start` line is not readable yet; the same read a moment later finds the model. Capture still tries once, and now also stores the tool call ID in the local record (a local-only field, like `model`, never copied to a pack). When the stored model is empty, `model()` looks again with the same bounded read: at share (commit) directly, and in the hover deferred and never waited for (ADR 0026), the answer cached and a miss retried at most every 5 seconds. Records written before the amendment have no call ID and stay "model unknown".
