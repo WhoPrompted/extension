@@ -64,6 +64,12 @@ describe('1.1 editor parts', () => {
       assert.equal(agentFor('constructor'), undefined);
     });
 
+    test('the Claude Code hook command is byte for byte the 1.0.1 one; another agent only adds its name before `share` and `|| true` (#54 AC1, #88 AC8)', () => {
+      assert.equal(hookLine('/n/node', false), '[ -f "$HOME/.whoprompted/hook.js" ] && [ -x "/n/node" ] && "/n/node" "$HOME/.whoprompted/hook.js" || true');
+      assert.equal(hookLine('/n/node', true), '[ -f "$HOME/.whoprompted/hook.js" ] && [ -x "/n/node" ] && "/n/node" "$HOME/.whoprompted/hook.js" share || true');
+      assert.equal(hookLine('/n/node', false, undefined, 'codex'), '[ -f "$HOME/.whoprompted/hook.js" ] && [ -x "/n/node" ] && "/n/node" "$HOME/.whoprompted/hook.js" codex || true');
+    });
+
     test('only Claude Code has a session action; the others keep Copy session ID (#54 AC4, #88 AC3)', () => {
       const uuid = '3f9a1c2e-1111-4222-8333-444455556666';
       assert.equal(agentFor('claude-code')!.openCommand?.(uuid), 'whoprompted.openSession');

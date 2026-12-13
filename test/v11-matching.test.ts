@@ -153,7 +153,7 @@ describe('matching and labels (1.1)', () => {
     const notes: any[] = [];
     editor = { document: d, selection: { active: { line: 2 } }, setDecorations: (_: unknown, o: any) => notes.push(o) };
     setup(entry(CODE)); // register with the editor open: annotate() runs once
-    assert.match(notes[notes.length - 1][0].renderOptions.after.contentText, /^Claude Code · old\-sess · 2 hours ago · changed since$/);
+    assert.match(notes[notes.length - 1][0].renderOptions.after.contentText, /^Claude Code · old-sess · 2 hours ago · changed since$/);
   });
 
   // ---- #15 ----
