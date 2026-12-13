@@ -42,3 +42,6 @@ Accepted when the human approved the plan of #13 (G2, 2026-12-10), with the answ
 
 ## Note, 2026-12-12 (from #7)
 #7 is done ([finding](https://github.com/WhoPrompted/extension/issues/7#issuecomment-7650553687)). The Windows work left to it now belongs to #96: automatic setup, cleanup on uninstall for Windows, and the manual hook lines that point into the versioned extension folder and break on update. Where this ADR says "until #7" or "Left to #7", read #96. Decisions above are unchanged.
+
+## Note, 2026-12-13 (from #115)
+The rule in decision 3 now lives in one function, `planRemoveRecorded` in `install.ts`, which the uninstall script and **Remove all data** both call (ADR 0031). Decisions above are unchanged.

@@ -3,7 +3,7 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { constants } from 'node:fs';
-import { chmod, copyFile, mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { supported } from './agents';
@@ -330,6 +330,45 @@ export async function removeChange(file: string, kind: Kind, root?: string): Pro
     if (empty && (part?.whole || (await readIndex()).find((e) => e.original === file)?.created)) Object.assign(change, { after: '', run: () => rm(file) });
   }
   return change;
+}
+
+// Every hook the backup index records, in every clone: each distinct `original`, typed by `kindOf` (which skips the committed Copilot file and
+// the ignore lines), nothing behind a symlink. Shared by the uninstall script and Remove all data (ADR 0011 decision 3, ADR 0031).
+export async function planRemoveRecorded(): Promise<Change[]> {
+  const files = [...new Set((await readIndex()).map((e) => e.original))];
+  const changes = await Promise.all(
+    files.map(async (file): Promise<Change | undefined> => {
+      const kind = kindOf(file);
+      // A symlinked file or any symlinked folder above it (a clone could swap in one) is skipped.
+      if (!kind || (await behindSymlink(file))) return;
+      return removeChange(file, kind).catch(() => undefined);
+    }),
+  );
+  return changes.filter((c): c is Change => !!c);
+}
+
+// The uncommitted records (spools) Remove all data deletes (ADR 0031): `<git dir>/whoprompted` and `<git dir>/worktrees/*/whoprompted` for each git dir
+// derived from the index paths, plus the open repository. No git process, no disk scan. A git dir counts only if it holds HEAD.
+// `skipped`: spools that exist but are, or sit under, a symlink. They are named, never deleted.
+export async function findSpools(repo?: Repo): Promise<{ spools: string[]; skipped: string[] }> {
+  const dirs = new Set<string>(repo ? [repo.commonDir] : []);
+  for (const { original: f } of await readIndex()) {
+    const kind = kindOf(f);
+    if (kind === 'gitconfig') dirs.add(dirname(f));
+    else if (kind === 'script') dirs.add(dirname(dirname(f)));
+    else if (['.gitignore', '.gitattributes'].includes(basename(f))) dirs.add(join(dirname(f), '.git'));
+  }
+  const isFile = (p: string) => stat(p).then((s) => s.isFile(), () => false);
+  const out = { spools: [] as string[], skipped: [] as string[] };
+  for (const dir of dirs) {
+    if (!(await isFile(join(dir, 'HEAD')))) continue; // also false for a `.git` file (worktree or submodule pointer) and a missing folder
+    const names = await readdir(join(dir, 'worktrees')).catch(() => []);
+    for (const spool of [join(dir, 'whoprompted'), ...names.map((n) => join(dir, 'worktrees', n, 'whoprompted'))]) {
+      if (!(await lstat(spool).then(() => true, () => false))) continue;
+      (await behindSymlink(spool) ? out.skipped : out.spools).push(spool);
+    }
+  }
+  return out;
 }
 
 export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
