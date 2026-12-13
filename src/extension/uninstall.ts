@@ -31,7 +31,7 @@ async function main(): Promise<void> {
   // First, so that if the clock runs out every entry left behind (also hand-added ones) is already inert (ADR 0007 guard).
   await Promise.all(['hook.js', 'version', 'package.json', 'plugin.cjs', 'copilot.sh'].map((f) => rm(`${HOOK_HOME}/${f}`, { force: true })));
 
-  await applyChanges(await planRemoveRecorded()); // backs up each file first; one failure does not stop the rest
+  await applyChanges((await planRemoveRecorded()).changes); // backs up each file first; one failure does not stop the rest
 }
 
 setTimeout(() => process.exit(0), 4500).unref(); // stay under VS Code's 5 s kill

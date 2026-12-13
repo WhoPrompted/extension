@@ -333,18 +333,26 @@ export async function removeChange(file: string, kind: Kind, root?: string): Pro
 }
 
 // Every hook the backup index records, in every clone: each distinct `original`, typed by `kindOf` (which skips the committed Copilot file and
-// the ignore lines), nothing behind a symlink. Shared by the uninstall script and Remove all data (ADR 0011 decision 3, ADR 0031).
-export async function planRemoveRecorded(): Promise<Change[]> {
+// the ignore lines). Shared by the uninstall script and Remove all data (ADR 0011 decision 3, ADR 0031).
+// `skipped`: recorded files left alone, named with why (behind a symlink, or unreadable). The uninstall script ignores them; Remove all data names them.
+export async function planRemoveRecorded(): Promise<{ changes: Change[]; skipped: { file: string; why: string }[] }> {
   const files = [...new Set((await readIndex()).map((e) => e.original))];
-  const changes = await Promise.all(
-    files.map(async (file): Promise<Change | undefined> => {
+  const out = { changes: [] as Change[], skipped: [] as { file: string; why: string }[] };
+  await Promise.all(
+    files.map(async (file) => {
       const kind = kindOf(file);
+      if (!kind) return;
       // A symlinked file or any symlinked folder above it (a clone could swap in one) is skipped.
-      if (!kind || (await behindSymlink(file))) return;
-      return removeChange(file, kind).catch(() => undefined);
+      if (await behindSymlink(file)) return void out.skipped.push({ file, why: 'a symlink is, or is above, the file' });
+      try {
+        const c = await removeChange(file, kind);
+        if (c) out.changes.push(c);
+      } catch (e: any) {
+        out.skipped.push({ file, why: `could not be read: ${e?.message ?? e}` });
+      }
     }),
   );
-  return changes.filter((c): c is Change => !!c);
+  return out;
 }
 
 // The uncommitted records (spools) Remove all data deletes (ADR 0031): `<git dir>/whoprompted` and `<git dir>/worktrees/*/whoprompted` for each git dir

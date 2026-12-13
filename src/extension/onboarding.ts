@@ -76,8 +76,8 @@ async function review(plan: Plan, message?: string): Promise<boolean> {
   return pick === 'Apply';
 }
 
-const openManual = async (sections: string[]) =>
-  vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'markdown', content: `# WhoPrompted: manual steps\n\n${sections.join('\n\n')}\n` }));
+const openManual = async (sections: string[], title = 'manual steps') =>
+  vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'markdown', content: `# WhoPrompted: ${title}\n\n${sections.join('\n\n')}\n` }));
 
 // Preview, approval, write, report. Returns true if something was written.
 async function execute(ctx: vscode.ExtensionContext, plan: Plan, install = true): Promise<void> {
@@ -327,11 +327,18 @@ async function restoreFlow(ctx: vscode.ExtensionContext): Promise<void> {
 
 // #115, ADR 0031: every recorded hook, the uncommitted records (spools) it can find, ~/.whoprompted and this editor's saved state. Never a committed file.
 async function removeAllFlow(ctx: vscode.ExtensionContext, repo: Repo | undefined): Promise<void> {
-  const [changes, { spools, skipped }, manual] = await Promise.all([planRemoveRecorded(), findSpools(repo), isWindows ? planRemove([], repo).then((p) => p.manual) : []]);
+  const [{ changes, skipped: skippedHooks }, { spools, skipped }, winManual] = await Promise.all([
+    planRemoveRecorded(),
+    findSpools(repo),
+    isWindows ? planRemove([], repo).then((p) => p.manual) : [],
+  ]);
+  // Drop planRemove's "nothing was changed" lead-in: it describes a Remove, not this action, which does delete the loader files listed above.
+  const manual = winManual.length ? [`### Windows: delete these by hand\n\n${winManual.join('\n\n').replace(/^> (?:The changes listed above|Automatic removal on Windows)[^\n]*\n\n/, '')}`] : [];
+  const skipList = [...skippedHooks.map((s) => `${s.file} (${s.why})`), ...skipped];
   const list = (items: string[]) => (items.length ? items.map((i) => `- \`${i}\``).join('\n') : '- none found');
   await openManual([
     `### Remove all data\n\nNothing is deleted until you confirm in the notification. This cannot be undone.\n\n**Will be deleted**\n\nHooks recorded in the backup index, in every clone (each is shown as a diff):\n\n${list(changes.map((c) => c.file))}\n\nUncommitted records (clones in the backup index, and the open repository, with their worktrees):\n\n${list(spools)}\n\nWhoPrompted's home folder, last: \`${HOOK_HOME}\`, with the hook copies, **all backups**, the editor list and the offered-agent notes.\n\nThis editor's saved state for WhoPrompted.` +
-      (skipped.length ? `\n\n**Will be skipped (a symlink is, or is above, the folder)**\n\n${list(skipped)}` : ''),
+      (skipList.length ? `\n\n**Will be skipped (left in place, named again in the result)**\n\n${list(skipList)}` : ''),
     `**Warnings**\n\n- Backups are deleted too, so **Restore from a backup** can no longer undo any change WhoPrompted made.\n- Any other editor on this machine that still has WhoPrompted loses its hooks as well.`,
     `**Stays**\n\n- Committed \`.agent-trace/\` records, committed hook files (for example the committed Copilot hook file), and the committed \`.gitignore\` and \`.gitattributes\` lines.\n- Hooks you added by hand outside the recorded places.\n- Uncommitted records in clones WhoPrompted never set up sharing in (capture writes them in any repository an agent edits; they are not searched for).\n- Other editors' saved state for WhoPrompted.\n- Uncommitted \`.agent-trace/\` files in a working tree.`,
     ...manual,
@@ -343,7 +350,7 @@ async function removeAllFlow(ctx: vscode.ExtensionContext, repo: Repo | undefine
   if (!ok) return void vscode.window.showInformationMessage('WhoPrompted: nothing was removed.');
 
   const removed: string[] = [];
-  const skippedNow = [...skipped];
+  const skippedNow = [...skipList];
   const failed: string[] = [];
   const r = await applyChanges(changes);
   removed.push(...r.done.map((c) => c.file));
@@ -358,15 +365,22 @@ async function removeAllFlow(ctx: vscode.ExtensionContext, repo: Repo | undefine
   };
   for (const s of spools) await wipe(s);
   // Last, after the hooks: a hook left behind is already inert once hook.js is gone (ADR 0007 guard). `rm -r` on a symlink removes only the link, so a link is never "removed".
-  if ((await lstat(HOOK_HOME).catch(() => undefined))?.isSymbolicLink()) skippedNow.push(HOOK_HOME);
-  else await wipe(HOOK_HOME);
+  const home = await lstat(HOOK_HOME).catch(() => undefined);
+  if (home?.isSymbolicLink()) skippedNow.push(`${HOOK_HOME} (a symlink)`);
+  else if (home) await wipe(HOOK_HOME);
   try {
     for (const k of Object.values(K)) await ctx.globalState.update(k, undefined);
     removed.push("this editor's saved state");
   } catch (e: any) {
     failed.push(`saved state (${e?.message ?? e})`);
   }
-  const text = `WhoPrompted: removed ${removed.length} item(s)${skippedNow.length ? `; skipped (symlink): ${skippedNow.join(', ')}` : ''}${failed.length ? `; NOT removed: ${failed.join('; ')}` : ''}. Uninstall the extension now, before reloading: a reload, or another editor with WhoPrompted starting, recreates ${tilde(HOOK_HOME)}/ and offers setup again.`;
+  // Names go in the document (it can be long); the notification stays short.
+  const names = (items: string[]) => items.map((i) => `- \`${i}\``).join('\n');
+  await openManual(
+    [removed.length ? `**Removed**\n\n${names(removed)}` : '', skippedNow.length ? `**Skipped (left in place)**\n\n${names(skippedNow)}` : '', failed.length ? `**NOT removed (failed)**\n\n${names(failed)}` : ''].filter(Boolean),
+    'Remove all data: result',
+  );
+  const text = `WhoPrompted: removed ${removed.length} item(s)${skippedNow.length ? `, skipped ${skippedNow.length}` : ''}${failed.length ? `, ${failed.length} NOT removed` : ''} (names in the open document). Uninstall the extension now, before reloading: a reload, or another editor with WhoPrompted starting, recreates ${tilde(HOOK_HOME)}/ and offers setup again.`;
   if (skippedNow.length || failed.length) vscode.window.showWarningMessage(text);
   else vscode.window.showInformationMessage(text);
 }
