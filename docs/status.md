@@ -2,44 +2,36 @@
 
 > Owned by the `release-train-engineer`. Updated as work lands. The GitHub `stage:` labels are the source of truth; this is the readable summary.
 
-- **Phase:** build (since 2026-12-12, for v1.1)
+- **Phase:** harden (since 2026-12-13, for v1.1; build ran 2026-12-12 to 2026-12-13)
 - **Stack:** TypeScript VS Code extension + Node hook ([ADR 0002](decisions/0002-stack.md))
 - **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
-**v1.1 (1.1.0) is code-complete except three issues** (2026-12-13). The human picked the whole v1.1 milestone; Claude runs `/plan`, `/build` and `/review`, the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016). Windows automatic setup (#95, #96) is in v1.2 (owner, 2026-12-12). The #81 and #91 spikes are closed, folded into #15 and #92. The owner hands-on verified the v1.1 manual checks on 2026-12-13; Copilot was verified only through Copilot Fusion (see the #92 comment).
+**v1.1 (1.1.0) is code-complete and in hardening** (2026-12-13). QA and Security are on PR #118; this Docs pass follows. The human picked the whole v1.1 milestone; Claude runs `/plan`, `/build` and `/review`, the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016). Windows automatic setup (#95, #96) is in v1.2 (owner, 2026-12-12). The #81 and #91 spikes are closed, folded into #15 and #92. The owner hands-on verified the v1.1 manual checks on 2026-12-13; Copilot was verified only through Copilot Fusion (see the #92 comment).
 
-**Merged into `dev` and closed for 1.1.0:** #88, #89, #90, #92, #15, #18, #80, #55, #57, #32, #33, #34, #54, #7, #107. Their `stage:` labels settle at `/harden`.
+**Merged into `dev` for 1.1.0:** #88, #89, #90, #92, #113, #115, #15, #18, #80, #55, #57, #32, #33, #34, #54, #7, #107. Their `stage:` labels settle at `/harden`.
 
-**Open in v1.1:**
-- #113 Copilot model unknown (`stage:building`): PR #114 into `dev`, waits for `/review` and G3 (merge).
-- #115 Remove all data (`stage:approved`, G2 done 2026-12-13): ready to build; ADR 0031 (proposed) lands with its PR.
-- #53 Onboarding consent and manifest wiring tests (`stage:approved`): tests are not allowed in `build`, so it is built in `harden`.
+**In hardening:** #53 Onboarding consent and manifest wiring tests (built in `harden`, on PR #118).
 
 **1.0.1 is released** (2026-12-11, `patch`; PR #76, GitHub release `v1.0.1`, `publish.yml` run 48817446312 green). Branch protection on `main` is on: `checks` and `hook-node18` required, no admin bypass (ADR 0014). 1.0.0: 2026-12-10, `major`. #9 (website, private repo) is done; the site deploys only on release day (hover screenshot and both store listings must exist).
 
 ## Queue (ordered)
-Approved, waiting to be built:
-1. #115 Remove all data (value 3, size S-M): no issue dependency; builds on the uninstall rule in `uninstall.ts` (ADR 0011) and ADR 0031. Build now, a WIP slot is free.
-2. #53 Onboarding consent and manifest wiring tests (`type:enabler`): build in `harden`.
+Nothing is waiting to be built for 1.1.0.
 
-In `stage:building`: #113 (PR #114).
+Not queued: v1.2: #95, #96, #97, #82, #119, #83, #72, #70, #69, #59, #58, #56, #50, #26, #23, #17. v2: #30, #39, #40. Parked: #31. No milestone: #84, #87, #98.
 
-Not queued: v1.2: #95, #96, #97, #83, #72, #70, #69, #59, #58, #56, #50, #26, #23, #17. v2: #30, #39, #40. Parked: #31. No milestone: #84, #87, #98.
-
-WIP: 1 of 3 in `stage:building` (#113).
+WIP: 0 of 3 in `stage:building`.
 
 ## Blocked
-- Nothing is blocked. #115 waits only for the human to run `/build 115` (Claude may start it, ADR 0016).
+- Nothing is blocked.
 - Open VSX and the Marketplace list 1.0.1 (rechecked 2026-12-12).
 
 ## Handoff
 Next, in order:
-1. `/review 113`, then G3: merge PR #114.
-2. `/build 115`, then `/review 115`, then G3.
-3. When #113 and #115 are merged: `/harden` (builds #53 with the v1.1 tests), then `/release` (G4) for 1.1.0.
-4. Optional: verify `main` protection with a failing test PR into `main` (close it unmerged).
-5. Website release day (#9): hover screenshot, Cloudflare token and the website repo secrets, then deploy.
+1. G3: merge PR #118 (QA, Security and Docs for 1.1.0) into `dev`.
+2. `/release` (G4) for 1.1.0 (`minor`). The release PR adds the new agents' keywords (`opencode`, `pi`, `copilot`) to `package.json`, and sets the version and the CHANGELOG date.
+3. Optional: verify `main` protection with a failing test PR into `main` (close it unmerged).
+4. Website release day (#9): hover screenshot, Cloudflare token and the website repo secrets, then deploy.
 
 Manual checks with no automated test (ADR 0012), once against the published build:
 - #3: a new edit shows within about 1 s in a repo whose `.git/whoprompted` did not exist yet, and in a worktree.
@@ -73,6 +65,8 @@ Security (2026-12-13, release 1.1.0; the 1.0.1 and 1.0.0 reports are in git hist
   - #18 (`wx` claim files), #113 (retry map keyed by local records), #32, #33, #34, #55 as in their fixes.
   - Workflows unchanged since `v1.0.1`; all four action SHAs checked live against their latest tags. Repository: secret scanning, push protection, private vulnerability reporting and Dependabot security updates on; default token read-only.
 - **Not checked:** Windows (#95, #96), a real opencode, pi, Codex or Copilot process (event shapes are the ADR 0027 to 0029 assumptions), a real VS Code host, a `publish.yml` run, and timing of the #113 background read under many records.
+
+Docs (2026-12-13, release 1.1.0). Drift fixed toward the code: README (Node need for opencode and pi, Windows limits merged into one bullet, Copilot limits stated honestly: checked only through Copilot Fusion and "model unknown" until the later lookup, `COPILOT_HOME`, Copilot added to the Copy session ID list, `copilot.sh` upkeep, Remove all data on Windows, what uninstall leaves); CHANGELOG `[Unreleased]` drafted in full for 1.1.0 and its compare links; `docs/architecture.md` (Copilot's later model lookup #113, uninstall deletes `copilot.sh`, `copilot.sh` and `offered/` in the contracts, Windows status and Remove rows); `docs/product.md` (release plan: #82, #95, #96 are v1.2; Windows setup); `docs/agents.md` (Copilot hands-on state); this file (phase, queue, handoff). Verified in a temp HOME and repository: the README's manual Claude Code setup (hook JSON, git hook, ignore lines) captures an edit and the commit adds the pack; `npm run build`, `node scripts/smoke-hook.mjs`, `npm run package` and the listing check (`vsce ls`, Tags, Categories, links on `main`). Not run: the Windows steps, `code --install-extension`, `npm ci` (node_modules was present), and the opencode, pi, Codex and Copilot setups in a real editor.
 
 Docs (2026-12-11, release 1.0.1): README Usage and Set up reworded and Known limits completed; CHANGELOG gains #51; ADR 0005 status and index note ADR 0013; smoke command documented; listing check passed (Tags, Categories, links); README manual setup run end to end in a temp HOME.
 
