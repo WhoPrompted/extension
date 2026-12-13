@@ -62,19 +62,17 @@ QA (2026-12-13, release 1.1.0; the 1.0.1 and 1.0.0 QA reports are in git history
 - **Bugs filed:** none. Nothing in the 1.1 scope failed an acceptance criterion that a test could reach.
 - **Gaps:** the plugin inside a real opencode and pi, Codex's `/hooks` trust and Copilot's event shape (assumptions in ADR 0027 and 0029) are not testable here and were checked by hand by the owner on 2026-12-13; the editor UI (diff tab layout, wording), a real VS Code (#79), Windows (#95, #96) and Node 18 locally were not run. #55's speed is checked by array identity, not by timing (a timing test would be flaky). #15 is covered for typing, the other edit kinds, and a shifted line; undo, save, reload and restart persistence of a credited line are not. The `vscode` stub can drift. The Copilot start-event lookup reads a 2 MB tail per record in `share`; 400 records took 250 ms, so no bug is filed.
 
-Security (2026-12-11, release 1.0.1; the 1.0.0 report is in git history). Threat model in `docs/security.md`, updated for #44-#52. Recommendation: ship with known risks.
-- **Findings:** #72 (low, v1.2): repairing a gone-Node `pre-commit` block (#47) writes the script `core.hooksPath` names without the symlink and inside-the-repository checks. Nothing blocks 1.0.1. Still open from 1.0.0: #32 (medium, v1.1), #33, #34 (low, v1.1). #35 is fixed.
+Security (2026-12-13, release 1.1.0; the 1.0.1 and 1.0.0 reports are in git history). Threat model in `docs/security.md`, updated for the 1.1 agents, #15, #18, #113 and #115. Recommendation: ship with known risks.
+- **Findings:** #119 (low, v1.2): Codex and Copilot capture read the paths in the model's patch or tool arguments without `safePath` (opencode and pi have it since #89), so a prompt-injected agent can make the hook read outside the project, block on a FIFO, or write a spool record into another local clone. Reproduced with a Codex event. Nothing blocks 1.1.0. Still open: #72 (low, v1.2), #84 (low, the minimatch override), the #33 `/.vol` residual.
 - **Checked:**
-  - Secrets: the tree scan passes, and the commits since `v1.0.0` have no credentials. `npm audit --omit=dev` is clean. The full audit shows only the dev-only minimatch alerts (#34).
-  - #51: `tool.name` is checked against a slug pattern and only shown as escaped hover text. A record that names another agent never reaches the transcript lookup.
-  - #46: the share step runs git with fixed argument lists (`--` before the path). `GIT_INDEX_FILE` comes from `--absolute-git-dir`, which is right per worktree. `add -f` stages only a pack that share created, and only on the real index.
-  - #47: the old Node path is only tested with `access`, never run. Only our hook entries are replaced, and the user's hooks stay. The new line is quoted and previewed as in setup. `mayRun` is unchanged, and #33 still applies.
-  - #48: the marker is written atomically before `hook.js` and removed with `rm`, which does not follow a symlink.
-  - #49: `CLAUDE_CONFIG_DIR` is used only when absolute, with one rule everywhere. That it is trusted is recorded as an accepted risk.
-  - Workflows: `contents: read`. The repository default is read. All four actions are pinned by SHA, and each SHA was checked live against its tag (all latest).
-  - Repository settings: secret scanning, push protection and private vulnerability reporting are on.
-- **Gap:** `main` has no required status checks yet (#52 AC7, a human step). `publish.yml` runs the full checks itself.
-- **Not checked:** Windows, a real VS Code host, a `publish.yml` run, and Node 18 locally.
+  - Secrets: the tree scan passes; the commits since `v1.0.1` hold no credentials, internal hosts or customer data. `npm audit --omit=dev` and the full `npm audit` both report 0 (the #34 override holds). No new dependency; still only `esbuild` and `@vscode/vsce-sign` (dev) have install scripts. The .vsix allow-list adds only `dist/plugin.cjs`.
+  - Loaders and launcher: fixed text, mark-checked before overwrite, repository scope refused while tracked and excluded from git; the launcher's Node path passes `safeNode`; the committed Copilot file holds only the fixed guarded line; status never runs a path read from a repository file.
+  - Untrusted paths: opencode and pi apply `safePath` and a regular-file check before every read (#89, #107 budget); Codex and Copilot do not (#119). Copilot's log read is bounded (2 MB tail, ID and model patterns).
+  - Commits: packs gain no new fields; call IDs, raw model fields and log paths stay local; person records (#15) are local hashes that share never reads.
+  - #115 and `uninstall.ts`: index-listed files only, typed by name, symlinked paths and spools skipped and named, committed files never touched, `~/.whoprompted` last and skipped if a link.
+  - #18 (`wx` claim files), #113 (retry map keyed by local records), #32, #33, #34, #55 as in their fixes.
+  - Workflows unchanged since `v1.0.1`; all four action SHAs checked live against their latest tags. Repository: secret scanning, push protection, private vulnerability reporting and Dependabot security updates on; default token read-only.
+- **Not checked:** Windows (#95, #96), a real opencode, pi, Codex or Copilot process (event shapes are the ADR 0027 to 0029 assumptions), a real VS Code host, a `publish.yml` run, and timing of the #113 background read under many records.
 
 Docs (2026-12-11, release 1.0.1): README Usage and Set up reworded and Known limits completed; CHANGELOG gains #51; ADR 0005 status and index note ADR 0013; smoke command documented; listing check passed (Tags, Categories, links); README manual setup run end to end in a temp HOME.
 
