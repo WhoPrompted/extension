@@ -2,7 +2,7 @@
 
 > Written for #54 ([ADR 0017](decisions/0017-agent-adapters.md)) before the code, as a paper check of the adapter layer against the other P0 agents.
 > The "gives" and "lacks" lines come from each agent's published hook or plugin documentation as the
-> product notes and issue #6 summarise them; the issue that adds an agent checks every line and corrects this file in the same PR (Codex CLI: done in #88, opencode: done in #89, each against its published documentation; pi and Copilot are still the summaries).
+> product notes and issue #6 summarise them; the issue that adds an agent checks every line and corrects this file in the same PR (Codex CLI: done in #88, opencode: done in #89, each against its published documentation; Copilot: built in #92 against the Windows observations, with the rest assumed; pi is still the summary).
 
 ## What an agent is made of
 
@@ -90,15 +90,15 @@ Facts below are from opencode's published documentation (version 2.5.1, read 202
 - **Hook file location:** the user's `~/.pi` folder or a repository `.pi` folder (can be committed; same refusal).
 - **Shared pieces:** items 1, 3, 4 (reused), 5 (reused), 8.
 
-### Copilot agent mode and CLI (`copilot`): repository hook files
+### Copilot agent mode and CLI (`copilot`): hook files at three scopes (built in #92, ADR 0029)
 
-- **Kind:** runs a command on each edit, configured by a **repository** file under `.github/hooks`. The CLI and agent mode in VS Code both read it.
-- **Edit event:** a PostToolUse-style event with tool name and input; edits carry the new text or a patch depending on the tool; line numbers and the agent's lines are **not guaranteed** and have to be confirmed per tool (a whole-file create gives all lines; an edit may need the before/after diff: it reuses `changedSpans` (item 5), and #92 decides where its before content comes from, since a command hook runs after the edit).
-- **Session ID:** present in the event. **Model:** **not in the documented payload** (issue #6 open question); needs a hands-on test, and until then `model()` returns nothing and the record shows "model unknown".
+- **Kind:** runs a command on each edit, configured by a hook file: `<copilot home>/hooks/` for all projects, or `.github/hooks/` in a repository (which can be committed). The CLI and agent mode in VS Code are assumed to share this hook API and the session log; **not yet confirmed hands-on on the CLI** (AC1 deferred by the owner, 2026-12-13; see the assumptions in #92's PR).
+- **Edit event:** camelCase `postToolUse` with `toolName`, `toolArgs` (a JSON string or an object), `toolCallId`, `sessionId`, `cwd`; the PascalCase form is read too. Observed on Windows (VS Code agent runtime session logs): `apply_patch` arguments are a string. The part handles a patch (shared parser with Codex), a string replace (`path`/`filePath` with old/new text keys, several spellings), a create (path with whole text) and a list of replacements; any other shape credits nothing. There is no before snapshot.
+- **Session ID:** in the event. **Model:** not in the event. Read at capture from the last 2 MB of `<copilot home>/session-state/<sessionId>/events.jsonl` (`tool.execution_start`, joined on the call ID); missing means "model unknown".
 - **Session reopening:** none known; the hover keeps Copy session ID.
-- **Name to `hook.js`:** the hook file's command is `... hook.js copilot`.
-- **Hook file location:** `.github/hooks/*.json` is **a committed path**: writing it changes a file the team shares. Setup needs a different consent step from Claude Code's local-only file: the preview marks it "you will commit this" (the shared `commit` flag on a change already does), and the remove path must not delete a teammate's hooks (markers, as today).
-- **Shared pieces:** items 1, 3, 5 (reused), 6; and a "committed hook file" consent wording in onboarding that today's wording does not have.
+- **Name to `hook.js`:** every entry runs the per-machine launcher `~/.whoprompted/copilot.sh`, which runs `hook.js copilot` (ADR 0029).
+- **Hook file location:** three scopes (personal, `.github/hooks/whoprompted.local.json` kept out of git, `.github/hooks/whoprompted.json` committed). WhoPrompted writes only its own file, never edits another hook file, and Remove strips only its entry; uninstall leaves the committed file.
+- **Shared pieces:** `patch.ts` (moved out of Codex), the launcher, the `commit` scope and the committed-file consent wording in the preview.
 
 ## Result of the check
 

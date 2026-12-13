@@ -19,10 +19,11 @@
 
 ## Queue (ordered)
 Approved, waiting for a WIP slot (not re-scored here; #89 first because it unblocks #90 and #92 and its dependency #100 is merged):
-1. #89 Capture opencode edits (value 5, size M). Plan and architect review done; ADR 0028 lands with its PR.
-2. #15 Credit human rewrites and share them with teammates.
-3. #80 Show `changed since <agent> wrote it`.
-4. #53 Onboarding consent and manifest wiring have no tests.
+1. #92 Capture Copilot agent mode and CLI edits (value 5, size M): approved at G2 on 2026-12-13, in build (PR into `dev`). Dependencies #54, #88, #89 merged; ADR 0029 lands with its PR. The owner deferred the hands-on AC1 check; the PR lists the assumptions to confirm before release.
+2. #89 Capture opencode edits (merged).
+3. #15 Credit human rewrites and share them with teammates.
+4. #80 Show `changed since <agent> wrote it`.
+5. #53 Onboarding consent and manifest wiring have no tests.
 
 Waiting on the owner (approved, not buildable yet): #91 spike (Copilot model), needs one agent-mode prompt from the owner.
 
