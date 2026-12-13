@@ -2,7 +2,7 @@
 
 > Written for #54 ([ADR 0017](decisions/0017-agent-adapters.md)) before the code, as a paper check of the adapter layer against the other P0 agents.
 > The "gives" and "lacks" lines come from each agent's published hook or plugin documentation as the
-> product notes and issue #6 summarise them; the issue that adds an agent checks every line and corrects this file in the same PR (Codex CLI: done in #88, opencode: done in #89, each against its published documentation; Copilot: built in #92 against the Windows observations, with the rest assumed; pi is still the summary).
+> product notes and issue #6 summarise them; the issue that adds an agent checks every line and corrects this file in the same PR (Codex CLI: done in #88, opencode: done in #89, each against its published documentation; Copilot: built in #92 against the Windows observations, with the rest assumed; pi: done in #90 against its published package, not run).
 
 ## What an agent is made of
 
@@ -81,15 +81,22 @@ Facts below are from opencode's published documentation (version 2.5.1, read 202
 - **Loader module format (#107): not verified.** The loader is an ESM `whoprompted.js` (opencode's V2 example is also an ESM `.js`). The spike (opencode 2.x loading it with no `package.json`, with `{"type":"module"}` and with `{"type":"commonjs"}` in `~/.config/opencode/`, and starting with a broken plugin file) was NOT run: no opencode or bun was installed where #107 was built. Open until someone runs it and records the opencode version and result here.
 - **Shared pieces:** items 1, 3, 4, 5 and 8.
 
-### pi (`pi`): in-process extension
+### pi (`pi`): in-process extension (built in #90)
 
-- **Kind:** an extension loaded inside the agent (`tool_result`).
-- **Edit event:** the extension sees the tool's input and result; edits are old/new text or a whole file write. **No line numbers**; it uses `changedSpans` (item 5), with the file read before the edit by its own transport. Whole-file writes over an existing file credit only the lines that differ.
-- **Session ID / model:** the extension context has both; to be confirmed. Written by the extension as local-only fields.
-- **Session reopening:** `pi --resume`-style reopening is unconfirmed; the hover keeps Copy session ID.
-- **Name to capture:** as opencode (item 4): a transport for pi in the plugin bundle and a loader file in pi's extension folder; the loader, the bundle and `changedSpans` are reused as they are. To be confirmed against pi's published documentation by #90.
-- **Hook file location:** the user's `~/.pi` folder or a repository `.pi` folder (can be committed; same refusal).
-- **Shared pieces:** items 1, 3, 4 (reused), 5 (reused), 8.
+Facts below are from pi's published package `@earendil-works/pi-coding-agent` 1.10.0 (npm `latest`, 2026-12-13): `docs/extensions.md`, `docs/configuration.md`, `docs/cli.md` and `dist/core/`. **Nothing was run against pi** (it was not installed where #90 was built); what only a hands-on run can settle is listed under "Unconfirmed".
+
+- **Versions:** pi 1.x (`@earendil-works/pi-coding-agent`). pi 0.x (`@mariozechner/pi-coding-agent`) is a known limit, not captured.
+- **Kind:** an extension loaded inside the agent. pi loads every `.ts` or `.js` file in an extensions folder with jiti (ESM syntax in a `.js` file is transformed; **no `.mjs`**) and calls its default export `function (pi)` with the extension API. No manifest or install is needed.
+- **Edit events:** `pi.on('tool_call', (event, ctx))` runs before a tool: `event.toolName`, `event.toolCallId`, `event.input` (`edit`: `{ path, edits[] }`; `write`: `{ path, content }`). `pi.on('tool_result', ...)` runs after: `toolCallId`, `isError`. A blocked, aborted or invalid call never reaches `tool_result`. **No line numbers**: the transport snapshots the file at `tool_call` and `changedSpans` (item 5) compares at `tool_result`, so a whole-file write over an existing file credits only the lines that differ. pi's tools are `read`, `write`, `edit`, `bash`, `powershell`, `find`, `grep` and `ls`; only `edit` and `write` write files without a shell. `codemode` edits go through the same built-in tools and fire the same events, so they are captured.
+- **Path:** pi resolves a tool path against `ctx.cwd` after dropping a leading `@`, expanding `~` and turning unicode spaces into spaces; the transport does the same before it reads the file.
+- **Session ID / model:** both come from the handler context: `ctx.sessionManager.getSessionId()` and `ctx.model` (`provider`, `id`). The transport reads them at `tool_call` and writes `<provider>/<id>` as a local-only field; no `ctx.model` means "model unknown", never a guess. pi gives the extension no version (`VERSION` is exported only to code that imports pi's package), so it stays `unknown`.
+- **Session reopening:** pi documents `--session <id>`; out of scope here (a later issue, like #87 for Codex). The hover keeps Copy session ID.
+- **Name to capture:** the loader is `LOADER` in `src/extension/agents/pi.ts`: a default-export function that loads `~/.whoprompted/plugin.cjs` with a native `createRequire` (works under Node and Bun) and calls its `pi(api)` export inside one try/catch; it needs nothing but `node:` built-ins and never changes. `pi(api)` in `src/hooks/plugin.ts` reuses the snapshot, the bounded cache and the shared `budget` (#107) and calls `capture(event, 'pi')`. Its handlers are synchronous, return nothing (so they never block a call, change its input or patch its result) and catch everything.
+- **Spool key:** `<sessionID>-<toolCallId>`. Tool call IDs come from the model provider and are not documented as unique, so a reused ID in another session or turn never overwrites another record; a user and a repository copy of the loader both firing still write one record, because the session is the same.
+- **Extension file location:** user scope `<agent-dir>/extensions/whoprompted.js`, where `<agent-dir>` is `$PI_CODING_AGENT_DIR` or `~/.pi/agent` (**not** `~/.pi`), on every operating system; repository scope `<repo>/.pi/extensions/whoprompted.js` (macOS and Linux only). A repository extension loads only after pi has trusted the project, and the first `.pi` folder in a repository makes pi ask. `/reload` or a restart picks a new file up. A repository file can be committed, so setup refuses a tracked file as for opencode and keeps an untracked one in `info/exclude`. After an extension update, Node's require cache keeps the old bundle until pi restarts (`/reload` does not clear it).
+- **Not recorded / limits:** pi 0.x; edits made through pi's shell tools; `pi -ne` / `--no-extensions`; `--agent-dir` and a `PI_CODING_AGENT_DIR` set only in pi's shell (setup sees VS Code's environment; the status row shows the path it checked); a deleted file; a file over 4 MB or unreadable when the edit starts; an edit dropped because the process already holds 32 MB of waiting snapshots. Two edits to one file in one assistant message: pi snapshots both calls before either runs, so the second record also credits the first edit's lines (same agent, session and model).
+- **Unconfirmed (no hands-on run; check on a machine with pi):** that pi loads `~/.whoprompted/plugin.cjs` by absolute path from a jiti-loaded `.js` file; that `createRequire` works from there under both the npm build and the Bun binary; that `ctx.model` is set when `tool_call` fires in a fresh session; the trust prompt for a repository extension; that `/reload` picks up the new file; that parallel same-file edits behave as described.
+- **Shared pieces:** items 1, 3, 4 (reused: snapshot, cache, budget), 5 (reused), 8.
 
 ### Copilot agent mode and CLI (`copilot`): hook files at three scopes (built in #92, ADR 0029)
 

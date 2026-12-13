@@ -1,6 +1,7 @@
-// Plugin bundle entry (ADR 0028): dist/plugin.cjs, copied to ~/.whoprompted/plugin.cjs and loaded inside opencode 2.x by the small loader file
+// Plugin bundle entry (ADR 0028): dist/plugin.cjs, copied to ~/.whoprompted/plugin.cjs and loaded inside opencode 2.x (`setup`) or pi 1.x (`pi`) by the small loader file
 // onboarding writes. It runs in opencode's process, so every handler is synchronous, bounded, catches everything, returns nothing and never touches the event.
 import { readFileSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { capture } from './capture';
 import { toLines } from './lines';
@@ -142,4 +143,64 @@ export async function setup(ctx: any): Promise<() => Promise<void>> {
     waiting.clear();
     await Promise.all(regs.map((r: any) => r.dispose())).catch(() => {});
   };
+}
+
+// pi's file tools resolve a path like this (its `resolveToCwd`): unicode spaces become spaces, a leading `@` is dropped, `~` is the home folder.
+function piPath(p: string, cwd: string): string {
+  let q = p.replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, ' ');
+  if (q.startsWith('@')) q = q.slice(1);
+  if (q === '~') q = homedir();
+  else if (q.startsWith('~/') || q.startsWith('~\\')) q = join(homedir(), q.slice(2));
+  return resolve(cwd, q);
+}
+
+// pi 1.x extension (#90): the loader calls this with pi's extension API. Same snapshots, comparison and `budget` as `setup`.
+// pi's handler context has the session ID and the model, so no model cache is needed. The waiting key is `<session>-<callId>`:
+// call IDs come from the model provider and are not documented as unique. Handlers return nothing, so they never block or change a call.
+export function pi(api: any): void {
+  try {
+    const waiting = new Map<string, Held & { list: Snap[]; roots: string[]; model?: string }>();
+    const keyOf = (e: any, ctx: any) => `${String(ctx.sessionManager.getSessionId())}-${String(e.toolCallId)}`;
+    api.on('tool_call', (e: any, ctx: any) => {
+      try {
+        if (e.toolName !== 'edit' && e.toolName !== 'write') return;
+        const id = keyOf(e, ctx);
+        const cwd = String(ctx.cwd);
+        const roots = [cwd, findRepo(join(cwd, 'x'))?.root].filter((r): r is string => !!r);
+        const acc = { bytes: 0 };
+        const raw = e.input?.path;
+        const list = typeof raw === 'string' ? files(roots, cwd, e.toolName, { path: piPath(raw, cwd) }, acc) : [];
+        const old = waiting.get(id);
+        if (old) budget.release(old);
+        waiting.delete(id);
+        if (!list.length || acc.bytes > MAX_HELD_BYTES) return;
+        if (waiting.size >= MAX_CALLS) {
+          const [k, first] = waiting.entries().next().value!;
+          waiting.delete(k);
+          budget.release(first);
+        }
+        const model = ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : undefined;
+        const h = { list, roots, model, bytes: acc.bytes, drop: () => void waiting.delete(id) };
+        if (budget.take(h)) waiting.set(id, h);
+      } catch {}
+    });
+    api.on('tool_result', (e: any, ctx: any) => {
+      try {
+        const id = keyOf(e, ctx);
+        const h = waiting.get(id);
+        waiting.delete(id);
+        if (h) budget.release(h);
+        if (h && !e.isError) {
+          const files = h.list.map((f) => ({ path: f.path, before: f.text === undefined ? undefined : toLines(f.text) }));
+          capture({ callID: String(e.toolCallId), sessionID: String(ctx.sessionManager.getSessionId()), model: h.model, files, roots: h.roots }, 'pi');
+        }
+      } catch {}
+    });
+    api.on('session_shutdown', () => {
+      try {
+        for (const h of waiting.values()) budget.release(h); // a reloaded or closed instance gives its bytes back
+        waiting.clear();
+      } catch {}
+    });
+  } catch {}
 }

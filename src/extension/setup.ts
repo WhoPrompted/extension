@@ -100,8 +100,8 @@ export function nodeGone(command: string): boolean {
 }
 export const fence = (lang: string, body: string) => '```' + lang + '\n' + body + '\n```';
 
-export type Kind = 'claude' | 'codex' | 'opencode' | 'copilot' | 'script' | 'gitconfig'; // what a file's WhoPrompted part looks like; a new agent with its own file format adds its kind
-export type Item = 'claude-user' | 'claude-repo' | 'codex-user' | 'codex-repo' | 'opencode-user' | 'opencode-repo' | 'copilot-user' | 'copilot-repo' | 'copilot-shared' | 'git'; // ids of the status and Remove lists; a new agent adds its own
+export type Kind = 'claude' | 'codex' | 'opencode' | 'pi' | 'copilot' | 'script' | 'gitconfig'; // what a file's WhoPrompted part looks like; a new agent with its own file format adds its kind
+export type Item = 'claude-user' | 'claude-repo' | 'codex-user' | 'codex-repo' | 'opencode-user' | 'opencode-repo' | 'pi-user' | 'pi-repo' | 'copilot-user' | 'copilot-repo' | 'copilot-shared' | 'git'; // ids of the status and Remove lists; a new agent adds its own
 
 export interface Status {
   id: Item;
