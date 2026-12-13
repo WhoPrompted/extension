@@ -7,46 +7,39 @@
 - **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
-**1.1.0 is on hold until #81 and #91 pass** (owner, 2026-12-12). All other v1.1 work completes as planned; the release (G4) waits for the owner's #81 checklist and #91 agent-mode prompt, planned for 2026-12-13, and for #15 and #92, which depend on them.
+**v1.1 (1.1.0) is code-complete except three issues** (2026-12-13). The human picked the whole v1.1 milestone; Claude runs `/plan`, `/build` and `/review`, the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016). Windows automatic setup (#95, #96) is in v1.2 (owner, 2026-12-12). The #81 and #91 spikes are closed, folded into #15 and #92. The owner hands-on verified the v1.1 manual checks on 2026-12-13; Copilot was verified only through Copilot Fusion (see the #92 comment).
 
-**v1.1 (1.1.0) is in build** (2026-12-12). The human picked the whole v1.1 milestone; Claude runs `/plan`, the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016). 1.1.0 ships without Windows automatic setup: #95 and #96 moved to v1.2 (owner, 2026-12-12).
+**Merged into `dev` and closed for 1.1.0:** #88, #89, #90, #92, #15, #18, #80, #55, #57, #32, #33, #34, #54, #7, #107. Their `stage:` labels settle at `/harden`.
 
-**Merged into `dev` for 1.1.0:** #78 (G1 by Claude, phase=build), #85 (#34 minimatch override), #86 (#54 adapter layer), #93 (WIP limit 3), #94 (#33 folder identity), #99 (#7 Windows and no-Node measurement), #101 (#32 matching bounds, pack caps), #100 (#88 Codex CLI, merged). The issues behind them stay at `stage:review` until `/harden`.
-
-**Building (WIP 3 of 3):** #57 and #55 (implementers running), #81 (spike, waits on the owner's checklist).
+**Open in v1.1:**
+- #113 Copilot model unknown (`stage:building`): PR #114 into `dev`, waits for `/review` and G3 (merge).
+- #115 Remove all data (`stage:approved`, G2 done 2026-12-13): ready to build; ADR 0031 (proposed) lands with its PR.
+- #53 Onboarding consent and manifest wiring tests (`stage:approved`): tests are not allowed in `build`, so it is built in `harden`.
 
 **1.0.1 is released** (2026-12-11, `patch`; PR #76, GitHub release `v1.0.1`, `publish.yml` run 48817446312 green). Branch protection on `main` is on: `checks` and `hook-node18` required, no admin bypass (ADR 0014). 1.0.0: 2026-12-10, `major`. #9 (website, private repo) is done; the site deploys only on release day (hover screenshot and both store listings must exist).
 
 ## Queue (ordered)
-Approved, waiting for a WIP slot (not re-scored here; #89 first because it unblocks #90 and #92 and its dependency #100 is merged):
-1. #92 Capture Copilot agent mode and CLI edits (value 5, size M): approved at G2 on 2026-12-13, in build (PR into `dev`). Dependencies #54, #88, #89 merged; ADR 0029 lands with its PR. The owner deferred the hands-on AC1 check; the PR lists the assumptions to confirm before release.
-2. #89 Capture opencode edits (merged).
-3. #15 Credit human rewrites and share them with teammates.
-4. #80 Show `changed since <agent> wrote it`.
-5. #53 Onboarding consent and manifest wiring have no tests.
+Approved, waiting to be built:
+1. #115 Remove all data (value 3, size S-M): no issue dependency; builds on the uninstall rule in `uninstall.ts` (ADR 0011) and ADR 0031. Build now, a WIP slot is free.
+2. #53 Onboarding consent and manifest wiring tests (`type:enabler`): build in `harden`.
 
-Waiting on the owner (approved, not buildable yet): #91 spike (Copilot model), needs one agent-mode prompt from the owner.
+In `stage:building`: #113 (PR #114).
 
-Not queued, `stage:idea`, v1.1: #6 (parent of #88/#89/#90/#92), #18, #82, #90, #92. #90 and #92 wait on #89's shared pieces.
-- v1.2: #95, #96, #97, #83, #72, #70, #69, #59, #58, #56, #50, #26, #23, #17. v2: #30, #39, #40. Parked: #31. No milestone: #84, #87, #98.
+Not queued: v1.2: #95, #96, #97, #83, #72, #70, #69, #59, #58, #56, #50, #26, #23, #17. v2: #30, #39, #40. Parked: #31. No milestone: #84, #87, #98.
 
-WIP: 3 of 3 in `stage:building` (#57, #55, #81). The `stage:` labels on #57 and #55 still read `approved` until the implementers' PRs open; only #81 carries `stage:building` today.
+WIP: 1 of 3 in `stage:building` (#113).
 
 ## Blocked
-- #89: not blocked (its dependency #100 is merged), but held by WIP 3 of 3. Start with `/build 89` when #57, #55 or #81 finishes.
-- #91: waits on the owner's one agent-mode prompt.
-- #81: waits on the owner's checklist.
-- #90, #92 (`stage:idea`): need #89 merged first (shared plugin delivery and changed-lines comparison).
-- Open VSX and the Marketplace list 1.0.1 (rechecked 2026-12-12); nothing else blocked.
+- Nothing is blocked. #115 waits only for the human to run `/build 115` (Claude may start it, ADR 0016).
+- Open VSX and the Marketplace list 1.0.1 (rechecked 2026-12-12).
 
 ## Handoff
-Next, in order (the human):
-1. Give the #81 checklist and the #91 agent-mode prompt (they unblock two spikes).
-2. G3: merge the PRs for #57 and #55 when reviewed, then `/build 89`.
-3. G2: `/approve` the plans for #90 and #92 after Claude drafts them, once #89 is building or merged.
+Next, in order:
+1. `/review 113`, then G3: merge PR #114.
+2. `/build 115`, then `/review 115`, then G3.
+3. When #113 and #115 are merged: `/harden` (builds #53 with the v1.1 tests), then `/release` (G4) for 1.1.0.
 4. Optional: verify `main` protection with a failing test PR into `main` (close it unmerged).
-5. Install `PrakashSewani.whoprompted` from the Marketplace and do the manual checks below once against the published build.
-6. Website release day (#9): hover screenshot, Cloudflare token and the website repo secrets, then deploy.
+5. Website release day (#9): hover screenshot, Cloudflare token and the website repo secrets, then deploy.
 
 Manual checks with no automated test (ADR 0012), once against the published build:
 - #3: a new edit shows within about 1 s in a repo whose `.git/whoprompted` did not exist yet, and in a worktree.
