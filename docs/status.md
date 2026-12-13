@@ -11,7 +11,7 @@
 
 **1.1.0 is released** (2026-12-13, `minor`; PR #121 version and changelog into `dev`, PR #122 `dev` to `main` as a merge commit `53f288f`, GitHub release `v1.1.0`, `publish.yml` run 49128443342 green: package, Marketplace, Open VSX). The Marketplace shows 1.1.0 as the public version and its vspackage sha256 matches the CI artifact; Open VSX lists 1.1.0 as current. All 19 shipped issues are `stage:released` (#54, #88, #89, #90, #92, #113, #15, #18, #80, #115, #55, #57, #32, #33, #34, #107, #7, #53, #119); milestone v1.1 is closed. The owner hands-on verified the v1.1 manual checks on 2026-12-13; Copilot with Copilot Fusion (automatic model choice, see the #92 comment); opencode was run by the owner; pi and Codex CLI were not run by hand.
 
-**1.0.1 is released** (2026-12-11, `patch`; PR #76, GitHub release `v1.0.1`, `publish.yml` run 48817446312 green). Branch protection on `main` is on: `checks` and `hook-node18` required, no admin bypass (ADR 0014). 1.0.0: 2026-12-10, `major`. #9 (website, separate repo) deploys only on release day (hover screenshot and both store listings must exist).
+**1.0.1 is released** (2026-12-11, `patch`; PR #76, GitHub release `v1.0.1`, `publish.yml` run 48817446312 green). Branch protection on `main` is on: `checks` and `hook-node18` required, no admin bypass (ADR 0014). 1.0.0: 2026-12-10, `major`. #9 (website, separate repo) is built and closed; its deploy (release day) starts 2026-12-14 (hover screenshot and both store listings must exist).
 
 ## Queue (ordered)
 Nothing is queued. No v1.2 issue is `stage:approved`.
