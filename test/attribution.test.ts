@@ -61,21 +61,21 @@ describe('attribution', () => {
   // ---- hover text and the one action (#3 AC1, AC2, AC13; #11 AC1, AC6, AC7) ----
 
   test('hover shows agent, model, session and age for a verified line (#3 AC1)', () => {
-    index.set('a.ts', [entry(['const x = 1;'])]);
+    index.set('a.ts', [entry(['const longValueName = 1;'])]);
     setup();
-    const h = hover(fakeDoc(['const x = 1;']), 0)!;
+    const h = hover(fakeDoc(['const longValueName = 1;']), 0)!;
     assert.match(h.contents.value, /^Claude Code · claude\\-opus\\-5\\-5 · session 3f9a1c2e\\-1111\\-4222\\-8333\\-444455556666 · 2 hours ago/);
   });
 
   test('no model on the record: "model unknown", never a guess (#3 AC2); other agent names show as is (#3 AC1)', () => {
-    index.set('a.ts', [entry(['const x = 1;'], { model: undefined, tool: 'some-agent', session: 'abc123def456' })]);
+    index.set('a.ts', [entry(['const longValueName = 1;'], { model: undefined, tool: 'some-agent', session: 'abc123def456' })]);
     setup();
-    const v = hover(fakeDoc(['const x = 1;']), 0)!.contents.value;
+    const v = hover(fakeDoc(['const longValueName = 1;']), 0)!.contents.value;
     assert.match(v, /^some\\-agent · model unknown · session abc123de · /);
   });
 
   test('hover offers exactly one action; Open session only for a Claude Code UUID; links are enabled by exact command (#11 AC1, AC6, AC7)', () => {
-    const text = ['const x = 1;'];
+    const text = ['const longValueName = 1;'];
     const cases: { e: Partial<Entry>; label?: string; command?: string }[] = [
       { e: {}, label: 'Open session', command: OPEN_COMMAND },
       { e: { session: UUID.toUpperCase() }, label: 'Open session', command: OPEN_COMMAND },
@@ -106,9 +106,9 @@ describe('attribution', () => {
 
   test('untrusted record text cannot add markdown, links, or commands (ADR 0006)', () => {
     const evil = '[click](command:workbench.action.terminal.sendSequence) <img src=x onerror=1>';
-    index.set('a.ts', [entry(['const x = 1;'], { model: evil, tool: evil, session: undefined })]);
+    index.set('a.ts', [entry(['const longValueName = 1;'], { model: evil, tool: evil, session: undefined })]);
     setup();
-    const h = hover(fakeDoc(['const x = 1;']), 0)!.contents;
+    const h = hover(fakeDoc(['const longValueName = 1;']), 0)!.contents;
     assert.equal(links(h.value), 0);
     assert.ok(!h.value.includes('](command:'));
     assert.equal(h.isTrusted, undefined);
@@ -149,7 +149,7 @@ describe('attribution', () => {
   });
 
   // #45: capture hashes the agent's lines and drops content_hash when the file shifted before it ran.
-  const AGENT = ['alpha();', 'beta();', 'gamma();'];
+  const AGENT = ['alphaOperation();', 'betaOperation();', 'gammaOperation();'];
   const HEAD = Array.from({ length: 9 }, (_, i) => `head ${i + 1};`);
   const shifted = (o: { start: number; hash?: string } = { start: 10 }) => entry(AGENT, { start: o.start, hash: o.hash });
 
@@ -166,9 +166,9 @@ describe('attribution', () => {
     setup();
     const reindented = fakeDoc([...HEAD, ...AGENT.map((l) => '    ' + l), 'tail;']);
     for (const i of [9, 10, 11]) assert.ok(hover(reindented, i), `line ${i + 1}`);
-    const rewritten = fakeDoc([...HEAD, 'alpha();', 'beta(1);', 'gamma();', 'tail;'], 2);
+    const rewritten = fakeDoc([...HEAD, 'alphaOperation();', 'betaOperation(1);', 'gammaOperation();', 'tail;'], 2);
     assert.ok(hover(rewritten, 9));
-    assert.equal(hover(rewritten, 10), undefined);
+    assert.match(hover(rewritten, 10)!.contents.value, /^changed since Claude Code wrote it/); // between two anchors of the record, same line count (#80)
     assert.ok(hover(rewritten, 11));
     for (const i of [0, 8, 12]) assert.equal(hover(rewritten, i), undefined, `line ${i + 1}`);
   });
@@ -188,7 +188,7 @@ describe('attribution', () => {
     const edited = [...BLOCK];
     edited[1] = '  let total = 0;'; // content change
     const doc = fakeDoc(edited, 2);
-    assert.equal(hover(doc, 1), undefined);
+    assert.match(hover(doc, 1)!.contents.value, /^changed since/); // the changed line is not credited as written by the agent; #80 labels it
     assert.ok(hover(doc, 0));
     assert.ok(hover(doc, 3));
     const reindented = fakeDoc(
@@ -196,17 +196,17 @@ describe('attribution', () => {
       3,
     );
     assert.ok(hover(reindented, 1));
-    const inString = fakeDoc(['const s = "a b";'], 4);
-    index.set('a.ts', [entry(['const s = "ab";'])]);
+    const inString = fakeDoc(['const message = "a b";'], 4);
+    index.set('a.ts', [entry(['const message = "ab";'])]);
     assert.ok(hover(inString, 0)); // "whitespace-only" includes whitespace inside string literals (#5 plan)
     index.set('a.ts', [entry(BLOCK)]);
     assert.ok(hover(fakeDoc(BLOCK, 5), 1)); // back to the agent's exact text
   });
 
   test('weak lines ("}" or blank) are attributed only next to a matched line of the same record, never alone (#5 AC9, ADR 0008)', () => {
-    index.set('a.ts', [entry(['if (a) {', '  go();', '}'])]);
+    index.set('a.ts', [entry(['if (conditionHolds) {', '  performAction();', '}'])]);
     setup();
-    const doc = fakeDoc(['}', '', 'if (a) {', '  go();', '}', '', '}']);
+    const doc = fakeDoc(['}', '', 'if (conditionHolds) {', '  performAction();', '}', '', '}']);
     assert.equal(hover(doc, 0), undefined);
     assert.equal(hover(doc, 1), undefined);
     assert.ok(hover(doc, 4));
@@ -215,7 +215,7 @@ describe('attribution', () => {
   });
 
   test('the newest matching record wins, and a newer human record hides the agent (#3 AC8, #5 AC6)', () => {
-    const t = ['const same = 1;'];
+    const t = ['const sameValueHere = 1;'];
     index.set('a.ts', [entry(t, { session: 'old-session', ms: 1_000 }), entry(t, { session: UUID, ms: 5_000 })]);
     setup();
     assert.ok(hover(fakeDoc(t), 0)!.contents.value.includes(UUID));
@@ -226,13 +226,13 @@ describe('attribution', () => {
   });
 
   test('entries without line hashes need the whole range, at its position, with a sha256 hash (#3 AC7, ADR 0006)', () => {
-    const t = ['alpha();', 'beta();'];
+    const t = ['alphaOperation();', 'betaOperation();'];
     index.set('a.ts', [entry(t, { perLine: false })]);
     setup();
     assert.ok(hover(fakeDoc(t), 1)); // same place
     assert.equal(hover(fakeDoc(['// moved', ...t]), 2), undefined); // moved: no per-line hashes to follow it
-    assert.equal(hover(fakeDoc(['alpha();', 'BETA();']), 0), undefined); // one line changed: the whole range fails
-    assert.equal(hover(fakeDoc(['alpha();']), 0), undefined); // doc shorter than the range
+    assert.equal(hover(fakeDoc(['alphaOperation();', 'BETA();']), 0), undefined); // one line changed: the whole range fails
+    assert.equal(hover(fakeDoc(['alphaOperation();']), 0), undefined); // doc shorter than the range
     for (const h of [undefined, 'md5:abc', 'abc']) {
       reset();
       index.set('a.ts', [entry(t, { perLine: false, hash: h })]);
@@ -242,7 +242,7 @@ describe('attribution', () => {
   });
 
   test(`documents above ${MAX_MATCH_LINES} lines fall back to the whole-range check at the recorded position (ADR 0006)`, () => {
-    const t = ['alpha();', 'beta();'];
+    const t = ['alphaOperation();', 'betaOperation();'];
     index.set('a.ts', [entry(t, { start: 3 })]);
     setup();
     const filler = Array.from({ length: MAX_MATCH_LINES + 1 }, (_, i) => `f${i}`);
@@ -262,8 +262,8 @@ describe('attribution', () => {
   }
 
   test('the annotation shows a short form on the cursor line, follows the cursor, and respects the setting (#3 AC4, AC5)', () => {
-    index.set('a.ts', [entry(['const x = 1;', 'const y = 2;'])]);
-    const { ed, last } = editor(fakeDoc(['const x = 1;', 'plain']), 0);
+    index.set('a.ts', [entry(['const longValueName = 1;', 'const otherValueName = 2;'])]);
+    const { ed, last } = editor(fakeDoc(['const longValueName = 1;', 'plain']), 0);
     setup();
     assert.match(last()[0].renderOptions.after.contentText, /^Claude Code · 3f9a1c2e · 2 hours ago$/); // no model, no full id
     ed.selection.active.line = 1;
@@ -279,8 +279,8 @@ describe('attribution', () => {
   });
 
   test('no annotation for non-file documents or without an editor', () => {
-    index.set('a.ts', [entry(['const x = 1;'])]);
-    const { last } = editor(fakeDoc(['const x = 1;'], 1, 'untitled'), 0);
+    index.set('a.ts', [entry(['const longValueName = 1;'])]);
+    const { last } = editor(fakeDoc(['const longValueName = 1;'], 1, 'untitled'), 0);
     setup();
     assert.deepEqual(last(), []);
     window.activeTextEditor = undefined;

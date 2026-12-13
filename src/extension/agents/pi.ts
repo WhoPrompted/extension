@@ -63,10 +63,7 @@ async function planPi(_node: string, scope: Scope, repo?: Repo): Promise<Plan> {
 // A row appears when the loader is ours, or (user scope) pi's folder is there. "Installed" needs the bundle too: the loader alone loads nothing.
 async function status(repo: Repo | undefined): Promise<Status[]> {
   const out: Status[] = [];
-  const files: [Item, string, string][] = [
-    ['pi-user', 'pi: all projects', piFiles()[0]],
-    ...(repo ? [['pi-repo', 'pi: this repository', piFiles(repo)[1]] as [Item, string, string]] : []),
-  ];
+  const files: [Item, string, string][] = [['pi-user', 'pi: all projects', piFiles()[0]], ...(repo ? [['pi-repo', 'pi: this repository', piFiles(repo)[1]] as [Item, string, string]] : [])];
   for (const [id, label, file] of files) {
     const ours = !!(await read(file).catch(() => undefined))?.includes(LOADER_MARK);
     if (!ours && !(id === 'pi-user' && existsSync(dirname(dirname(file))))) continue;
@@ -99,12 +96,7 @@ export const pi: EditorAgent = {
     manual: () => '', // nothing is manual: setup writes the loader on every operating system
     removeManual: () => '',
     status,
-    removes: (item, repo) =>
-      item === 'pi-user'
-        ? { file: piFiles()[0], kind: 'pi' }
-        : item === 'pi-repo' && repo
-          ? { file: piFiles(repo)[1], kind: 'pi', root: repo.root }
-          : undefined,
+    removes: (item, repo) => (item === 'pi-user' ? { file: piFiles()[0], kind: 'pi' } : item === 'pi-repo' && repo ? { file: piFiles(repo)[1], kind: 'pi', root: repo.root } : undefined),
     kind: 'pi',
     kindOf: (file) => (basename(file) === 'whoprompted.js' && basename(dirname(file)) === 'extensions' ? 'pi' : undefined),
     strip: (text) => (text.includes(LOADER_MARK) ? '' : undefined),

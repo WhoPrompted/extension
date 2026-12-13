@@ -247,7 +247,10 @@ export class Repo implements vscode.Disposable {
 
     if (packs) {
       const dir = join(this.root, PACK_DIR);
-      const files = (await names(dir)).filter((n) => n.endsWith('.jsonl')).sort().map((n) => join(dir, n));
+      const files = (await names(dir))
+        .filter((n) => n.endsWith('.jsonl'))
+        .sort()
+        .map((n) => join(dir, n));
       const next = await refresh(this.packs, files, fromPack, MAX_PACK_BYTES, pause);
       if (next) {
         this.packs = next;

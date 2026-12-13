@@ -149,16 +149,29 @@ function scan(sub: Sub, h: string[], short: boolean[], count: Map<string, number
       if ((ends.get(diag) ?? -1) >= i) continue; // inside a run already walked
       let a = i;
       let ka = k;
-      while (a > 0 && ka > 0 && h[a - 1] === l[ka - 1]) (a--, ka--, budget.left--);
+      while (a > 0 && ka > 0 && h[a - 1] === l[ka - 1]) {
+        a--;
+        ka--;
+        budget.left--;
+      }
       let b = i;
       let kb = k;
-      while (b + 1 < h.length && kb + 1 < l.length && h[b + 1] === l[kb + 1]) (b++, kb++, budget.left--);
+      while (b + 1 < h.length && kb + 1 < l.length && h[b + 1] === l[kb + 1]) {
+        b++;
+        kb++;
+        budget.left--;
+      }
       budget.left -= b - a + 1;
       if (budget.left < 0) break walk;
       ends.set(diag, b);
       if (b > a)
         for (let j = a; j <= b; j++)
-          if (!len[j] || b - a + 1 > len[j] || (b - a + 1 === len[j] && r < rank[j])) (len[j] = b - a + 1), (rank[j] = r), (found[j] = e), (pos[j] = ka + (j - a) + 1);
+          if (!len[j] || b - a + 1 > len[j] || (b - a + 1 === len[j] && r < rank[j])) {
+            len[j] = b - a + 1;
+            rank[j] = r;
+            found[j] = e;
+            pos[j] = ka + (j - a) + 1;
+          }
     }
   }
   h.forEach((x, i) => {
@@ -227,7 +240,9 @@ const agentName = (tool: string) => agentFor(tool)?.name ?? tool; // no part: th
 function model(e: Entry): string {
   let m = e.model?.replace(/^[^/]*\//, '');
   if (!m && e.pending) {
-    m = hookAgent(e.tool)?.model?.(e.pending, true).model_id?.replace(/^[^/]*\//, ''); // only the agent's own part finds its model; it never waits for a read (ADR 0026)
+    m = hookAgent(e.tool)
+      ?.model?.(e.pending, true)
+      .model_id?.replace(/^[^/]*\//, ''); // only the agent's own part finds its model; it never waits for a read (ADR 0026)
   }
   return m ?? 'model unknown';
 }
@@ -277,7 +292,9 @@ export function register(store: Store, context: vscode.ExtensionContext): void {
     const hit = enabled() && editor.document.uri.scheme === 'file' ? lookup(store, editor.document, line) : undefined;
     const e = hit?.entry;
     const end = editor.document.lineAt(line).range.end;
-    const text = e?.person ? `${PERSON} · rewrote it ${ago(e.ms)}` : e && [agentName(e.tool), ...(e.session ? [e.session.slice(0, 8)] : []), ago(e.ms), ...(hit?.changed ? ['changed since'] : [])].join(' · ');
+    const text = e?.person
+      ? `${PERSON} · rewrote it ${ago(e.ms)}`
+      : e && [agentName(e.tool), ...(e.session ? [e.session.slice(0, 8)] : []), ago(e.ms), ...(hit?.changed ? ['changed since'] : [])].join(' · ');
     editor.setDecorations(note, e ? [{ range: new vscode.Range(end, end), renderOptions: { after: { contentText: text } } }] : []);
   };
 

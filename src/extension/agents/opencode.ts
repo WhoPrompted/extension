@@ -99,11 +99,7 @@ export const opencode: EditorAgent = {
     removeManual: () => '',
     status,
     removes: (item, repo) =>
-      item === 'opencode-user'
-        ? { file: opencodeFiles()[0], kind: 'opencode' }
-        : item === 'opencode-repo' && repo
-          ? { file: opencodeFiles(repo)[1], kind: 'opencode', root: repo.root }
-          : undefined,
+      item === 'opencode-user' ? { file: opencodeFiles()[0], kind: 'opencode' } : item === 'opencode-repo' && repo ? { file: opencodeFiles(repo)[1], kind: 'opencode', root: repo.root } : undefined,
     kind: 'opencode',
     kindOf: (file) => (basename(file) === 'whoprompted.js' && basename(dirname(file)) === 'plugins' ? 'opencode' : undefined),
     strip: (text) => (text.includes(LOADER_MARK) ? '' : undefined),

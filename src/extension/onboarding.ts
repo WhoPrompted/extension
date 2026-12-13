@@ -133,12 +133,18 @@ async function runOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo, only?
   const repo = await currentRepo();
   const found = detect().filter((a) => !only || (a.slug && only.includes(a.slug)));
   if (!found.some((a) => a.setup)) {
-    vscode.window.showInformationMessage(`WhoPrompted found no supported agent. Supported so far: ${supported().map((a) => a.name).join(', ')}.`);
+    vscode.window.showInformationMessage(
+      `WhoPrompted found no supported agent. Supported so far: ${supported()
+        .map((a) => a.name)
+        .join(', ')}.`,
+    );
     return;
   }
   // Unsupported agents appear as headers: listed, never selectable.
   const items: (vscode.QuickPickItem & { agent?: EditorAgent })[] = found.map((a) =>
-    a.setup ? { label: a.name, description: 'detected', picked: true, agent: a } : { label: `${a.name}: detected, ${a.slug ? 'macOS and Linux only for now' : 'not supported yet'}`, kind: vscode.QuickPickItemKind.Separator },
+    a.setup
+      ? { label: a.name, description: 'detected', picked: true, agent: a }
+      : { label: `${a.name}: detected, ${a.slug ? 'macOS and Linux only for now' : 'not supported yet'}`, kind: vscode.QuickPickItemKind.Separator },
   );
   const agents = await vscode.window.showQuickPick(items, { title: 'WhoPrompted: set up capture for which agents?', canPickMany: true });
   if (!agents) return;
@@ -229,7 +235,12 @@ async function offerNewAgents(ctx: vscode.ExtensionContext, node: NodeInfo, v1Of
     'Set up',
     "Don't ask again",
   );
-  if (a === 'Set up') await runOnboarding(ctx, node, fresh.map((x) => x.slug!));
+  if (a === 'Set up')
+    await runOnboarding(
+      ctx,
+      node,
+      fresh.map((x) => x.slug!),
+    );
 }
 
 // ---- Node.js (AC2) ----
@@ -327,11 +338,7 @@ async function restoreFlow(ctx: vscode.ExtensionContext): Promise<void> {
 
 // #115, ADR 0031: every recorded hook, the uncommitted records (spools) it can find, ~/.whoprompted and this editor's saved state. Never a committed file.
 async function removeAllFlow(ctx: vscode.ExtensionContext, repo: Repo | undefined): Promise<void> {
-  const [{ changes, skipped: skippedHooks }, { spools, skipped }, winManual] = await Promise.all([
-    planRemoveRecorded(),
-    findSpools(repo),
-    isWindows ? planRemove([], repo).then((p) => p.manual) : [],
-  ]);
+  const [{ changes, skipped: skippedHooks }, { spools, skipped }, winManual] = await Promise.all([planRemoveRecorded(), findSpools(repo), isWindows ? planRemove([], repo).then((p) => p.manual) : []]);
   // Drop planRemove's "nothing was changed" lead-in: it describes a Remove, not this action, which does delete the loader files listed above.
   const manual = winManual.length ? [`### Windows: delete these by hand\n\n${winManual.join('\n\n').replace(/^> (?:The changes listed above|Automatic removal on Windows)[^\n]*\n\n/, '')}`] : [];
   const skipList = [...skippedHooks.map((s) => `${s.file} (${s.why})`), ...skipped];
@@ -377,7 +384,11 @@ async function removeAllFlow(ctx: vscode.ExtensionContext, repo: Repo | undefine
   // Names go in the document (it can be long); the notification stays short.
   const names = (items: string[]) => items.map((i) => `- \`${i}\``).join('\n');
   await openManual(
-    [removed.length ? `**Removed**\n\n${names(removed)}` : '', skippedNow.length ? `**Skipped (left in place)**\n\n${names(skippedNow)}` : '', failed.length ? `**NOT removed (failed)**\n\n${names(failed)}` : ''].filter(Boolean),
+    [
+      removed.length ? `**Removed**\n\n${names(removed)}` : '',
+      skippedNow.length ? `**Skipped (left in place)**\n\n${names(skippedNow)}` : '',
+      failed.length ? `**NOT removed (failed)**\n\n${names(failed)}` : '',
+    ].filter(Boolean),
     'Remove all data: result',
   );
   const text = `WhoPrompted: removed ${removed.length} item(s)${skippedNow.length ? `, skipped ${skippedNow.length}` : ''}${failed.length ? `, ${failed.length} NOT removed` : ''} (names in the open document). Uninstall the extension now, before reloading: a reload, or another editor with WhoPrompted starting, recreates ${tilde(HOOK_HOME)}/ and offers setup again.`;

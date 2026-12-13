@@ -49,8 +49,7 @@ const ours = (list: unknown) => Array.isArray(list) && list.some(hasOurs);
 const fileOf = (scope: Scope, repo?: Repo) => (scope === 'user' ? personalFile() : join(repo!.root, scope === 'commit' ? SHARED_FILE : LOCAL_FILE));
 
 const copilotManual = (file: string, why: string) =>
-  `### GitHub Copilot hook\n\nNot changed automatically (${why}).\n\nCreate or merge into \`${file}\`:\n\n` +
-  fence('json', JSON.stringify({ version: 1, hooks: { postToolUse: [entry()] } }, null, 2));
+  `### GitHub Copilot hook\n\nNot changed automatically (${why}).\n\nCreate or merge into \`${file}\`:\n\n` + fence('json', JSON.stringify({ version: 1, hooks: { postToolUse: [entry()] } }, null, 2));
 
 async function planCopilot(node: string, scope: Scope, repo?: Repo): Promise<Plan> {
   const plan: Plan = { changes: [], manual: [] };
@@ -74,8 +73,7 @@ async function planCopilot(node: string, scope: Scope, repo?: Repo): Promise<Pla
     if (!isObj(data.hooks) || (data.hooks.postToolUse != null && !Array.isArray(data.hooks.postToolUse))) return refuse('its "hooks" section has an unexpected shape');
     // The launcher first: it is the only thing a teammate with a pulled committed entry needs (AC8), and it changes no repository file.
     const have = await read(LAUNCHER);
-    if (have !== launcher(node))
-      plan.changes.push({ label: `Copilot launcher ${LAUNCHER} (this machine only, never committed)`, file: LAUNCHER, before: have, after: launcher(node), mode: 0o755 });
+    if (have !== launcher(node)) plan.changes.push({ label: `Copilot launcher ${LAUNCHER} (this machine only, never committed)`, file: LAUNCHER, before: have, after: launcher(node), mode: 0o755 });
     let exclude: Change | undefined;
     if (scope === 'repo') {
       if ((await git(repo!.root, 'ls-files', '--error-unmatch', '--', LOCAL_FILE)).ok) return refuse('git tracks this file, so teammates would get the hook; choose another scope');

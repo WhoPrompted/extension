@@ -117,7 +117,7 @@ export function registerRewrites(store: Store, context: vscode.ExtensionContext)
         lines.sort((a, b) => a - b);
         const ranges: { start_line: number; end_line: number; content_hash: string }[] = [];
         const hashes: string[][] = [];
-        for (let i = 0; i < lines.length; ) {
+        for (let i = 0; i < lines.length;) {
           let j = i;
           while (j + 1 < lines.length && lines[j + 1] === lines[j] + 1) j++;
           const text = lines.slice(i, j + 1).map((l) => t.doc.lineAt(l).text);

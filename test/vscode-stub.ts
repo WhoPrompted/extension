@@ -12,6 +12,10 @@ export class Uri {
   static file(p: string) {
     return new Uri('file', p);
   }
+  static parse(s: string) {
+    const m = /^([a-z][a-z0-9+.-]*):\/\/(.*)$/i.exec(s);
+    return new Uri(m?.[1] ?? 'file', m?.[2] ?? s);
+  }
   static from(c: { scheme: string; path: string }) {
     return new Uri(c.scheme, c.path);
   }
@@ -34,13 +38,29 @@ export class Position {
     readonly line: number,
     readonly character: number,
   ) {}
+  isEqual(o: Position) {
+    return this.line === o.line && this.character === o.character;
+  }
 }
 export class Range {
   constructor(
     readonly start: Position,
     readonly end: Position,
   ) {}
+  get isEmpty() {
+    return this.start.isEqual(this.end);
+  }
 }
+export class Selection {
+  constructor(
+    readonly anchor: Position,
+    readonly active: Position,
+  ) {}
+  get isEmpty() {
+    return this.anchor.line === this.active.line && this.anchor.character === this.active.character;
+  }
+}
+export const TextEditorSelectionChangeKind = { Keyboard: 1, Mouse: 2, Command: 3 };
 export class Hover {
   constructor(readonly contents: MarkdownString) {}
 }
@@ -89,6 +109,23 @@ export const state = {
   decorations: [] as { type: unknown; options: any[] }[],
   watchers: [] as { pattern: RelativePattern; fire(kind: 'create' | 'change' | 'delete'): void }[],
 };
+
+/** What the UI calls showed, in order, and the script that answers them (onboarding tests): `answer` returns what the person picked, or undefined for "dismissed". */
+export type UiCall =
+  | { type: 'info' | 'warning' | 'error'; message: string; items: string[] }
+  | { type: 'pick'; title: string; items: any[]; many: boolean }
+  | { type: 'diff'; title: string; before: Uri; after: Uri }
+  | { type: 'doc'; content: string }
+  | { type: 'open'; url: string };
+export const ui = {
+  log: [] as UiCall[],
+  answer: undefined as undefined | ((c: UiCall) => any),
+  providers: new Map<string, { provideTextDocumentContent(uri: Uri): string }>(),
+};
+const ask = (c: UiCall) => {
+  ui.log.push(c);
+  return Promise.resolve(ui.answer?.(c));
+};
 export const reset = () => {
   state.commands.clear();
   state.hoverProviders.length = 0;
@@ -98,27 +135,44 @@ export const reset = () => {
   state.clipboard = '';
   state.decorations.length = 0;
   state.watchers.length = 0;
+  events.workspaceFolders.dispose();
+  ui.log.length = 0;
+  ui.answer = undefined;
+  ui.providers.clear();
+  config.reads.clear();
   config.values = {};
   workspace.isTrusted = true;
   workspace.workspaceFolders = undefined;
   window.activeTextEditor = undefined;
 };
 
-export const config = { values: {} as Record<string, unknown> };
+export const config = { values: {} as Record<string, unknown>, reads: new Set<string>() };
 
 export const events = {
   selection: event<void>(),
   activeEditor: event<void>(),
   document: event<void>(),
   configuration: event<{ affectsConfiguration(s: string): boolean }>(),
+  workspaceFolders: event<void>(),
 };
 
 export const workspace = {
   isTrusted: true,
   workspaceFolders: undefined as { uri: Uri }[] | undefined,
   getConfiguration: (section: string) => ({
-    get: <T>(key: string, dflt: T): T => (`${section}.${key}` in config.values ? (config.values[`${section}.${key}`] as T) : dflt),
+    get: <T>(key: string, dflt: T): T => {
+      config.reads.add(`${section}.${key}`);
+      return `${section}.${key}` in config.values ? (config.values[`${section}.${key}`] as T) : dflt;
+    },
   }),
+  registerTextDocumentContentProvider: (scheme: string, p: { provideTextDocumentContent(uri: Uri): string }) => {
+    ui.providers.set(scheme, p);
+    return { dispose: () => ui.providers.delete(scheme) };
+  },
+  openTextDocument: async (o: { content: string }) => ({ content: o.content }),
+  onDidChangeWorkspaceFolders: events.workspaceFolders.event,
+  onDidCloseTextDocument: event<unknown>().event,
+  textDocuments: [] as { uri: Uri }[],
   createFileSystemWatcher: (pattern: RelativePattern) => {
     const c = event<void>();
     const ch = event<void>();
@@ -137,8 +191,16 @@ export const window = {
   onDidChangeActiveTextEditor: events.activeEditor.event,
   showWarningMessage: async (message: string, ...items: string[]) => {
     state.warnings.push({ message, items });
-    return state.warningAnswer;
+    if (!ui.answer) return state.warningAnswer;
+    return ask({ type: 'warning', message, items });
   },
+  showInformationMessage: (message: string, ...items: string[]) => ask({ type: 'info', message, items }),
+  showErrorMessage: (message: string, ...items: string[]) => ask({ type: 'error', message, items }),
+  showQuickPick: (items: any[], o?: { title?: string; canPickMany?: boolean }) => ask({ type: 'pick', title: o?.title ?? '', items, many: !!o?.canPickMany }),
+  showTextDocument: async (doc: { content: string }) => void (await ask({ type: 'doc', content: doc.content })),
+  state: { focused: true },
+  visibleTextEditors: [] as any[],
+  onDidChangeVisibleTextEditors: event<any[]>().event,
   createTerminal: (options: any) => {
     const t = { options, shown: false };
     state.terminals.push(t);
@@ -147,6 +209,9 @@ export const window = {
 };
 
 export const commands = {
+  executeCommand: async (id: string, ...args: any[]) => {
+    if (id === 'vscode.diff') await ask({ type: 'diff', before: args[0], after: args[1], title: args[2] });
+  },
   registerCommand: (id: string, h: Handler) => {
     state.commands.set(id, h);
     return { dispose: () => state.commands.delete(id) };
@@ -160,6 +225,7 @@ export const languages = {
 };
 export const env = {
   language: 'en',
+  openExternal: async (u: Uri) => void (await ask({ type: 'open', url: u.toString() })),
   clipboard: {
     writeText: async (s: string) => {
       state.clipboard = s;

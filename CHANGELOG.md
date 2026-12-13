@@ -5,9 +5,31 @@ The release PR updates this file (see the `release-procedure` skill).
 
 ## [Unreleased]
 
+A minor release: four more agents, "a person" for lines you rewrite by typing, `changed since` on lines something else changed, and **Remove all data**. The record format is unchanged, and records written by 1.0.x read as before.
+
 ### Added
-- **Remove all data...** in Manage agent hooks deletes every hook WhoPrompted recorded (in every clone), the uncommitted records it can find, `~/.whoprompted/` (backups included) and this editor's saved state, after one confirmation. Committed files stay. Run it before uninstalling the extension (#115).
+- **Codex CLI** capture on macOS and Linux. Onboarding adds a `PostToolUse` hook on `apply_patch` to Codex's `hooks.json` (all projects, or this repository only). Codex runs it only after you trust it with `/hooks`; WhoPrompted never does that for you. Needs Codex 0.124.0 or newer (#88).
+- **opencode 2.x** capture on macOS, Linux and Windows. Onboarding writes one small loader file into opencode's `plugins/` folder; the capture runs inside opencode, so no program starts per edit. A whole-file write credits only the lines that changed. The edits opencode has waiting are held in at most 32 MB of memory (#89, #107).
+- **pi 1.x** capture on macOS, Linux and Windows. Onboarding writes one small loader file into pi's `extensions/` folder; run `/reload` in pi or restart it afterwards (#90).
+- **GitHub Copilot** capture (agent mode in VS Code and the Copilot CLI) on macOS and Linux. WhoPrompted writes its own hook file: all projects, this repository only, or committed for your team (shown as a file you will commit; a teammate captures from it only after setting up Copilot in WhoPrompted on their machine). The model is read from Copilot's local session log. When it is not in the log yet, the hover first shows "model unknown", then looks again, and the commit looks once more (#92, #113). Checked by hand only through Copilot Fusion so far.
+- Lines you rewrite by typing show "a person · rewrote it <when>". Only typing counts: paste, delete, accepted suggestions, formatters and other tools never credit you. This stays on your machine (#15).
+- A line inside an agent's block that something else changed (a formatter, a script, a paste) shows `changed since <agent> wrote it`, so you can still open the session behind it (#80).
 - A start-up notice names agents that WhoPrompted newly supports, that are installed on your machine and not set up. Each agent is offered once per user account, across windows and editors (#18).
+- **Remove all data...** in Manage agent hooks deletes every hook WhoPrompted recorded (in every clone), the uncommitted records it can find, `~/.whoprompted/` (backups included) and this editor's saved state, after one confirmation. Committed files stay. Run it before uninstalling the extension (#115).
+
+### Changed
+- Hover and the line note stay fast as trace history grows: after a change WhoPrompted re-reads only the packs and records that changed, not the whole history (#55).
+- Uninstalling the extension also removes the Copilot launcher `~/.whoprompted/copilot.sh`. A committed Copilot hook file stays in place (#92).
+
+### Fixed
+- A short or repeated line such as `}` or `return false;` showed the newest agent that wrote the same text, anywhere in the file. It now shows an agent only inside a block of two or more lines from one agent edit (#57).
+- A crafted trace pack in a repository could stall the editor. Packs above 16 MB are skipped, each file keeps its newest 50,000 ranges and 500,000 line hashes, and the matching work per hover or keystroke is bounded (#32).
+- On macOS, Manage agent hooks could run a Node.js path inside the repository when it was spelled in different letter case. Folders are now compared by identity (#33).
+
+### Internal
+- Capture is split into one part per agent behind a shared writer, so adding an agent no longer touches the shared code; Claude Code's hook line and records are unchanged (#54).
+- 125 new tests (262 in all), including the consent checks of onboarding and Remove, and a check that `package.json` and the code agree (#53).
+- `@vscode/vsce`'s `minimatch` is overridden to a patched version; `npm audit` reports nothing (#34).
 
 ## [1.0.1] - 2026-12-11
 
@@ -54,5 +76,6 @@ First public release. WhoPrompted shows which AI agent wrote a line of code, whi
 - Code written before you set up capture shows no agent.
 - A record with more than about 6,850 separate ranges is dropped (#26).
 
-[Unreleased]: https://github.com/WhoPrompted/extension/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/WhoPrompted/extension/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/WhoPrompted/extension/releases/tag/v1.0.1
 [1.0.0]: https://github.com/WhoPrompted/extension/releases/tag/v1.0.0
