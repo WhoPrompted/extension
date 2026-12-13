@@ -13,34 +13,66 @@ const MAX_BYTES = 4_000_000;
 const MAX_CALLS = 64; // snapshots waiting for their `after`; the oldest is dropped
 const MAX_SESSIONS = 256;
 
+// One counter for the whole opencode process (#107): a user and a repository loader both import this bundle, and opencode may call `setup` once per project.
+// A transport added later (pi, #90) holds its snapshots through this same budget, not a map of its own.
+// Charged at 2 bytes per character of held text (V8's worst-case string width), so what waits is bounded by about 32 MB; the rest of a 64 MB ceiling is left for overhead and the file compared after an edit.
+export const MAX_HELD_BYTES = 32 * 1024 * 1024;
+export const charge = (text: string) => 2 * text.length;
+
+export interface Held {
+  bytes: number;
+  drop: () => void; // removes the entry from its owner's map; the budget releases the bytes itself
+}
+export const budget = {
+  used: 0,
+  held: new Set<Held>(), // insertion order is age: the oldest waiting edit, from any instance, is evicted first
+  // Count `h`, evicting the oldest waiting entries until it fits. False (nothing evicted) when it alone is over the cap.
+  take(h: Held): boolean {
+    if (h.bytes > MAX_HELD_BYTES) return false;
+    for (const o of [...this.held]) {
+      if (this.used + h.bytes <= MAX_HELD_BYTES) break;
+      o.drop();
+      this.release(o);
+    }
+    this.used += h.bytes;
+    this.held.add(h);
+    return true;
+  },
+  release(h: Held) {
+    if (this.held.delete(h)) this.used -= h.bytes;
+  },
+};
+
 interface Snap {
   path: string;
-  before?: string[]; // undefined: the file does not exist yet
+  text?: string; // the file as raw text; undefined: the file does not exist yet. Split into lines only when the edit is done: an array of short lines costs far more than its characters.
 }
 
 // The file as it is now. Undefined means skip: outside the project, not a regular file (a FIFO or device could hang the read), too big or unreadable.
-function snap(roots: string[], path: string, to = path): Snap | undefined {
+function snap(roots: string[], path: string, acc: { bytes: number }, to = path): Snap | undefined {
   if (!safePath(path, roots) || !safePath(to, roots)) return; // before any filesystem call
   try {
     const st = statSync(path);
-    if (!st.isFile() || st.size > MAX_BYTES) return;
-    return { path: to, before: toLines(readFileSync(path, 'utf8')) };
+    if (!st.isFile() || st.size > MAX_BYTES || acc.bytes > MAX_HELD_BYTES) return;
+    const text = readFileSync(path, 'utf8');
+    acc.bytes += charge(text);
+    return { path: to, text };
   } catch (e: any) {
     return e?.code === 'ENOENT' ? { path: to } : undefined;
   }
 }
 
 // The files a tool call will edit. `edit` and `write` name one file; the patch tool names them in its patch text (paths relative to the project).
-function files(roots: string[], dir: string, tool: string, input: any): Snap[] {
+function files(roots: string[], dir: string, tool: string, input: any, acc: { bytes: number }): Snap[] {
   const out: Snap[] = [];
   const add = (s?: Snap) => s && out.push(s);
   const abs = (p: string) => resolve(dir, p);
   if (tool === 'edit' || tool === 'write') {
     const p = input?.path ?? input?.filePath; // the V2 tools page says `path`; V1's docs say `filePath`
-    if (typeof p === 'string') add(snap(roots, abs(p)));
+    if (typeof p === 'string') add(snap(roots, abs(p), acc));
   } else if ((tool === 'patch' || tool === 'apply_patch') && typeof input?.patchText === 'string') {
     let upd: { from: string; to: string } | undefined; // an Update File not yet snapshotted: a Move to line may still rename it
-    const flush = () => upd && add(snap(roots, abs(upd.from), abs(upd.to)));
+    const flush = () => upd && add(snap(roots, abs(upd.from), acc, abs(upd.to)));
     for (const line of input.patchText.split('\n')) {
       let m: RegExpExecArray | null;
       if ((m = /^\*\*\* (Add|Update) File: (.+?)\r?$/.exec(line))) {
@@ -65,7 +97,7 @@ const keep = <K, V>(m: Map<K, V>, max: number, k: K, v: V) => {
 
 export async function setup(ctx: any): Promise<() => Promise<void>> {
   const models = new Map<string, string>(); // sessionID -> provider/model; a session seen only after the plugin loaded has none until its next model call
-  const waiting = new Map<string, Snap[]>(); // call ID -> files before the edit
+  const waiting = new Map<string, Held & { list: Snap[] }>(); // call ID -> files before the edit
   const dir: string = ctx.location.directory;
   const roots = [dir, findRepo(join(dir, 'x'))?.root].filter((r): r is string => !!r); // the project and its git worktree root
   const regs = await Promise.all([
@@ -76,19 +108,38 @@ export async function setup(ctx: any): Promise<() => Promise<void>> {
     }),
     ctx.tool.hook('execute.before', (e: any) => {
       try {
-        const list = files(roots, dir, e.tool, e.input);
-        if (list.length) keep(waiting, MAX_CALLS, String(e.id), list);
+        const id = String(e.id);
+        const acc = { bytes: 0 };
+        const list = files(roots, dir, e.tool, e.input, acc);
+        const old = waiting.get(id);
+        if (old) budget.release(old);
+        waiting.delete(id);
+        // A call whose files alone pass the cap keeps nothing (a missing record); the other waiting edits stay.
+        if (!list.length || acc.bytes > MAX_HELD_BYTES) return;
+        if (waiting.size >= MAX_CALLS) {
+          const [k, first] = waiting.entries().next().value!;
+          waiting.delete(k);
+          budget.release(first);
+        }
+        const h = { list, bytes: acc.bytes, drop: () => void waiting.delete(id) };
+        if (budget.take(h)) waiting.set(id, h);
       } catch {}
     }),
     ctx.tool.hook('execute.after', (e: any) => {
       try {
-        const list = waiting.get(String(e.id));
+        const h = waiting.get(String(e.id));
         waiting.delete(String(e.id));
-        if (list && e.status === 'completed') capture({ callID: String(e.id), sessionID: String(e.sessionID), model: models.get(String(e.sessionID)), files: list, roots }, 'opencode');
+        if (h) budget.release(h);
+        if (h && e.status === 'completed') {
+          const files = h.list.map((f) => ({ path: f.path, before: f.text === undefined ? undefined : toLines(f.text) }));
+          capture({ callID: String(e.id), sessionID: String(e.sessionID), model: models.get(String(e.sessionID)), files, roots }, 'opencode');
+        }
       } catch {}
     }),
   ]);
   return async () => {
+    for (const h of waiting.values()) budget.release(h); // a disposed instance gives its bytes back
+    waiting.clear();
     await Promise.all(regs.map((r: any) => r.dispose())).catch(() => {});
   };
 }

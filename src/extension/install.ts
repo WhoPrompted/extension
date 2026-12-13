@@ -334,12 +334,10 @@ export async function removeChange(file: string, kind: Kind, root?: string): Pro
 
 export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
   const plan: Plan = { changes: [], manual: [] };
+  let winManual = '';
   if (win) {
     // Windows: only an agent whose setup is automatic there (opencode) is removed here; the rest stays manual.
-    plan.manual.push(
-      '> Automatic removal on Windows is not built yet, and nothing was changed. Delete these by hand:\n\n' +
-        [...supported().map((a) => a.setup!.removeManual()), '- in the pre-commit hook of each clone: the line that runs `hook.js share`'].filter(Boolean).join('\n'),
-    );
+    winManual = [...supported().map((a) => a.setup!.removeManual()), '- in the pre-commit hook of each clone: the line that runs `hook.js share`'].filter(Boolean).join('\n');
   }
   try {
     for (const item of items) {
@@ -366,6 +364,11 @@ export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
   } catch (e: any) {
     plan.changes = [];
     plan.manual.push(`### Remove\n\nCould not inspect the files: ${e?.message ?? e}`);
+  }
+  // Worded from the plan, after the loop, so it is true whichever part has something to remove (the catch path clears `changes`).
+  if (winManual) {
+    const done = plan.changes.length ? 'The changes listed above are removed when you apply them; the rest is not automatic yet. Delete these by hand:' : 'Automatic removal on Windows is not built yet, and nothing was changed. Delete these by hand:';
+    plan.manual.unshift(`> ${done}\n\n${winManual}`);
   }
   return plan;
 }
