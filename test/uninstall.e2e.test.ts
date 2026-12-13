@@ -193,4 +193,36 @@ describe('dist/uninstall.js end to end', () => {
     assert.equal(readFileSync(script, 'utf8'), '#!/bin/sh\nnpm test\necho after\n');
     assert.equal(readFileSync(join(other, '.git', 'hooks', 'pre-commit'), 'utf8'), '#!/bin/sh\necho theirs\n');
   });
+
+  test("every agent set up by 1.1 is cleaned: Codex hooks.json, the opencode and pi loaders, the Copilot personal file, plugin.cjs and the launcher; the committed Copilot file and the user's own entries stay (#88, #89, #90, #92, #54 AC5)", async () => {
+    const { planCodex } = await import('../src/extension/agents/codex');
+    const { agentFor } = await import('../src/extension/agents');
+    const o = await onboarded();
+    const mine = { type: 'command', command: 'echo mine' };
+    const codexFile = join(HOME, '.codex', 'hooks.json');
+    put(codexFile, JSON.stringify({ hooks: { PostToolUse: [{ matcher: 'shell', hooks: [mine] }] } }));
+    const info = (await repoInfo(o.root))!;
+    const plans = [
+      await planCodex(NODE, 'user'),
+      await agentFor('opencode')!.setup!.plan(NODE, 'user'),
+      await agentFor('pi')!.setup!.plan(NODE, 'user'),
+      await agentFor('copilot')!.setup!.plan(NODE, 'user'),
+      await agentFor('copilot')!.setup!.plan(NODE, 'commit', info),
+    ];
+    const r = await applyChanges(plans.flatMap((p, i) => (i === 4 ? p.changes.filter((c) => !c.file.endsWith('copilot.sh')) : p.changes)));
+    assert.deepEqual(r.failed, []);
+    await syncHook(o.ext, '1.0.0'); // writes plugin.cjs only if this build has one
+    put(join(HOOK_HOME, 'plugin.cjs'), '//bundle');
+    const loaders = [join(HOME, '.config', 'opencode', 'plugins', 'whoprompted.js'), join(HOME, '.pi', 'agent', 'extensions', 'whoprompted.js'), join(HOME, '.copilot', 'hooks', 'whoprompted.json')];
+    const committed = join(o.root, '.github', 'hooks', 'whoprompted.json');
+    for (const f of [...loaders, committed, join(HOOK_HOME, 'copilot.sh')]) assert.ok(existsSync(f), f);
+    const committedText = readFileSync(committed, 'utf8');
+
+    assert.equal(o.run().status, 0);
+
+    for (const f of [...loaders, join(HOOK_HOME, 'plugin.cjs'), join(HOOK_HOME, 'copilot.sh'), join(HOOK_HOME, 'hook.js')]) assert.equal(existsSync(f), false, f);
+    assert.deepEqual(JSON.parse(readFileSync(codexFile, 'utf8')).hooks.PostToolUse, [{ matcher: 'shell', hooks: [mine] }]);
+    assert.equal(readFileSync(committed, 'utf8'), committedText, 'a committed file is never touched by uninstall');
+    assert.equal(claudeHasHook(readFileSync(settings, 'utf8')), false);
+  });
 });
