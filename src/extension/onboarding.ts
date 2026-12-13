@@ -224,7 +224,7 @@ async function offerNewAgents(ctx: vscode.ExtensionContext, node: NodeInfo, v1Of
   const a = await vscode.window.showInformationMessage(
     `WhoPrompted can now capture edits from ${list}, found on this machine. Every change is shown and backed up before it is applied.`,
     'Set up',
-    'Not now',
+    "Don't ask again",
   );
   if (a === 'Set up') await runOnboarding(ctx, node, fresh.map((x) => x.slug!));
 }

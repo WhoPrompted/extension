@@ -71,7 +71,7 @@ A Codex line shows Codex CLI, the model from Codex's edit event, the session ID 
 
 An opencode line shows opencode, the model opencode used for the session (as `provider/model`), the session ID and the time; the version is shown as unknown. WhoPrompted compares each file before and after opencode's edit, so a whole-file write over an existing file credits only the lines that changed, and a created file credits all its lines. A change that touches several files gets one record per file.
 
-When a later version of WhoPrompted supports an agent that is installed on your machine and not set up, it shows one notice at start-up naming it, with Set up and Not now. Each agent is offered once per user account, across windows and editors: closing the notice counts, and an agent you already set up, or set up and removed, is never offered. Manage agent hooks still sets any agent up.
+When a later version of WhoPrompted supports an agent that is installed on your machine and not set up, it shows one notice at start-up naming it, with Set up and Don't ask again. Each agent is offered once per user account, across windows and editors: closing the notice counts, and an agent you already set up, or set up and removed, is never offered. Manage agent hooks still sets any agent up.
 
 ### Check, remove or restore hooks
 
