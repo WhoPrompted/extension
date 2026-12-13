@@ -22,7 +22,7 @@ Each is a GitHub label `stage:<name>` (the source of truth) mirrored to the Proj
 
 ## Settings
 
-- **WIP limit:** 3 issues in `stage:building` at once (raised from 2 for v1.1 on 2026-12-12, because spikes wait on runners or on the human).
+- **WIP limit:** 3 issues in `stage:building` at once (raised from 2 for v1.1 on 2026-12-12, because spikes wait on runners or on the human). It returns to 2 once 1.1.0 is released (owner, 2026-12-13); the post-release status change sets it.
 - **Cadence:** none. Work is a continuous, WIP-limited queue ordered by value/size and dependencies. To use iterations, state the length here
   and ask the release-train-engineer to group the queue by iteration.
 - **Branches:** `feat/<n>-slug`, `fix/<n>-slug`, `chore/slug` into `dev`; squash merge; `dev` -> `main` only for releases.

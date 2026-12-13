@@ -161,3 +161,4 @@ touches are updated in the same PR · `docs/status.md` is current · the final r
 - 2026-12-12: Claude runs `/plan`, `/build` and `/review`; the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016).
 - 2026-12-12: The release audit stays `npm audit --omit=dev`; dev-only advisories are fixed through issues, not by widening the gate (#34).
 - 2026-12-12: WIP limit is 3 in `stage:building` for v1.1 (`docs/workflow.md`).
+- 2026-12-13: WIP limit goes back to 2 after 1.1.0 ships.
