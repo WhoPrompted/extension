@@ -30,7 +30,7 @@ export interface Repo {
   root: string;
   commonDir: string;
 }
-export type Scope = 'user' | 'repo';
+export type Scope = 'user' | 'repo' | 'commit'; // 'commit': a repository file the user will commit and share (Copilot only, ADR 0029)
 
 export const read = (f: string) =>
   readFile(f, 'utf8').catch((e) => {
@@ -100,8 +100,8 @@ export function nodeGone(command: string): boolean {
 }
 export const fence = (lang: string, body: string) => '```' + lang + '\n' + body + '\n```';
 
-export type Kind = 'claude' | 'codex' | 'opencode' | 'script' | 'gitconfig'; // what a file's WhoPrompted part looks like; a new agent with its own file format adds its kind
-export type Item = 'claude-user' | 'claude-repo' | 'codex-user' | 'codex-repo' | 'opencode-user' | 'opencode-repo' | 'git'; // ids of the status and Remove lists; a new agent adds its own
+export type Kind = 'claude' | 'codex' | 'opencode' | 'copilot' | 'script' | 'gitconfig'; // what a file's WhoPrompted part looks like; a new agent with its own file format adds its kind
+export type Item = 'claude-user' | 'claude-repo' | 'codex-user' | 'codex-repo' | 'opencode-user' | 'opencode-repo' | 'copilot-user' | 'copilot-repo' | 'copilot-shared' | 'git'; // ids of the status and Remove lists; a new agent adds its own
 
 export interface Status {
   id: Item;
@@ -154,7 +154,7 @@ export interface EditorAgent {
     manual(scope: Scope, repo: Repo | undefined, command: string): string; // Windows: the manual step
     removeManual(): string; // Windows: the bullet of the Remove manual steps
     status(repo: Repo | undefined, mayRun: MayRun): Promise<Status[]>;
-    removes(item: Item, repo?: Repo): { file: string; kind: Kind; root?: string } | undefined; // what Remove edits for one of its items
+    removes(item: Item, repo?: Repo): { file: string; kind: Kind; root?: string; commit?: true } | undefined; // what Remove edits for one of its items
     kindOf(file: string): Kind | undefined;
     kind: Kind;
     strip(text: string): string | undefined; // the text without our part, or undefined if there is none

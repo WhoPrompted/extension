@@ -23,6 +23,7 @@ import {
   type Scope,
   status,
   syncHook,
+  syncLauncher,
   windowsPlan,
   outside,
 } from './install';
@@ -127,7 +128,7 @@ async function runOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo): Prom
   const repo = await currentRepo();
   const found = detect();
   if (!found.some((a) => a.setup)) {
-    vscode.window.showInformationMessage('WhoPrompted found no supported agent. Supported so far: Claude Code, opencode, and Codex CLI on macOS and Linux.');
+    vscode.window.showInformationMessage('WhoPrompted found no supported agent. Supported so far: Claude Code, opencode, and Codex CLI and GitHub Copilot on macOS and Linux.');
     return;
   }
   // Unsupported agents appear as headers: listed, never selectable.
@@ -336,6 +337,7 @@ async function startup(ctx: vscode.ExtensionContext): Promise<void> {
     await recordEditor(ctx.extension.extensionPath).catch(() => {}); // ADR 0011: lets the uninstall script find the last editor
   }
   const node = await findNode();
+  if (node && !isWindows) await syncLauncher(node.path).catch(() => {}); // Copilot's launcher follows the current Node.js, only if a setup made it
   if (!node) {
     await g.update(K.nodeMissing, true);
     if (!g.get(K.nodeHidden)) void nodeMessage(ctx, true); // every start until "Don't show again"
