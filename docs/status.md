@@ -2,36 +2,35 @@
 
 > Owned by the `release-train-engineer`. Updated as work lands. The GitHub `stage:` labels are the source of truth; this is the readable summary.
 
-- **Phase:** release (since 2026-12-13, for v1.1; build ran 2026-12-12 to 2026-12-13, harden on 2026-12-13)
+- **Phase:** build (since 2026-12-13, after the 1.1.0 release; build ran 2026-12-12 to 2026-12-13 for v1.1, then harden and release on 2026-12-13)
 - **Stack:** TypeScript VS Code extension + Node hook ([ADR 0002](decisions/0002-stack.md))
 - **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
-**v1.1 (1.1.0) is hardened and in release** (2026-12-13): the QA, Security and Docs passes are merged (#118, #120); the release PR (`chore/release-1.1.0`, `minor`) bumps the version, dates the CHANGELOG and adds the keywords `opencode`, `pi` and `copilot`. Security found no open critical or high; the open lows #84 and #72 move to v1.2. The human picked the whole v1.1 milestone; Claude runs `/plan`, `/build` and `/review`, the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016). Windows automatic setup (#95, #96) is in v1.2 (owner, 2026-12-12). The #81 and #91 spikes are closed, folded into #15 and #92. The owner hands-on verified the v1.1 manual checks on 2026-12-13; Copilot was verified with Copilot Fusion, its automatic model choice (see the #92 comment); opencode was run by the owner too. pi and Codex CLI were not run by hand.
+**v1.2** (milestone not yet scoped: the owner picks the scope after the website work). Open v1.2 issues, all `stage:idea`: #123 (leftovers from the #115 and #119 reviews), #95, #96, #97 (Windows: runtime decision, automatic setup, Open session), #82, #83, #72, #70, #69, #59, #58, #56, #50, #26, #23, #17. Windows automatic setup (#95, #96) is in v1.2 (owner, 2026-12-12). Claude runs `/plan`, `/build` and `/review`, the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016).
 
-**Merged into `dev` for 1.1.0:** #88, #89, #90, #92, #113, #115, #15, #18, #80, #55, #57, #32, #33, #34, #54, #7, #107, #53, #119. They move to `stage:released` once 1.1.0 is published.
+**1.1.0 is released** (2026-12-13, `minor`; PR #121 version and changelog into `dev`, PR #122 `dev` to `main` as a merge commit `53f288f`, GitHub release `v1.1.0`, `publish.yml` run 49128443342 green: package, Marketplace, Open VSX). The Marketplace shows 1.1.0 as the public version and its vspackage sha256 matches the CI artifact; Open VSX lists 1.1.0 as current. All 19 shipped issues are `stage:released` (#54, #88, #89, #90, #92, #113, #15, #18, #80, #115, #55, #57, #32, #33, #34, #107, #7, #53, #119); milestone v1.1 is closed. The owner hands-on verified the v1.1 manual checks on 2026-12-13; Copilot with Copilot Fusion (automatic model choice, see the #92 comment); opencode was run by the owner; pi and Codex CLI were not run by hand.
 
-**1.0.1 is released** (2026-12-11, `patch`; PR #76, GitHub release `v1.0.1`, `publish.yml` run 48817446312 green). Branch protection on `main` is on: `checks` and `hook-node18` required, no admin bypass (ADR 0014). 1.0.0: 2026-12-10, `major`. #9 (website, private repo) is done; the site deploys only on release day (hover screenshot and both store listings must exist).
+**1.0.1 is released** (2026-12-11, `patch`; PR #76, GitHub release `v1.0.1`, `publish.yml` run 48817446312 green). Branch protection on `main` is on: `checks` and `hook-node18` required, no admin bypass (ADR 0014). 1.0.0: 2026-12-10, `major`. #9 (website, separate repo) deploys only on release day (hover screenshot and both store listings must exist).
 
 ## Queue (ordered)
-Nothing is waiting to be built for 1.1.0.
+Nothing is queued. No v1.2 issue is `stage:approved`.
 
-Not queued: v1.2: #95, #96, #97, #82, #119, #83, #72, #70, #69, #59, #58, #56, #50, #26, #23, #17. v2: #30, #39, #40. Parked: #31. No milestone: #84, #87, #98.
+Not queued: v1.2: #123, #95, #96, #97, #82, #83, #72, #70, #69, #59, #58, #56, #50, #26, #23, #17. v2: #30, #39, #40. Parked: #31. No milestone: #84, #87, #98.
 
-WIP: 0 of 3 in `stage:building`.
+WIP: 0 of 2 in `stage:building`.
 
 ## Blocked
 - Nothing is blocked.
-- Open VSX and the Marketplace list 1.0.1 (rechecked 2026-12-12).
+- Open VSX and the Marketplace list 1.1.0 (verified 2026-12-13).
 
 ## Handoff
-The release PR into `dev` and then the `dev` to `main` promotion (merge commit, not squash) carry 1.1.0. After publish: set the phase back to `build`, set the WIP limit to 2 (`docs/workflow.md` already says so), move the shipped issues to `stage:released`.
-
-Next, in order:
-1. G3: merge the release PR into `dev`, then the promotion PR `dev` -> `main` with a merge commit.
-2. Publish: `gh release create v1.1.0` on the `main` merge commit; verify both stores and a clean install.
-3. Optional: verify `main` protection with a failing test PR into `main` (close it unmerged).
-4. Website release day (#9): hover screenshot, Cloudflare token and the website repo secrets, then deploy.
+1.1.0 is out; this branch only resets the phase, the WIP limit and this file. Pending, by the owner:
+1. A clean install from the Marketplace and one look at the live store page (title, icon, banner, links, tags).
+2. Website (#9, separate repo) starts 2026-12-14: hover screenshot, Cloudflare token and the website repo secrets, then deploy.
+3. Then pick the v1.2 scope (start from #123 and the Windows trio #95, #96, #97) so Claude can `/plan` it.
+4. Optional: verify `main` protection with a failing test PR into `main` (close it unmerged).
+Cleaning stale local branches and worktrees is left to the owner.
 
 Manual checks with no automated test (ADR 0012), once against the published build:
 - #3: a new edit shows within about 1 s in a repo whose `.git/whoprompted` did not exist yet, and in a worktree.
