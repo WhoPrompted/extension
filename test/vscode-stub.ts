@@ -38,12 +38,18 @@ export class Position {
     readonly line: number,
     readonly character: number,
   ) {}
+  isEqual(o: Position) {
+    return this.line === o.line && this.character === o.character;
+  }
 }
 export class Range {
   constructor(
     readonly start: Position,
     readonly end: Position,
   ) {}
+  get isEmpty() {
+    return this.start.isEqual(this.end);
+  }
 }
 export class Selection {
   constructor(
