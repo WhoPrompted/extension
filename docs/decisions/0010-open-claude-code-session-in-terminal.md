@@ -35,3 +35,6 @@
 
 ## Confirmation
 Confirmed by the human at G2 (2026-12-10). Spike during the build (Claude Code 2.1.332, `claude -p --resume <id>`): a session created in one folder and resumed from an unrelated folder, and from a git worktree of the same repository, resolved the same ID and ran in the folder it was launched from, not the original one. The extension therefore launches in the repository root of the active document. Resuming from another project also writes the transcript into that project's folder.
+
+## Note, 2026-12-12 (from #7)
+Open session on Windows never depended on #7's measurement. It is now #97 (the `.cmd` launch problem above). Where this ADR says "Windows waits for #7", read #97. Decisions above are unchanged.

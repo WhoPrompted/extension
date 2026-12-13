@@ -2,84 +2,71 @@
 
 > Owned by the `release-train-engineer`. Updated as work lands. The GitHub `stage:` labels are the source of truth; this is the readable summary.
 
-- **Phase:** release
+- **Phase:** release (since 2026-12-13, for v1.1; build ran 2026-12-12 to 2026-12-13, harden on 2026-12-13)
 - **Stack:** TypeScript VS Code extension + Node hook ([ADR 0002](decisions/0002-stack.md))
 - **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
-**1.0.1** release (patch, 2026-12-11): the release PR (`chore/release-1.0.1` into `dev`) bumps the version and the changelog; then the `dev` -> `main` promotion PR. Nothing is published until the human merges the promotion PR with a **merge commit** and creates the GitHub release.
+**v1.1 (1.1.0) is hardened and in release** (2026-12-13): the QA, Security and Docs passes are merged (#118, #120); the release PR (`chore/release-1.1.0`, `minor`) bumps the version, dates the CHANGELOG and adds the keywords `opencode`, `pi` and `copilot`. Security found no open critical or high; the open lows #84 and #72 move to v1.2. The human picked the whole v1.1 milestone; Claude runs `/plan`, `/build` and `/review`, the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016). Windows automatic setup (#95, #96) is in v1.2 (owner, 2026-12-12). The #81 and #91 spikes are closed, folded into #15 and #92. The owner hands-on verified the v1.1 manual checks on 2026-12-13; Copilot was verified with Copilot Fusion, its automatic model choice (see the #92 comment); opencode was run by the owner too. pi and Codex CLI were not run by hand.
 
-Shipped in 1.0.1: #45 to #49 (fixes), #51 and #52 (enablers), #35 (security), #44 (store listing). All were `stage:hardening`; they move to `stage:released` after publish.
+**Merged into `dev` for 1.1.0:** #88, #89, #90, #92, #113, #115, #15, #18, #80, #55, #57, #32, #33, #34, #54, #7, #107, #53, #119. They move to `stage:released` once 1.1.0 is published.
 
-1.0.0 is released (2026-12-10, `major`, the first public release): GitHub release `v1.0.0` on `main` (76c1c4f), `publish.yml` run 48604809616 green, Marketplace file byte-identical to the CI artifact. Marketplace: published, Microsoft is verifying the new extension (VS Code cannot install it yet). Open VSX: uploaded, lists once the namespace claim is granted.
-
-#9 (product website, code in the private website repo) is done. The site deploys only on release day: the deploy refuses while the hover screenshot is a placeholder or either store listing is missing.
+**1.0.1 is released** (2026-12-11, `patch`; PR #76, GitHub release `v1.0.1`, `publish.yml` run 48817446312 green). Branch protection on `main` is on: `checks` and `hook-node18` required, no admin bypass (ADR 0014). 1.0.0: 2026-12-10, `major`. #9 (website, private repo) is done; the site deploys only on release day (hover screenshot and both store listings must exist).
 
 ## Queue (ordered)
-1. Merge the 1.0.1 release PR into `dev` (squash is fine), then open the `dev` -> `main` promotion PR. Merge it with a **merge commit** (`gh pr merge <n> --merge`), never squash.
-2. The first PR into `main` runs `checks` and `hook-node18` for the first time (ADR 0014). After both have reported, the human sets branch protection on `main` (`docs/workflow.md`).
-3. After the merge: `gh release create v1.0.1` (publishes to both stores), verify, move shipped issues to `stage:released`, `/phase build`.
-4. Website release day for #9, once both listings are live.
-5. v1.1: next.
+Nothing is waiting to be built for 1.1.0.
 
-Not queued, all `stage:idea`:
-- v1.1: #6, #7, #15, #18, #23, #26, #32, #33, #34.
-- v1.2: #17, #69, #70, #72. v2: #30, #39, #40.
-- No milestone yet: #50, #53, #54, #55, #56, #57, #58, #59 (from the 1.0 review) and #31 (parked).
+Not queued: v1.2: #95, #96, #97, #82, #119, #83, #72, #70, #69, #59, #58, #56, #50, #26, #23, #17. v2: #30, #39, #40. Parked: #31. No milestone: #84, #87, #98.
 
-WIP: 0 of 2 in `stage:building`.
+WIP: 0 of 3 in `stage:building`.
 
 ## Blocked
-- Open VSX listing: waits for the namespace claim EclipseFdn/open-vsx.org#17039.
-- Marketplace install: waits for Microsoft's verification of the new extension.
+- Nothing is blocked.
+- Open VSX and the Marketplace list 1.0.1 (rechecked 2026-12-12).
 
 ## Handoff
-Next, in order. The human runs every merge and phase command; agents stop at each one.
-1. Merge the 1.0.1 release PR into `dev`. Merge the promotion PR `dev` -> `main` with `gh pr merge <n> --merge` (a merge commit). Check `git merge-base --is-ancestor origin/dev origin/main`.
-2. Look at `checks` and `hook-node18` on the promotion PR. When both have reported, set branch protection on `main` (#52 AC7; the `gh api` command is in `docs/workflow.md`).
-3. After `main` has the merge: `gh release create v1.0.1 --target <main merge sha> --title v1.0.1 --notes-file <the 1.0.1 CHANGELOG entry>`. It starts `publish.yml`; check the `package`, `marketplace` and `openvsx` jobs and that the Marketplace file matches the CI artifact (`release-procedure` step 6).
-4. When the Marketplace has verified the extension: uninstall any local `WhoPrompted.whoprompted` build, install `PrakashSewani.whoprompted`, and run "WhoPrompted: Manage agent hooks". Do the manual checks below once against the published build.
-5. Website release day (#9): the hover screenshot, the Cloudflare token and the website repo secrets, then deploy.
-6. `/phase build` to start v1.1.
+The release PR into `dev` and then the `dev` to `main` promotion (merge commit, not squash) carry 1.1.0. After publish: set the phase back to `build`, set the WIP limit to 2 (`docs/workflow.md` already says so), move the shipped issues to `stage:released`.
+
+Next, in order:
+1. G3: merge the release PR into `dev`, then the promotion PR `dev` -> `main` with a merge commit.
+2. Publish: `gh release create v1.1.0` on the `main` merge commit; verify both stores and a clean install.
+3. Optional: verify `main` protection with a failing test PR into `main` (close it unmerged).
+4. Website release day (#9): hover screenshot, Cloudflare token and the website repo secrets, then deploy.
 
 Manual checks with no automated test (ADR 0012), once against the published build:
 - #3: a new edit shows within about 1 s in a repo whose `.git/whoprompted` did not exist yet, and in a worktree.
-- #4: onboarding offer, Node-missing message, scope and sharing pickers, diff tabs, Apply, and a second run that reports nothing to change.
+- #4: the diff tab layout and the wording of the offer, the Node-missing message and the pickers. Automated since 1.1 (`v11-onboarding`): nothing is written before Apply, Apply writes what the tabs show, and a second run reports nothing to change.
 - #5: the `TESTING.md` checklist in `../playground`.
 - #11: hover a Claude Code line with a local session and click Open session; a record with no transcript shows "not found on this machine"; with `claude` off PATH it shows "not installed".
-- #13: Manage agent hooks (status, Remove and Restore diffs), then uninstall the extension and restart the editor to see the hooks go.
+- #13: the Remove, Restore and Remove all data screens as a person reads them, then uninstall the extension and restart the editor to see the hooks go. Automated since 1.1: that cancelling writes nothing, what Remove all data deletes, skips and leaves, and the uninstall script for every agent.
 
 Prerequisites for #8 (P1 to P3 in `.claude/skills/release-procedure/SKILL.md`): the Open VSX namespace `PrakashSewani` exists and stays unverified until EclipseFdn/open-vsx.org#17039 is granted. The `VSCE_PAT` and `OVSX_PAT` repo secrets are set.
 
-Release checks: `.claude/checks.json -> release` now runs build, typecheck, lint, format, test and `npm audit --omit=dev` plus the secret scan. The audit is the production-dependency audit on purpose: the two open Dependabot alerts (#34) are dev-only and unreachable, so a full audit would fail on them. `npm run package` passes `--githubBranch main`, so README links and images on the store page point at `main` (1.0.0 was packaged before this and points at `dev`).
+Release checks: `.claude/checks.json -> release` now runs build, typecheck, lint, format, test and `npm audit --omit=dev` plus the secret scan. The audit covers production dependencies on purpose (owner's decision on #34, 2026-12-12): it guards what ships to users. Dev-only advisories arrive as Dependabot alerts and are fixed through issues, so they never block a release. `npm run package` passes `--githubBranch main`, so README links and images on the store page point at `main` (1.0.0 was packaged before this and points at `dev`).
 
 ## Last hardening report
-QA (2026-12-11, release 1.0.1; the 1.0.0 QA report is in git history). Tooling unchanged (ADR 0012). `node .claude/hooks/run-checks.mjs harden` passes on Node 26.13 (secret scan, compile, typecheck, lint, format, test, coverage). The local Node 18 run was not done here (the sandbox refused the download); CI runs `scripts/smoke-hook.mjs` on Node 18 for PRs into `main`.
-- **Tests:** 137 (135 pass, 1 skipped when a real `claude` is in a fixed search folder, 1 `todo` for #26), up from 126. Added per shipped issue:
-  - #51: `tool` absent, valid, any valid slug, and 12 malformed forms in the store (`test/store.test.ts`); a committed record keeps the 1.0 rule.
-  - #46: worktree and custom `GIT_INDEX_FILE` (`test/hook.e2e.test.ts`). With `share.ts` reverted to before #66, five #46 tests fail.
-  - #45: capture, store and hover end to end, from the spool and from the committed pack (`test/trace-to-hover.test.ts`). With `capture.ts` reverted to before #67, two of them fail.
-  - #52, #35: workflow rules (SHA pins, release suite on PRs into `main` and in `publish`, Node 18 job only on `main`, store jobs `needs: package`) in `test/workflows.test.ts`; `scripts/smoke-hook.mjs` now stages the file, runs `share` and checks the pack record, and a test runs it.
-  - #47, #48, #49, #44: already covered by the PR tests; reviewed against their ACs, no gap.
-- **Coverage** (same method as before): all `src/` about 81% lines, 90% branches, 97% functions. Weakest: `onboarding.ts` 54% (VS Code UI flow, manual checklist), `store.ts` 79%, `spool.ts` 78%, `install.ts` 85%. Quirk: the number for `onboarding.ts` falls to 14% if a test file that sorts before `remove.test.ts` imports the extension modules (the esbuild bundle's module order); the new file is named `trace-to-hover` for that reason. `smoke-hook.mjs` also shows in the table because the e2e test runs it.
-- **Regression against 1.0.0:** a record captured by the 1.0.0 `hook.js` (built from tag `v1.0.0`) and one from the current hook, for the same untouched edit, have the same spool fields and the same pack record apart from `id` and `timestamp`. The 1.0.0 store reads the current record and the current store reads the 1.0.0 record, both giving the same entry.
-- **Listing (#44):** `vsce ls` ships only `dist/`, README, CHANGELOG, LICENSE, `package.json` and the icon; categories `AI`, `Visualization`; 20 keywords; no workflow terms in the README.
-- **Bugs filed:** #69 (low, v1.2): a custom `GIT_INDEX_FILE` leaves records in the spool until a default-index commit. #70 (low, v1.2): capture above 20,000 lines is slower than 1.0.0 (500,000 lines: about 180 ms). Neither blocks 1.0.1.
-- **Gaps:** #52 AC7 (branch protection on `main`) is a human step and is not set today (`required_status_checks` is null, `enforce_admins` off); not testable from a file. Hover, annotation and onboarding UI stay manual; the `vscode` stub can drift; the Node 18 run is CI-only; Windows paths and a real editor were not run.
+QA (2026-12-13, release 1.1.0; the 1.0.1 and 1.0.0 QA reports are in git history). Tooling unchanged (ADR 0012); no new dependency. `node .claude/hooks/run-checks.mjs harden` passes (secret scan, compile, typecheck, lint, format, test, coverage) on Node 26.13. Node 18 locally was not run (CI only).
+- **Found at the start:** `build` does not lint, format or test, so `dev` failed three of the seven harden checks. Lint (6 errors, comma expressions in `attribution.ts`, `lines.ts`, `patch.ts`) and format (15 files) are fixed in two `style:` commits with no behaviour change; 14 existing tests failed because ADR 0022 (short lines) and ADR 0024 (`changed since`) changed what they asserted. Their fixtures now use long lines, and a rewritten line asserts the `changed since` label.
+- **Tests:** 262 (260 pass, 1 skipped when a real `claude` is in a fixed search folder, 1 `todo` for #26), up from 137: 125 new. New files, all named `v11-*` so they sort after `remove.test.ts` (coverage quirk below): `v11-hook-agents` (Codex #88, opencode #89, pi #90, Copilot #92 and #113, plugin cap #107, adapter rules #54), `v11-agents-setup` (setup, status and Remove of each agent, registry, offered claims #18, Remove all data scan #115), `v11-onboarding` (#53 consent, #115, #18, #33), `v11-manifest` (#53 AC5, #34), `v11-matching` (#57, #80, #15 labels, #32 bounds), `v11-rewrites` (#15 tracker), `v11-store` (#32 caps, #55); plus one uninstall end-to-end for every 1.1 agent. The `vscode` stub gained scripted answers (`ui`), `Selection`, `Uri.parse` and the calls onboarding needs.
+- **#53 (built here):** AC1 to AC4 are 17 menu scenarios and 3 start-up flows (first start, new-agent notice, sharing offer) of declining or dismissing at each step (Manage menu, set up, remove, restore, Remove all data), each comparing every file in HOME and the repository before and after, plus "the later prompt was never asked"; AC2 and AC3 are one Apply run (diff tab text equals the file, backups byte for byte, a second run says there is nothing to change); AC5 is `v11-manifest`. AC8 was checked by hand: applying without asking, a cancelled agents list treated as a pick, the command renamed in the manifest only, and the setting renamed in the manifest only each fail the checks, and pass again when reverted. AC6 stays with #79 (no real editor, so no new ADR). One product-code seam was not needed: tests wait on the start-up through the extension's own subscriptions.
+- **Coverage** (same method as before, varies by a few points between runs): all files 71% to 87% lines across three runs of the same code (the bundle-order quirk below), 89% branches, 85% to 86% functions. Weakest: `transcript.ts` 53% (Claude Code's, unchanged), `node.ts` 76%, `onboarding.ts` 79%, `store.ts` 81%. The per-agent editor parts show 47 to 68% lines because of the import-line noise and the bundle-order quirk (it also hides `extension.ts`, 10%, although `activate` runs in `v11-manifest`); function coverage there is 67 to 98%.
+- **Regression against 1.0.1:** the `hook.js` built from tag `v1.0.1` and the current one, run on the same Edit and Write events in two fresh repositories, give the same spool files (names and fields, no `tool`), the same pack records after a commit (agent `claude-code`, version and model from the transcript) apart from `id` and `timestamp`, and print nothing and exit 0. The Claude Code hook command line is pinned byte for byte in a test.
+- **Bugs filed:** none. Nothing in the 1.1 scope failed an acceptance criterion that a test could reach.
+- **Gaps:** the plugin inside a real opencode and pi, Codex's `/hooks` trust and Copilot's event shape (assumptions in ADR 0027 and 0029) are not testable here and were checked by hand by the owner on 2026-12-13; the editor UI (diff tab layout, wording), a real VS Code (#79), Windows (#95, #96) and Node 18 locally were not run. #55's speed is checked by array identity, not by timing (a timing test would be flaky). #15 is covered for typing, the other edit kinds, and a shifted line; undo, save, reload and restart persistence of a credited line are not. The `vscode` stub can drift. The Copilot start-event lookup reads a 2 MB tail per record in `share`; 400 records took 250 ms, so no bug is filed.
 
-Security (2026-12-11, release 1.0.1; the 1.0.0 report is in git history). Threat model in `docs/security.md`, updated for #44-#52. Recommendation: ship with known risks.
-- **Findings:** #72 (low, v1.2): repairing a gone-Node `pre-commit` block (#47) writes the script `core.hooksPath` names without the symlink and inside-the-repository checks. Nothing blocks 1.0.1. Still open from 1.0.0: #32 (medium, v1.1), #33, #34 (low, v1.1). #35 is fixed.
+Security (2026-12-13, release 1.1.0; the 1.0.1 and 1.0.0 reports are in git history). Threat model in `docs/security.md`, updated for the 1.1 agents, #15, #18, #113 and #115. Recommendation: ship with known risks.
+- **Findings:** #119 (low, v1.2): Codex and Copilot capture read the paths in the model's patch or tool arguments without `safePath` (opencode and pi have it since #89), so a prompt-injected agent can make the hook read outside the project, block on a FIFO, or write a spool record into another local clone. Reproduced with a Codex event. Nothing blocks 1.1.0. Still open: #72 (low, v1.2), #84 (low, the minimatch override), the #33 `/.vol` residual.
 - **Checked:**
-  - Secrets: the tree scan passes, and the commits since `v1.0.0` have no credentials. `npm audit --omit=dev` is clean. The full audit shows only the dev-only minimatch alerts (#34).
-  - #51: `tool.name` is checked against a slug pattern and only shown as escaped hover text. A record that names another agent never reaches the transcript lookup.
-  - #46: the share step runs git with fixed argument lists (`--` before the path). `GIT_INDEX_FILE` comes from `--absolute-git-dir`, which is right per worktree. `add -f` stages only a pack that share created, and only on the real index.
-  - #47: the old Node path is only tested with `access`, never run. Only our hook entries are replaced, and the user's hooks stay. The new line is quoted and previewed as in setup. `mayRun` is unchanged, and #33 still applies.
-  - #48: the marker is written atomically before `hook.js` and removed with `rm`, which does not follow a symlink.
-  - #49: `CLAUDE_CONFIG_DIR` is used only when absolute, with one rule everywhere. That it is trusted is recorded as an accepted risk.
-  - Workflows: `contents: read`. The repository default is read. All four actions are pinned by SHA, and each SHA was checked live against its tag (all latest).
-  - Repository settings: secret scanning, push protection and private vulnerability reporting are on.
-- **Gap:** `main` has no required status checks yet (#52 AC7, a human step). `publish.yml` runs the full checks itself.
-- **Not checked:** Windows, a real VS Code host, a `publish.yml` run, and Node 18 locally.
+  - Secrets: the tree scan passes; the commits since `v1.0.1` hold no credentials, internal hosts or customer data. `npm audit --omit=dev` and the full `npm audit` both report 0 (the #34 override holds). No new dependency; still only `esbuild` and `@vscode/vsce-sign` (dev) have install scripts. The .vsix allow-list adds only `dist/plugin.cjs`.
+  - Loaders and launcher: fixed text, mark-checked before overwrite, repository scope refused while tracked and excluded from git; the launcher's Node path passes `safeNode`; the committed Copilot file holds only the fixed guarded line; status never runs a path read from a repository file.
+  - Untrusted paths: opencode and pi apply `safePath` and a regular-file check before every read (#89, #107 budget); Codex and Copilot do not (#119). Copilot's log read is bounded (2 MB tail, ID and model patterns).
+  - Commits: packs gain no new fields; call IDs, raw model fields and log paths stay local; person records (#15) are local hashes that share never reads.
+  - #115 and `uninstall.ts`: index-listed files only, typed by name, symlinked paths and spools skipped and named, committed files never touched, `~/.whoprompted` last and skipped if a link.
+  - #18 (`wx` claim files), #113 (retry map keyed by local records), #32, #33, #34, #55 as in their fixes.
+  - Workflows unchanged since `v1.0.1`; all four action SHAs checked live against their latest tags. Repository: secret scanning, push protection, private vulnerability reporting and Dependabot security updates on; default token read-only.
+- **Not checked:** Windows (#95, #96), a real opencode, pi, Codex or Copilot process (event shapes are the ADR 0027 to 0029 assumptions), a real VS Code host, a `publish.yml` run, and timing of the #113 background read under many records.
+
+Docs (2026-12-13, release 1.1.0). Drift fixed toward the code: README (Node need for opencode and pi, Windows limits merged into one bullet, Copilot limits stated honestly: checked with Copilot's automatic model choice, and "model unknown" until the later lookup, `COPILOT_HOME`, Copilot added to the Copy session ID list, `copilot.sh` upkeep, Remove all data on Windows, what uninstall leaves); CHANGELOG `[Unreleased]` drafted in full for 1.1.0 and its compare links; `docs/architecture.md` (Copilot's later model lookup #113, uninstall deletes `copilot.sh`, `copilot.sh` and `offered/` in the contracts, Windows status and Remove rows); `docs/product.md` (release plan: #82, #95, #96 are v1.2; Windows setup); `docs/agents.md` (Copilot hands-on state); this file (phase, queue, handoff). Verified in a temp HOME and repository: the README's manual Claude Code setup (hook JSON, git hook, ignore lines) captures an edit and the commit adds the pack; `npm run build`, `node scripts/smoke-hook.mjs`, `npm run package` and the listing check (`vsce ls`, Tags, Categories, links on `main`). Not run: the Windows steps, `code --install-extension`, `npm ci` (node_modules was present), and the opencode, pi, Codex and Copilot setups in a real editor.
 
 Docs (2026-12-11, release 1.0.1): README Usage and Set up reworded and Known limits completed; CHANGELOG gains #51; ADR 0005 status and index note ADR 0013; smoke command documented; listing check passed (Tags, Categories, links); README manual setup run end to end in a temp HOME.
 

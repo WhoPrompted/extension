@@ -12,6 +12,6 @@ Capture this as a backlog item: $ARGUMENTS
    Do NOT draft a plan, pick technology, or estimate. That comes after approval.
 4. Mirror to the board: `node .claude/hooks/set-stage.mjs <n> idea`.
 5. Report the issue URL and stop. Tell the human:
-   "**Gate G1.** Run `/plan <n>` to approve this idea and have the product owner draft the plan."
+   "**Gate G1.** Ask me to plan it, put it in the next release's milestone, or run `/plan <n>`, and the product owner drafts the plan."
 
-Do not run `/plan` yourself.
+Run `/plan` only when the human asks or the issue is in the milestone picked for the next release (ADR 0016).

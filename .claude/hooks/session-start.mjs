@@ -52,7 +52,7 @@ const out = [
   checks,
   project,
   bootstrapped ? '' : 'This repo is NOT bootstrapped yet. Run /bootstrap before any feature work.',
-  'Gates are human-typed: /plan (G1), /approve (G2), merge PR (G3), /release (G4). Never run them yourself.',
+  "Gates: you run /plan (G1) only for ideas in scope (the human asked, or the issue is in the next release's milestone; ADR 0016). The human runs /approve (G2), merges PRs (G3), and runs /harden and /release (G4). Never run those yourself.",
 ]
   .filter(Boolean)
   .join('\n');

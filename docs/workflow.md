@@ -9,18 +9,20 @@ A lightweight, human-gated SAFe flow run by Claude Code agents. Defaults below; 
 Each is a GitHub label `stage:<name>` (the source of truth) mirrored to the Project's **Stage** field. Other labels: `type:feature`,
 `type:enhancement`, `type:bug`, `type:enabler`, `type:security`, `blocked`, severity `sev:critical|high|medium|low`.
 
-## Gates (human-typed; agents never run them)
+## Gates (ADR 0016: Claude runs G1 for ideas in scope; G2 to G4 are the human's)
 
 | Gate | You do | Agents then |
 |---|---|---|
-| **G1** idea approved | `/plan <#>` | product-owner drafts, architect reviews |
+| **G1** idea in scope | Ask for a plan, or put the issue in the next release's milestone; Claude then runs `/plan <#>` (you may run it too) | product-owner drafts, architect reviews |
 | **G2** plan accepted | `/approve <#>` | release-train-engineer queues it |
 | **G3** feature accepted | merge the PR into `dev` | (none; `/review` ran before) |
 | **G4** release approved | `/release` | devops-release prepares `dev` -> `main` |
 
+`/harden`, `/phase` and `/bootstrap` are the human's too. Agents never run them, nor `/approve`, `/release` or a merge.
+
 ## Settings
 
-- **WIP limit:** 2 issues in `stage:building` at once.
+- **WIP limit:** 3 issues in `stage:building` at once (raised from 2 for v1.1 on 2026-12-12, because spikes wait on runners or on the human). It returns to 2 once 1.1.0 is released (owner, 2026-12-13); the post-release status change sets it.
 - **Cadence:** none. Work is a continuous, WIP-limited queue ordered by value/size and dependencies. To use iterations, state the length here
   and ask the release-train-engineer to group the queue by iteration.
 - **Branches:** `feat/<n>-slug`, `fix/<n>-slug`, `chore/slug` into `dev`; squash merge; `dev` -> `main` only for releases.

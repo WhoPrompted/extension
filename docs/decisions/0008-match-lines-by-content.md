@@ -1,6 +1,6 @@
 # 0008. Attribute lines by matching per-line content hashes anywhere in the file, not by recorded position
 
-- Status: accepted
+- Status: accepted; rule 2 and the two identical-line consequences amended by [ADR 0022](0022-short-and-repeated-lines-match-in-blocks.md): a short or repeated line matches only inside a block of one agent edit, and a block's longest run, then newest record, decides
 - Date: 2026-12-10
 - Issue: #5
 

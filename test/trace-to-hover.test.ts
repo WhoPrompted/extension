@@ -13,7 +13,7 @@ import { EventEmitter, Position, reset, state } from './vscode-stub';
 const HOOK = resolve(__dirname, '..', 'dist', 'hook.js');
 assert.ok(existsSync(HOOK), 'dist/hook.js is missing: run `npm run build` first (npm test does)');
 
-const AGENT = ['alpha();', 'beta();', 'gamma();'];
+const AGENT = ['alphaOperation();', 'betaOperation();', 'gammaOperation();'];
 const HEAD = Array.from({ length: 9 }, (_, i) => `head ${i + 1};`);
 const PATCH = { newStart: 9, lines: [' head 9;', ...AGENT.map((l) => '+' + l), ' tail;'] }; // the agent wrote lines 10-12
 
@@ -33,7 +33,7 @@ async function attributed(root: string, text: string[]): Promise<number[]> {
     getText: () => text.join('\n'),
     lineAt: (i: number) => ({ text: text[i], range: { end: new Position(i, text[i].length) } }),
   };
-  const hit = text.flatMap((_, i) => (state.hoverProviders[0].provideHover(doc, new Position(i, 0)) ? [i + 1] : []));
+  const hit = text.flatMap((_, i) => (state.hoverProviders[0].provideHover(doc, new Position(i, 0))?.contents.value.startsWith('changed since') === false ? [i + 1] : []));
   ctx.subscriptions.forEach((s) => s.dispose());
   return hit;
 }
@@ -62,5 +62,5 @@ test('3 lines inserted above before capture: the agent lines at 13-15 are attrib
 
 test('a formatter re-indented the agent lines: still attributed (#45 AC4)', () => flow([...HEAD, ...AGENT.map((l) => '    ' + l), 'tail;'], [10, 11, 12]));
 
-test('a formatter rewrote one line beyond whitespace: that line shows no agent, its neighbours do, nothing else does (#45 AC4)', () =>
-  flow([...HEAD, 'alpha();', 'beta(1);', 'gamma();', 'tail;'], [10, 12]));
+test('a formatter rewrote one line beyond whitespace: that line is not credited to the agent (#80 labels it changed), its neighbours are, nothing else is (#45 AC4)', () =>
+  flow([...HEAD, 'alphaOperation();', 'betaOperation(1);', 'gammaOperation();', 'tail;'], [10, 12]));
