@@ -87,15 +87,13 @@ function after(file: string): string[] | undefined {
   }
 }
 
-// One string-replace: `changedSpans(old, new)` offset to where the new text is found; not found falls back to line 1.. as Codex's patch does.
+// One string-replace: `changedSpans(old, new)` offset to where the new text is found; not found credits nothing.
 function replaceSpans(file: string, oldText: string, newText: string): Span[] {
   const fresh = toLines(newText);
   const spans = changedSpans(oldText ? toLines(oldText) : undefined, fresh);
   const lines = after(file);
   const at = lines ? find(lines, fresh) : -1;
-  if (at >= 0) return spans.map((s) => ({ ...s, start: s.start + at, end: s.end + at }));
-  let n = 0;
-  return spans.map((s) => ({ ...s, start: ++n, end: (n += s.text.length - 1) })); // unplaced: line 1.., which gets a content_hash only if the file's first lines equal them
+  return at >= 0 ? spans.map((s) => ({ ...s, start: s.start + at, end: s.end + at })) : []; // not found: nothing is credited, never a guessed place
 }
 
 function drafts(name: string, args: any, cwd: string, session: string, key: string): Draft[] {
