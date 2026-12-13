@@ -6,6 +6,7 @@ The release PR updates this file (see the `release-procedure` skill).
 ## [Unreleased]
 
 ### Added
+- **Remove all data...** in Manage agent hooks deletes every hook WhoPrompted recorded (in every clone), the uncommitted records it can find, `~/.whoprompted/` (backups included) and this editor's saved state, after one confirmation. Committed files stay. Run it before uninstalling the extension (#115).
 - A start-up notice names agents that WhoPrompted newly supports, that are installed on your machine and not set up. Each agent is offered once per user account, across windows and editors (#18).
 
 ## [1.0.1] - 2026-12-11

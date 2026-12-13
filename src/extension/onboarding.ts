@@ -1,5 +1,6 @@
 // First-run onboarding (#4, ADR 0007): find agents, ask scope, preview every change, back up, write. Each agent's part supplies its own choices and plan (ADR 0017); Claude Code is the only complete one.
 import { existsSync, realpathSync, statSync } from 'node:fs';
+import { lstat, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative } from 'node:path';
 import * as vscode from 'vscode';
@@ -9,9 +10,11 @@ import {
   BACKUPS,
   HOOK_HOME,
   isGitConfig,
+  findSpools,
   isWindows,
   type Item,
   planRemove,
+  planRemoveRecorded,
   planRestore,
   planSharing,
   type Plan,
@@ -53,7 +56,7 @@ const docs = new Map<string, string>();
 let seq = 0;
 const previewUri = (side: string, file: string) => vscode.Uri.from({ scheme: SCHEME, path: `/${++seq}/${side}/${basename(file)}` });
 
-async function review(plan: Plan): Promise<boolean> {
+async function review(plan: Plan, message?: string): Promise<boolean> {
   for (const c of plan.changes) {
     const before = previewUri('before', c.file);
     const after = previewUri('after', c.file);
@@ -66,15 +69,15 @@ async function review(plan: Plan): Promise<boolean> {
   // Not modal: a modal would cover the diff tabs the user is meant to read. Dismissing resolves undefined = cancel;
   // a notification with buttons is not auto-closed, and if its toast hides it stays in the notification centre.
   const pick = await vscode.window.showInformationMessage(
-    `WhoPrompted: apply ${plan.changes.length} change(s) shown in the diff tabs? (${files}). Existing files are backed up to ${tilde(BACKUPS)}/ first.`,
+    message ?? `WhoPrompted: apply ${plan.changes.length} change(s) shown in the diff tabs? (${files}). Existing files are backed up to ${tilde(BACKUPS)}/ first.`,
     'Apply',
     'Cancel',
   );
   return pick === 'Apply';
 }
 
-const openManual = async (sections: string[]) =>
-  vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'markdown', content: `# WhoPrompted: manual steps\n\n${sections.join('\n\n')}\n` }));
+const openManual = async (sections: string[], title = 'manual steps') =>
+  vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'markdown', content: `# WhoPrompted: ${title}\n\n${sections.join('\n\n')}\n` }));
 
 // Preview, approval, write, report. Returns true if something was written.
 async function execute(ctx: vscode.ExtensionContext, plan: Plan, install = true): Promise<void> {
@@ -240,7 +243,7 @@ async function nodeMessage(ctx: vscode.ExtensionContext, canHide: boolean): Prom
 
 // ---- Manage agent hooks (#13) ----
 
-type Act = 'install' | 'remove' | 'restore';
+type Act = 'install' | 'remove' | 'restore' | 'wipe';
 type ActItem = vscode.QuickPickItem & { act?: Act };
 
 // The status view reads a Node path out of hook commands, some of them in repository files. It runs that path (`node --version`) only in a
@@ -322,6 +325,66 @@ async function restoreFlow(ctx: vscode.ExtensionContext): Promise<void> {
   await execute(ctx, { changes: [change], manual: [] }, false);
 }
 
+// #115, ADR 0031: every recorded hook, the uncommitted records (spools) it can find, ~/.whoprompted and this editor's saved state. Never a committed file.
+async function removeAllFlow(ctx: vscode.ExtensionContext, repo: Repo | undefined): Promise<void> {
+  const [{ changes, skipped: skippedHooks }, { spools, skipped }, winManual] = await Promise.all([
+    planRemoveRecorded(),
+    findSpools(repo),
+    isWindows ? planRemove([], repo).then((p) => p.manual) : [],
+  ]);
+  // Drop planRemove's "nothing was changed" lead-in: it describes a Remove, not this action, which does delete the loader files listed above.
+  const manual = winManual.length ? [`### Windows: delete these by hand\n\n${winManual.join('\n\n').replace(/^> (?:The changes listed above|Automatic removal on Windows)[^\n]*\n\n/, '')}`] : [];
+  const skipList = [...skippedHooks.map((s) => `${s.file} (${s.why})`), ...skipped];
+  const list = (items: string[]) => (items.length ? items.map((i) => `- \`${i}\``).join('\n') : '- none found');
+  await openManual([
+    `### Remove all data\n\nNothing is deleted until you confirm in the notification. This cannot be undone.\n\n**Will be deleted**\n\nHooks recorded in the backup index, in every clone (each is shown as a diff):\n\n${list(changes.map((c) => c.file))}\n\nUncommitted records (clones in the backup index, and the open repository, with their worktrees):\n\n${list(spools)}\n\nWhoPrompted's home folder, last: \`${HOOK_HOME}\`, with the hook copies, **all backups**, the editor list and the offered-agent notes.\n\nThis editor's saved state for WhoPrompted.` +
+      (skipList.length ? `\n\n**Will be skipped (left in place, named again in the result)**\n\n${list(skipList)}` : ''),
+    `**Warnings**\n\n- Backups are deleted too, so **Restore from a backup** can no longer undo any change WhoPrompted made.\n- Any other editor on this machine that still has WhoPrompted loses its hooks as well.`,
+    `**Stays**\n\n- Committed \`.agent-trace/\` records, committed hook files (for example the committed Copilot hook file), and the committed \`.gitignore\` and \`.gitattributes\` lines.\n- Hooks you added by hand outside the recorded places.\n- Uncommitted records in clones WhoPrompted never set up sharing in (capture writes them in any repository an agent edits; they are not searched for).\n- Other editors' saved state for WhoPrompted.\n- Uncommitted \`.agent-trace/\` files in a working tree.`,
+    ...manual,
+  ]);
+  const ok = await review(
+    { changes, manual: [] },
+    `WhoPrompted: remove ALL data as listed in the open document? Hooks (diffs shown), ${spools.length} uncommitted record folder(s) and ${tilde(HOOK_HOME)}/ are deleted, backups included, so Restore can no longer undo anything. Other editors with WhoPrompted lose their hooks too. Cannot be undone.`,
+  );
+  if (!ok) return void vscode.window.showInformationMessage('WhoPrompted: nothing was removed.');
+
+  const removed: string[] = [];
+  const skippedNow = [...skipList];
+  const failed: string[] = [];
+  const r = await applyChanges(changes);
+  removed.push(...r.done.map((c) => c.file));
+  failed.push(...r.failed.map((f) => `${f.change.file} (${f.error})`));
+  const wipe = async (path: string) => {
+    try {
+      await rm(path, { recursive: true, force: true });
+      removed.push(path);
+    } catch (e: any) {
+      failed.push(`${path} (${e?.message ?? e})`);
+    }
+  };
+  for (const s of spools) await wipe(s);
+  // Last, after the hooks: a hook left behind is already inert once hook.js is gone (ADR 0007 guard). `rm -r` on a symlink removes only the link, so a link is never "removed".
+  const home = await lstat(HOOK_HOME).catch(() => undefined);
+  if (home?.isSymbolicLink()) skippedNow.push(`${HOOK_HOME} (a symlink)`);
+  else if (home) await wipe(HOOK_HOME);
+  try {
+    for (const k of Object.values(K)) await ctx.globalState.update(k, undefined);
+    removed.push("this editor's saved state");
+  } catch (e: any) {
+    failed.push(`saved state (${e?.message ?? e})`);
+  }
+  // Names go in the document (it can be long); the notification stays short.
+  const names = (items: string[]) => items.map((i) => `- \`${i}\``).join('\n');
+  await openManual(
+    [removed.length ? `**Removed**\n\n${names(removed)}` : '', skippedNow.length ? `**Skipped (left in place)**\n\n${names(skippedNow)}` : '', failed.length ? `**NOT removed (failed)**\n\n${names(failed)}` : ''].filter(Boolean),
+    'Remove all data: result',
+  );
+  const text = `WhoPrompted: removed ${removed.length} item(s)${skippedNow.length ? `, skipped ${skippedNow.length}` : ''}${failed.length ? `, ${failed.length} NOT removed` : ''} (names in the open document). Uninstall the extension now, before reloading: a reload, or another editor with WhoPrompted starting, recreates ${tilde(HOOK_HOME)}/ and offers setup again.`;
+  if (skippedNow.length || failed.length) vscode.window.showWarningMessage(text);
+  else vscode.window.showInformationMessage(text);
+}
+
 async function manageHooks(ctx: vscode.ExtensionContext): Promise<void> {
   const repo = await currentRepo();
   const icon = { installed: '$(check)', 'not installed': '$(circle-slash)', broken: '$(warning)', 'check by hand': '$(question)' };
@@ -337,6 +400,7 @@ async function manageHooks(ctx: vscode.ExtensionContext): Promise<void> {
     { label: 'Set up or repair...', act: 'install' },
     { label: 'Remove...', detail: 'The committed .gitignore and .gitattributes lines stay: they are shared with your team.', act: 'remove' },
     { label: 'Restore from a backup...', act: 'restore' },
+    { label: 'Remove all data...', detail: 'Removes every hook WhoPrompted recorded, its backups, uncommitted records and saved state. Run it before uninstalling the extension.', act: 'wipe' },
   ];
   const a = await vscode.window.showQuickPick(items, {
     title: 'WhoPrompted: agent hooks',
@@ -344,6 +408,7 @@ async function manageHooks(ctx: vscode.ExtensionContext): Promise<void> {
   });
   if (a?.act === 'remove') return removeFlow(ctx, repo);
   if (a?.act === 'restore') return restoreFlow(ctx);
+  if (a?.act === 'wipe') return removeAllFlow(ctx, repo);
   if (a?.act === 'install') {
     const node = await findNode();
     return node ? runOnboarding(ctx, node) : nodeMessage(ctx, false);
