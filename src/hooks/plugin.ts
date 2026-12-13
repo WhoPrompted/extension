@@ -15,7 +15,7 @@ const MAX_CALLS = 64; // snapshots waiting for their `after`; the oldest is drop
 const MAX_SESSIONS = 256;
 
 // One counter for the whole opencode process (#107): a user and a repository loader both import this bundle, and opencode may call `setup` once per project.
-// A transport added later (pi, #90) holds its snapshots through this same budget, not a map of its own.
+// pi's transport (`pi`, #90) holds its snapshots through this same budget, not a map of its own.
 // Charged at 2 bytes per character of held text (V8's worst-case string width), so what waits is bounded by about 32 MB; the rest of a 64 MB ceiling is left for overhead and the file compared after an edit.
 export const MAX_HELD_BYTES = 32 * 1024 * 1024;
 export const charge = (text: string) => 2 * text.length;
