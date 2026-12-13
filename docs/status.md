@@ -2,16 +2,14 @@
 
 > Owned by the `release-train-engineer`. Updated as work lands. The GitHub `stage:` labels are the source of truth; this is the readable summary.
 
-- **Phase:** harden (since 2026-12-13, for v1.1; build ran 2026-12-12 to 2026-12-13)
+- **Phase:** release (since 2026-12-13, for v1.1; build ran 2026-12-12 to 2026-12-13, harden on 2026-12-13)
 - **Stack:** TypeScript VS Code extension + Node hook ([ADR 0002](decisions/0002-stack.md))
 - **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
-**v1.1 (1.1.0) is code-complete and in hardening** (2026-12-13). QA and Security are on PR #118; this Docs pass follows. The human picked the whole v1.1 milestone; Claude runs `/plan`, `/build` and `/review`, the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016). Windows automatic setup (#95, #96) is in v1.2 (owner, 2026-12-12). The #81 and #91 spikes are closed, folded into #15 and #92. The owner hands-on verified the v1.1 manual checks on 2026-12-13; Copilot was verified with Copilot Fusion, its automatic model choice (see the #92 comment); opencode was run by the owner too. pi and Codex CLI were not run by hand.
+**v1.1 (1.1.0) is hardened and in release** (2026-12-13): the QA, Security and Docs passes are merged (#118, #120); the release PR (`chore/release-1.1.0`, `minor`) bumps the version, dates the CHANGELOG and adds the keywords `opencode`, `pi` and `copilot`. Security found no open critical or high; the open lows #84 and #72 move to v1.2. The human picked the whole v1.1 milestone; Claude runs `/plan`, `/build` and `/review`, the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016). Windows automatic setup (#95, #96) is in v1.2 (owner, 2026-12-12). The #81 and #91 spikes are closed, folded into #15 and #92. The owner hands-on verified the v1.1 manual checks on 2026-12-13; Copilot was verified with Copilot Fusion, its automatic model choice (see the #92 comment); opencode was run by the owner too. pi and Codex CLI were not run by hand.
 
-**Merged into `dev` for 1.1.0:** #88, #89, #90, #92, #113, #115, #15, #18, #80, #55, #57, #32, #33, #34, #54, #7, #107. Their `stage:` labels settle at `/harden`.
-
-**In hardening:** #53 Onboarding consent and manifest wiring tests (built in `harden`, on PR #118).
+**Merged into `dev` for 1.1.0:** #88, #89, #90, #92, #113, #115, #15, #18, #80, #55, #57, #32, #33, #34, #54, #7, #107, #53, #119. They move to `stage:released` once 1.1.0 is published.
 
 **1.0.1 is released** (2026-12-11, `patch`; PR #76, GitHub release `v1.0.1`, `publish.yml` run 48817446312 green). Branch protection on `main` is on: `checks` and `hook-node18` required, no admin bypass (ADR 0014). 1.0.0: 2026-12-10, `major`. #9 (website, private repo) is done; the site deploys only on release day (hover screenshot and both store listings must exist).
 
@@ -27,11 +25,11 @@ WIP: 0 of 3 in `stage:building`.
 - Open VSX and the Marketplace list 1.0.1 (rechecked 2026-12-12).
 
 ## Handoff
-Release PR (owner, 2026-12-13): add the keywords `opencode`, `pi` and `copilot` to `package.json`.
+The release PR into `dev` and then the `dev` to `main` promotion (merge commit, not squash) carry 1.1.0. After publish: set the phase back to `build`, set the WIP limit to 2 (`docs/workflow.md` already says so), move the shipped issues to `stage:released`.
 
 Next, in order:
-1. G3: merge PR #118 (QA, Security and Docs for 1.1.0) into `dev`.
-2. `/release` (G4) for 1.1.0 (`minor`). The release PR adds the new agents' keywords (`opencode`, `pi`, `copilot`) to `package.json`, and sets the version and the CHANGELOG date.
+1. G3: merge the release PR into `dev`, then the promotion PR `dev` -> `main` with a merge commit.
+2. Publish: `gh release create v1.1.0` on the `main` merge commit; verify both stores and a clean install.
 3. Optional: verify `main` protection with a failing test PR into `main` (close it unmerged).
 4. Website release day (#9): hover screenshot, Cloudflare token and the website repo secrets, then deploy.
 
