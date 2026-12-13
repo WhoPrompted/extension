@@ -149,15 +149,29 @@ function scan(sub: Sub, h: string[], short: boolean[], count: Map<string, number
       if ((ends.get(diag) ?? -1) >= i) continue; // inside a run already walked
       let a = i;
       let ka = k;
-      while (a > 0 && ka > 0 && h[a - 1] === l[ka - 1]) (a--, ka--, budget.left--);
+      while (a > 0 && ka > 0 && h[a - 1] === l[ka - 1]) {
+        a--;
+        ka--;
+        budget.left--;
+      }
       let b = i;
       let kb = k;
-      while (b + 1 < h.length && kb + 1 < l.length && h[b + 1] === l[kb + 1]) (b++, kb++, budget.left--);
+      while (b + 1 < h.length && kb + 1 < l.length && h[b + 1] === l[kb + 1]) {
+        b++;
+        kb++;
+        budget.left--;
+      }
       budget.left -= b - a + 1;
       if (budget.left < 0) break walk;
       ends.set(diag, b);
       if (b > a)
-        for (let j = a; j <= b; j++) if (!len[j] || b - a + 1 > len[j] || (b - a + 1 === len[j] && r < rank[j])) ((len[j] = b - a + 1), (rank[j] = r), (found[j] = e), (pos[j] = ka + (j - a) + 1));
+        for (let j = a; j <= b; j++)
+          if (!len[j] || b - a + 1 > len[j] || (b - a + 1 === len[j] && r < rank[j])) {
+            len[j] = b - a + 1;
+            rank[j] = r;
+            found[j] = e;
+            pos[j] = ka + (j - a) + 1;
+          }
     }
   }
   h.forEach((x, i) => {

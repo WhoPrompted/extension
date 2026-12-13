@@ -31,8 +31,10 @@ export function changedSpans(before: string[] | undefined, after: string[]): Spa
     for (let i = mid.length - 1; i >= 0; i--)
       for (let j = old.length - 1; j >= 0; j--) len[i * w + j] = mid[i] === old[j] ? len[(i + 1) * w + j + 1] + 1 : Math.max(len[(i + 1) * w + j], len[i * w + j + 1]);
     for (let i = 0, j = 0; i < mid.length && j < old.length;) {
-      if (mid[i] === old[j]) ((kept[i++] = true), j++);
-      else if (len[(i + 1) * w + j] >= len[i * w + j + 1]) i++;
+      if (mid[i] === old[j]) {
+        kept[i++] = true;
+        j++;
+      } else if (len[(i + 1) * w + j] >= len[i * w + j + 1]) i++;
       else j++;
     }
   } else {
@@ -44,8 +46,10 @@ export function changedSpans(before: string[] | undefined, after: string[]): Spa
     if (kept[i]) return;
     const n = head + i + 1;
     const last = spans[spans.length - 1];
-    if (last && last.end === n - 1) ((last.end = n), last.text.push(text));
-    else spans.push({ start: n, end: n, text: [text] });
+    if (last && last.end === n - 1) {
+      last.end = n;
+      last.text.push(text);
+    } else spans.push({ start: n, end: n, text: [text] });
   });
   return spans;
 }

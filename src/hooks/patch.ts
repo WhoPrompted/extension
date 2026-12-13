@@ -86,8 +86,10 @@ export function patchSpans(patch: string, cwd: string): { file: string; spans: S
       let unplaced = 0;
       for (const [idx, text] of h.added) {
         const n = at >= 0 ? at + idx + 1 : 1 + unplaced++; // unplaced: line 1.., which gets a content_hash only if the file's first lines equal them
-        if (cur && cur.end === n - 1) ((cur.end = n), cur.text.push(text));
-        else spans.push((cur = { start: n, end: n, text: [text] }));
+        if (cur && cur.end === n - 1) {
+          cur.end = n;
+          cur.text.push(text);
+        } else spans.push((cur = { start: n, end: n, text: [text] }));
       }
     }
     if (spans.length) out.push({ file, spans });
