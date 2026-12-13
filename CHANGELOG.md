@@ -5,6 +5,9 @@ The release PR updates this file (see the `release-procedure` skill).
 
 ## [Unreleased]
 
+### Added
+- A start-up notice names agents that WhoPrompted newly supports, that are installed on your machine and not set up. Each agent is offered once per user account, across windows and editors (#18).
+
 ## [1.0.1] - 2026-12-11
 
 A patch release: bug fixes and internal checks, no new features and no change to the record format.
