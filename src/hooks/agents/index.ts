@@ -2,6 +2,7 @@
 import type { Pending } from '../spool';
 import { claudeCode } from './claude-code';
 import { codex } from './codex';
+import { copilot } from './copilot';
 import { opencode } from './opencode';
 
 export interface Span {
@@ -38,6 +39,7 @@ const TOOL_SLUG = /^[a-z0-9][a-z0-9-]{0,31}$/; // a local record's tool.name (AD
 const AGENTS = new Map<string, HookAgent>([
   [CLAUDE, claudeCode],
   ['codex', codex],
+  ['copilot', copilot],
   ['opencode', opencode],
 ]);
 

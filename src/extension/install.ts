@@ -35,6 +35,7 @@ import {
 
 // What the tests and the rest of the extension import from here: the shared building blocks and Claude Code's setup, which moved to its part (ADR 0017).
 export { behindSymlink, type Change, HOOK_HOME, hookLine, type Item, type Kind, type MayRun, outside, type Plan, type Repo, type Scope, type Status } from './setup';
+export { syncLauncher } from './agents/copilot';
 export { claudeDir, claudeFiles, claudeHasHook, planClaude, stripClaude } from './agents/claude-code';
 
 export const BACKUPS = join(HOOK_HOME, 'backups');
@@ -350,7 +351,7 @@ export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
         if (t.root && (await escapesRepo(t.root, t.file))) plan.manual.push(`### ${t.file}\n\nNot changed automatically (${symlinkWhy}). Remove the WhoPrompted hook entry by hand.`);
         else {
           const c = await removeChange(t.file, t.kind, t.root);
-          if (c) plan.changes.push(c);
+          if (c) plan.changes.push(t.commit ? { ...c, commit: true } : c); // a committed file: the preview says the user will commit this
         }
       } else if (item === 'git' && repo && !win) {
         for (const [file, kind] of [
