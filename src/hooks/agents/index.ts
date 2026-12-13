@@ -4,6 +4,7 @@ import { claudeCode } from './claude-code';
 import { codex } from './codex';
 import { copilot } from './copilot';
 import { opencode } from './opencode';
+import { pi } from './pi';
 
 export interface Span {
   start: number;
@@ -41,6 +42,7 @@ const AGENTS = new Map<string, HookAgent>([
   ['codex', codex],
   ['copilot', copilot],
   ['opencode', opencode],
+  ['pi', pi],
 ]);
 
 export const hookAgent = (slug: string) => AGENTS.get(slug); // a Map: a slug like "constructor" must not find an inherited member
