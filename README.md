@@ -13,6 +13,7 @@ Install **WhoPrompted** (`PrakashSewani.whoprompted`) from the Extensions view i
 **Known limits**
 - Edits made by shell commands (`sed`, scripts, formatters) are not recorded: agents run those without an edit hook. A line such a command changes inside an agent's block shows `changed since <agent> wrote it`.
 - `changed since` can also appear on an unrelated line: two partial copies of one block with exactly the missing number of lines between them, or an unchanged short line between two changed lines. It always names the agent that wrote the surrounding lines.
+- "A person" is credited only for typing the editor can see. An extension that types through the `type` command, or a paste of 1 or 2 characters, at your cursor is credited as you. Not tested: a real IME composition, an AI item in the suggestion list, an edit from a second window, a Vim-style extension, and macOS keys (tested on Windows). Your rewrite stays on this machine and does not reach teammates yet.
 - Windows setup is manual for now (automatic setup is planned, [#96](https://github.com/WhoPrompted/extension/issues/96)).
 - Claude Code, Codex CLI and opencode are supported. Codex capture is macOS and Linux only for now. Other agents are not recorded.
 - opencode 2.x only: opencode 1.x (the `opencode-ai` package) uses a different plugin API and is not recorded. Edits opencode makes through shell commands are not recorded. A line opencode wrote in a session whose model WhoPrompted had not seen yet (for example when opencode was already running) shows "model unknown".
@@ -34,10 +35,12 @@ Hover a line an agent wrote to see the agent, model, session ID and when. A line
 
 On a Claude Code line, **Open session** resumes that session in a VS Code terminal. It needs the `claude` command-line tool (the Claude Code editor extension alone is not enough), and Windows is not supported yet. If the conversation is not on your machine (a teammate recorded it, or Claude Code removed it after its cleanup period), you get one message saying so and can copy the ID instead. Lines from other agents, Codex CLI and opencode included, show a **Copy session ID** link.
 
+When you type into a line an agent wrote, it shows "a person · rewrote it <when>" after about a second. It names nobody and has no session link. Only typing counts: pasting, deleting, accepting a suggestion, formatters, quick fixes, other extensions and agents never credit you; those lines show `changed since <agent> wrote it` or nothing. This stays on your machine; sharing it with teammates is planned (#82).
+
 Attribution follows the line's content. It survives lines inserted above, moved or copied blocks (both copies show the agent), re-indenting, undo and a restart. It shows on a teammate's clone after commit and pull. It follows a line within its file: renaming the file or moving code to another file drops it.
 
 When a line shows nothing:
-- You changed it at the edge of a block, added it between agent lines, or rewrote the whole block, or something changed it and the line count between the agent's unchanged lines differs (for example a formatter splitting one line in two). Crediting your own changes to you is planned (#15).
+- You changed it at the edge of a block, added it between agent lines, or rewrote the whole block, or something changed it and the line count between the agent's unchanged lines differs (for example a formatter splitting one line in two). A rewrite of a single short or repeated line (for example a lone `}`) shows nothing, and so does a rewrite that equals another agent line in the file (that line shows the agent).
 - The buffer has unsaved changes to it.
 - Its record has no per-line hashes (one from another tool) and the whole range no longer matches at its recorded position.
 - The file could not be read when the edit was captured.
