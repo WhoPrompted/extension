@@ -47,8 +47,6 @@ const ATTR = '.agent-trace/** -diff linguist-generated=true';
 
 const hasLine = (text: string | undefined, line: string) => !!text && text.split(/\r?\n/).some((l) => l.trim() === line);
 
-
-
 export async function repoInfo(root: string): Promise<Repo | undefined> {
   const r = await git(root, 'rev-parse', '--path-format=absolute', '--git-common-dir');
   return r.ok ? { root, commonDir: r.out } : undefined;
@@ -101,7 +99,6 @@ export async function recordEditor(extensionPath: string): Promise<void> {
     await writeAtomic(EDITORS, JSON.stringify([...folders, folder], null, 2) + '\n', 0o600);
   }
 }
-
 
 const gitManual = (why: string, command: string) =>
   `### Git hook (this clone)\n\nNot changed automatically (${why}).\n\nAdd this line to your pre-commit hook, after the commands already there. Keep \`|| true\`; do not use \`exit 0\`:\n\n` +
@@ -366,14 +363,24 @@ export async function findSpools(repo?: Repo): Promise<{ spools: string[]; skipp
     else if (kind === 'script') dirs.add(dirname(dirname(f)));
     else if (['.gitignore', '.gitattributes'].includes(basename(f))) dirs.add(join(dirname(f), '.git'));
   }
-  const isFile = (p: string) => stat(p).then((s) => s.isFile(), () => false);
+  const isFile = (p: string) =>
+    stat(p).then(
+      (s) => s.isFile(),
+      () => false,
+    );
   const out = { spools: [] as string[], skipped: [] as string[] };
   for (const dir of dirs) {
     if (!(await isFile(join(dir, 'HEAD')))) continue; // also false for a `.git` file (worktree or submodule pointer) and a missing folder
     const names = await readdir(join(dir, 'worktrees')).catch(() => []);
     for (const spool of [join(dir, 'whoprompted'), ...names.map((n) => join(dir, 'worktrees', n, 'whoprompted'))]) {
-      if (!(await lstat(spool).then(() => true, () => false))) continue;
-      (await behindSymlink(spool) ? out.skipped : out.spools).push(spool);
+      if (
+        !(await lstat(spool).then(
+          () => true,
+          () => false,
+        ))
+      )
+        continue;
+      ((await behindSymlink(spool)) ? out.skipped : out.spools).push(spool);
     }
   }
   return out;
@@ -414,7 +421,9 @@ export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
   }
   // Worded from the plan, after the loop, so it is true whichever part has something to remove (the catch path clears `changes`).
   if (winManual) {
-    const done = plan.changes.length ? 'The changes listed above are removed when you apply them; the rest is not automatic yet. Delete these by hand:' : 'Automatic removal on Windows is not built yet, and nothing was changed. Delete these by hand:';
+    const done = plan.changes.length
+      ? 'The changes listed above are removed when you apply them; the rest is not automatic yet. Delete these by hand:'
+      : 'Automatic removal on Windows is not built yet, and nothing was changed. Delete these by hand:';
     plan.manual.unshift(`> ${done}\n\n${winManual}`);
   }
   return plan;

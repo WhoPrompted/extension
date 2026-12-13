@@ -7,13 +7,7 @@ import { copilot } from './copilot';
 import { opencode } from './opencode';
 import { pi } from './pi';
 
-export const AGENTS: EditorAgent[] = [
-  claudeCode,
-  codex,
-  opencode,
-  copilot,
-  pi,
-];
+export const AGENTS: EditorAgent[] = [claudeCode, codex, opencode, copilot, pi];
 
 export const supported = () => AGENTS.filter((a) => a.setup);
 export const agentFor = (slug: string) => AGENTS.find((a) => a.slug === slug); // undefined: no part, show the bare slug

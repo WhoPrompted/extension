@@ -31,16 +31,18 @@ function parse(patch: string): Op[] {
     if ((m = /^\*\*\* (Add|Update) File: (.+)$/.exec(l))) {
       ops.push((op = { path: m[2], hunks: [], whole: m[1] === 'Add' }));
       hunk = op.whole ? (op.hunks[0] = { seq: [], added: [], eof: false }) : undefined;
-    } else if (l.startsWith('*** Delete File: ')) op = hunk = undefined; // a deleted file has no lines
-    else if (op && !op.whole && (m = /^\*\*\* Move to: (.+)$/.exec(l))) op.path = m[1]; // the file's path after the edit
+    } else if (l.startsWith('*** Delete File: '))
+      op = hunk = undefined; // a deleted file has no lines
+    else if (op && !op.whole && (m = /^\*\*\* Move to: (.+)$/.exec(l)))
+      op.path = m[1]; // the file's path after the edit
     else if (l.startsWith('*** End Patch')) op = hunk = undefined;
     else if (!op || l.startsWith('*** Begin Patch') || l.startsWith('*** Environment ID:')) continue;
     else if (l.startsWith('*** End of File')) {
       if (hunk) hunk.eof = true;
-    }
-    else if (l.startsWith('@@')) {
+    } else if (l.startsWith('@@')) {
       if (!op.whole) op.hunks.push((hunk = { seq: [], added: [], eof: false }));
-    } else if (!op.whole && !hunk) op.hunks.push((hunk = { seq: [], added: [], eof: false })); // hunk lines with no `@@` header
+    } else if (!op.whole && !hunk)
+      op.hunks.push((hunk = { seq: [], added: [], eof: false })); // hunk lines with no `@@` header
     else if (hunk && (l[0] === '+' || l[0] === ' ' || l === '')) {
       if (l[0] === '+') hunk.added.push([hunk.seq.length, l.slice(1)]);
       if (l[0] !== '-') hunk.seq.push(l.slice(1));
@@ -59,9 +61,7 @@ export function patchSpans(patch: string, cwd: string): { file: string; spans: S
     let lines: string[] | undefined;
     if (!op.whole)
       try {
-        lines = readFileSync(file, 'utf8')
-          .split('\n')
-          .map(strip);
+        lines = readFileSync(file, 'utf8').split('\n').map(strip);
       } catch {
         // unreadable: every hunk is unplaced
       }
@@ -86,7 +86,7 @@ export function patchSpans(patch: string, cwd: string): { file: string; spans: S
       let unplaced = 0;
       for (const [idx, text] of h.added) {
         const n = at >= 0 ? at + idx + 1 : 1 + unplaced++; // unplaced: line 1.., which gets a content_hash only if the file's first lines equal them
-        if (cur && cur.end === n - 1) (cur.end = n), cur.text.push(text);
+        if (cur && cur.end === n - 1) ((cur.end = n), cur.text.push(text));
         else spans.push((cur = { start: n, end: n, text: [text] }));
       }
     }

@@ -59,7 +59,6 @@ const claudeManual = (file: string, why: string, command: string) =>
   `### Claude Code hook\n\nNot changed automatically (${why}).\n\nAdd this to \`${file}\`, merging with any existing \`hooks\` entry:\n\n` +
   fence('json', JSON.stringify({ hooks: { PostToolUse: [entry(command)] } }, null, 2));
 
-
 export async function planClaude(node: string, scope: Scope, repo?: Repo): Promise<Plan> {
   const plan: Plan = { changes: [], manual: [] };
   const file = scope === 'user' ? claudeFiles()[0] : join(repo!.root, LOCAL_SETTINGS);
@@ -185,15 +184,10 @@ export const claudeCode: EditorAgent = {
     ],
     plan: planClaude,
     manual: (scope, repo, command) => claudeManual(scope === 'user' ? claudeFiles()[0] : join(repo?.root ?? '<repo>', LOCAL_SETTINGS), 'Windows', command),
-    removeManual: () =>
-      `- in \`${claudeFiles()[0].replace(homedir(), '~')}\` or \`<repo>/.claude/settings.local.json\`: the \`PostToolUse\` entry whose command runs WhoPrompted's \`hook.js\``,
+    removeManual: () => `- in \`${claudeFiles()[0].replace(homedir(), '~')}\` or \`<repo>/.claude/settings.local.json\`: the \`PostToolUse\` entry whose command runs WhoPrompted's \`hook.js\``,
     status,
     removes: (item, repo) =>
-      item === 'claude-user'
-        ? { file: claudeFiles()[0], kind: 'claude' }
-        : item === 'claude-repo' && repo
-          ? { file: join(repo.root, LOCAL_SETTINGS), kind: 'claude', root: repo.root }
-          : undefined,
+      item === 'claude-user' ? { file: claudeFiles()[0], kind: 'claude' } : item === 'claude-repo' && repo ? { file: join(repo.root, LOCAL_SETTINGS), kind: 'claude', root: repo.root } : undefined,
     kind: 'claude',
     kindOf: (file) => {
       const b = basename(file);

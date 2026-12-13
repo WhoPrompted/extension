@@ -11,7 +11,13 @@ function read(ev: any): Draft[] | undefined {
   if (ev?.hook_event_name !== 'PostToolUse' || ev.tool_name !== 'apply_patch' || ev.tool_target_is_remote === true) return;
   const patch: unknown = ev.tool_input?.command;
   if (typeof patch !== 'string' || typeof ev.cwd !== 'string') return;
-  const drafts: Draft[] = patchSpans(patch, ev.cwd).map(({ file, spans }) => ({ file, spans, session_id: String(ev.session_id ?? ''), key: String(ev.tool_use_id ?? ''), local: { model: String(ev.model ?? '') } }));
+  const drafts: Draft[] = patchSpans(patch, ev.cwd).map(({ file, spans }) => ({
+    file,
+    spans,
+    session_id: String(ev.session_id ?? ''),
+    key: String(ev.tool_use_id ?? ''),
+    local: { model: String(ev.model ?? '') },
+  }));
   return drafts.length ? drafts : undefined;
 }
 

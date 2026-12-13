@@ -55,7 +55,11 @@ const codexManual = (file: string, why: string, command: string) =>
   fence('json', JSON.stringify({ hooks: { PostToolUse: [entry(command)] } }, null, 2));
 
 // "codex-cli 0.177.3" -> [0, 177, 3]
-const versionNumbers = (out: string | undefined) => /(\d+)\.(\d+)\.(\d+)/.exec(out ?? '')?.slice(1).map(Number);
+const versionNumbers = (out: string | undefined) =>
+  /(\d+)\.(\d+)\.(\d+)/
+    .exec(out ?? '')
+    ?.slice(1)
+    .map(Number);
 
 export async function planCodex(node: string, scope: Scope, repo?: Repo): Promise<Plan> {
   const plan: Plan = { changes: [], manual: [] };
@@ -135,7 +139,14 @@ async function status(repo: Repo | undefined, mayRun: MayRun): Promise<Status[]>
   const files: [Item, string, string, string][] = [
     ['codex-user', 'Codex CLI: all projects', codexFiles()[0], 'hook script; Codex runs it only once you trust it with /hooks in Codex, which WhoPrompted cannot see'],
     ...(repo
-      ? [['codex-repo', 'Codex CLI: this repository', codexFiles(repo)[1], 'hook script; Codex runs it only once you trust it with /hooks, and only in a project you trusted'] as [Item, string, string, string]]
+      ? [
+          ['codex-repo', 'Codex CLI: this repository', codexFiles(repo)[1], 'hook script; Codex runs it only once you trust it with /hooks, and only in a project you trusted'] as [
+            Item,
+            string,
+            string,
+            string,
+          ],
+        ]
       : []),
   ];
   for (const [id, label, file, form] of files) {
@@ -169,18 +180,16 @@ export const codex: EditorAgent = {
         hasHook: claudeHasHook, // same hooks.json shape: a PostToolUse entry whose command holds our marker
         choices: (repo) => [
           { label: 'All projects', description: codexFiles()[0], scope: 'user' },
-          ...(repo ? [{ label: 'This repository only', description: join(basename(repo.root), REPO_FILE) + ' (not committed; Codex loads it only in a trusted project)', scope: 'repo' as Scope }] : []),
+          ...(repo
+            ? [{ label: 'This repository only', description: join(basename(repo.root), REPO_FILE) + ' (not committed; Codex loads it only in a trusted project)', scope: 'repo' as Scope }]
+            : []),
         ],
         plan: planCodex,
         manual: () => '',
         removeManual: () => '',
         status,
         removes: (item, repo) =>
-          item === 'codex-user'
-            ? { file: codexFiles()[0], kind: 'codex' }
-            : item === 'codex-repo' && repo
-              ? { file: join(repo.root, REPO_FILE), kind: 'codex', root: repo.root }
-              : undefined,
+          item === 'codex-user' ? { file: codexFiles()[0], kind: 'codex' } : item === 'codex-repo' && repo ? { file: join(repo.root, REPO_FILE), kind: 'codex', root: repo.root } : undefined,
         kind: 'codex',
         kindOf: (file) => (basename(file) === 'hooks.json' ? 'codex' : undefined),
         strip: stripClaude,
