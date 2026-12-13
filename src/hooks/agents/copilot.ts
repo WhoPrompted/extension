@@ -6,6 +6,7 @@ import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { changedSpans, toLines } from '../lines';
 import { patchSpans } from '../patch';
+import { isRegular, projectRoots, safePath } from '../repo';
 import type { Pending } from '../spool';
 import type { Draft, HookAgent, Span } from './index';
 
@@ -81,6 +82,7 @@ function find(file: string[], text: string[]): number {
 }
 
 function after(file: string): string[] | undefined {
+  if (!isRegular(file)) return undefined;
   try {
     return toLines(readFileSync(file, 'utf8'));
   } catch {
@@ -99,12 +101,14 @@ function replaceSpans(file: string, oldText: string, newText: string): Span[] {
 
 function drafts(name: string, args: any, cwd: string, session: string, key: string): Draft[] {
   const out: Draft[] = [];
+  const roots = projectRoots(cwd);
+  const ok = (p: string) => safePath(isAbsolute(p) ? p : resolve(cwd, p), roots); // model-supplied path: checked before any read (#119)
   const add = (path: string | undefined, spans: Span[]) => {
     if (path && spans.length) out.push({ file: isAbsolute(path) ? path : resolve(cwd, path), spans, session_id: session, key });
   };
   const patch = typeof args === 'string' ? args : str(args, ['input', 'patch', 'command', 'diff']);
   if (patch !== undefined && /^\*\*\* Begin Patch/m.test(patch)) {
-    for (const p of patchSpans(patch, cwd)) out.push({ file: p.file, spans: p.spans, session_id: session, key });
+    for (const p of patchSpans(patch, cwd, roots)) out.push({ file: p.file, spans: p.spans, session_id: session, key });
     return out;
   }
   if (Array.isArray(args?.replacements)) {
@@ -112,12 +116,12 @@ function drafts(name: string, args: any, cwd: string, session: string, key: stri
       const o = str(r, OLD) ?? '';
       const n = str(r, NEW);
       const p = str(r, PATH);
-      if (n !== undefined && p) add(p, replaceSpans(isAbsolute(p) ? p : resolve(cwd, p), o, n));
+      if (n !== undefined && p && ok(p)) add(p, replaceSpans(isAbsolute(p) ? p : resolve(cwd, p), o, n));
     }
     return out;
   }
   const path = str(args, PATH);
-  if (!path || !/edit|replace|create|write|patch|insert/i.test(name)) return out; // not an edit tool
+  if (!path || !/edit|replace|create|write|patch|insert/i.test(name) || !ok(path)) return out; // not an edit tool, or a path outside the project
   const file = isAbsolute(path) ? path : resolve(cwd, path);
   const newText = str(args, NEW);
   const oldText = str(args, OLD);
@@ -146,6 +150,9 @@ function read(ev: any): Draft[] | undefined {
   const name = ev.toolName ?? ev.tool_name;
   const raw = ev.toolArgs ?? ev.tool_input ?? ev.toolInput ?? ev.arguments;
   const cwd = ev.cwd;
+  // Copilot's documented result: `toolResult.resultType` is success, failure or denied. Only a success is credited; no result type (an older or other payload) is read as before.
+  const result = ev.toolResult?.resultType ?? ev.tool_result?.resultType;
+  if (typeof result === 'string' && result !== 'success') return;
   if (typeof name !== 'string' || typeof cwd !== 'string') return;
   const session = String(ev.sessionId ?? ev.session_id ?? '');
   const key = String(ev.toolCallId ?? ev.tool_use_id ?? ev.toolUseId ?? '');

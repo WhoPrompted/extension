@@ -1,9 +1,9 @@
 // Capture stage: one spool file per agent edit. No subprocess, no await; reads the edited file once (ADR 0005, 0013).
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { CLAUDE, type Draft, hookAgent, type Span } from './agents';
-import { findRepo } from './repo';
+import { findRepo, isRegular } from './repo';
 import { hash, lineHash, type Pending, type Range } from './spool';
 
 // ~20 bytes per hash: 20,000 lines is ~400 KB, well under the store's 1,000,000-byte pack line cap (a longer pack line is skipped whole).
@@ -48,6 +48,7 @@ export function capture(ev: any, slug = CLAUDE): void {
 function write(slug: string, draft: Draft, n?: number): void {
   const repo = findRepo(draft.file);
   if (!repo) return; // outside any repository: out of scope
+  if (existsSync(draft.file) && !isRegular(draft.file)) return; // a FIFO or device would hang or exhaust the read (#119)
   const { ranges: r, lineHashes } = withHashes(draft.file, draft.spans);
   if (!r.length) return; // delete-only edit, no-op, or empty patch: nothing to attribute
   const rec: Pending = {

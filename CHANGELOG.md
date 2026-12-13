@@ -22,6 +22,7 @@ A minor release: four more agents, "a person" for lines you rewrite by typing, `
 - Uninstalling the extension also removes the Copilot launcher `~/.whoprompted/copilot.sh`. A committed Copilot hook file stays in place (#92).
 
 ### Fixed
+- Codex and Copilot capture no longer read or record a file outside the project, or a pipe or device file, and Copilot credits only a call that succeeded. A path the agent names is checked as opencode's and pi's are (#119).
 - A short or repeated line such as `}` or `return false;` showed the newest agent that wrote the same text, anywhere in the file. It now shows an agent only inside a block of two or more lines from one agent edit (#57).
 - A crafted trace pack in a repository could stall the editor. Packs above 16 MB are skipped, each file keeps its newest 50,000 ranges and 500,000 line hashes, and the matching work per hover or keystroke is bounded (#32).
 - On macOS, Manage agent hooks could run a Node.js path inside the repository when it was spelled in different letter case. Folders are now compared by identity (#33).

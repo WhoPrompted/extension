@@ -2,6 +2,7 @@
 // and the adapter layer's rules (#54). They run the real capture and share code against a temp repository and a temp HOME.
 import './setup';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, afterEach, before, describe, test } from 'node:test';
@@ -115,6 +116,18 @@ describe('Codex CLI hook part (#88)', () => {
     ])
       capture(e, 'codex');
     assert.equal(records(root).length, 0);
+  });
+
+  test('a path outside the project and a FIFO credit nothing, and nothing lands in another clone (#119)', { skip: process.platform === 'win32' }, () => {
+    const root = repo({ 'a.ts': FILE.join('\n') + '\n' });
+    const other = repo({ 'f.txt': 'one\ntwo\n' });
+    execFileSync('mkfifo', [join(root, 'pipe')]);
+    capture(ev(root, patch(`*** Update File: ${join(other, 'f.txt')}`, '@@', '+an injected line here'), { tool_use_id: 'c1' }), 'codex');
+    capture(ev(root, patch(`*** Add File: ${join(other, 'g.txt')}`, '+an injected line here'), { tool_use_id: 'c2' }), 'codex');
+    capture(ev(root, patch('*** Update File: pipe', '@@', '+an injected line here'), { tool_use_id: 'c3' }), 'codex'); // would hang on a read
+    capture(ev(root, patch('*** Update File: ../x', '@@', '+an injected line here'), { tool_use_id: 'c4' }), 'codex');
+    assert.equal(records(root).length, 0);
+    assert.equal(records(other).length, 0);
   });
 
   test('model: provider openai, from the record; none when the record has none or a bad one (#88 AC5)', () => {
@@ -412,6 +425,22 @@ describe('GitHub Copilot hook part (#92, #113)', () => {
     assert.equal(g.rec.model, 'gpt-5');
     assert.equal(g.rec.call, 'tc-1');
     assert.equal(g.rec.session_id, 'cs-1');
+  });
+
+  test('a path outside the project, a FIFO and a failed or denied call credit nothing (#119)', { skip: process.platform === 'win32' }, () => {
+    const root = repo({ 'a.ts': FILE });
+    const other = repo({ 'f.txt': 'one\ntwo\n' });
+    execFileSync('mkfifo', [join(root, 'pipe')]);
+    const edit = { command: 'str_replace', old_str: 'the original long line', new_str: 'the replacement long line' };
+    capture(ev(root, 'str_replace_editor', { ...edit, path: join(other, 'f.txt') }, { toolCallId: 'c1' }), 'copilot');
+    capture(ev(root, 'create', { path: join(other, 'g.txt'), file_text: 'an injected line here' }, { toolCallId: 'c2' }), 'copilot');
+    capture(ev(root, 'str_replace_editor', { replacements: [{ ...edit, path: join(other, 'f.txt') }] }, { toolCallId: 'c3' }), 'copilot');
+    capture(ev(root, 'create', { path: 'pipe', file_text: 'an injected line here' }, { toolCallId: 'c4' }), 'copilot'); // would hang on a read
+    for (const resultType of ['failure', 'denied']) capture(ev(root, 'str_replace_editor', { ...edit, path: 'a.ts' }, { toolCallId: 'c5', toolResult: { resultType } }), 'copilot');
+    assert.equal(records(root).length, 0);
+    assert.equal(records(other).length, 0);
+    capture(ev(root, 'str_replace_editor', { ...edit, path: 'a.ts' }, { toolCallId: 'c6', toolResult: { resultType: 'success' } }), 'copilot');
+    assert.equal(records(root).length, 1);
   });
 
   test('a created file credits every line; an apply_patch body credits its added lines; both event casings are read (#92)', () => {

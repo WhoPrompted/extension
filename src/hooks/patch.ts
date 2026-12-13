@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import type { Span } from './agents';
+import { isRegular, safePath } from './repo';
 
 // A patch has no new-file line numbers. Each hunk is found in the file as it is after the edit, by its context and added lines
 // (whitespace ignored, as line hashes are); a hunk not found is written at line 1, and gets a content_hash only if the file's lines there equal the added lines (ADR 0008).
@@ -53,13 +54,15 @@ function parse(patch: string): Op[] {
 }
 
 // Every file the patch adds or changes with the added lines found in it. A relative path resolves against `cwd`.
-export function patchSpans(patch: string, cwd: string): { file: string; spans: Span[] }[] {
+// The path is model-supplied: one that fails `safePath` for `roots` is skipped, before any filesystem call (#119).
+export function patchSpans(patch: string, cwd: string, roots: string[]): { file: string; spans: Span[] }[] {
   let budget = MAX_COMPARES;
   const out: { file: string; spans: Span[] }[] = [];
   for (const op of parse(patch)) {
     const file = isAbsolute(op.path) ? op.path : resolve(cwd, op.path);
+    if (!safePath(file, roots)) continue;
     let lines: string[] | undefined;
-    if (!op.whole)
+    if (!op.whole && isRegular(file))
       try {
         lines = readFileSync(file, 'utf8').split('\n').map(strip);
       } catch {
