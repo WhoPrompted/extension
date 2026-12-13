@@ -61,6 +61,7 @@ const APPLY = /apply \d+ change\(s\)/;
 const REMOVE_LIST = /Remove which WhoPrompted hooks/;
 const RESTORE_LIST = /Restore which backup/;
 const REMOVE_ALL = /remove ALL data/;
+const APPLIED = /change\(s\) applied|removed \d+ item/;
 const act = (name: string): Rule => [MANAGE, (c) => c.items.find((i: any) => i.act === name)];
 const claudeOnly: Rule = [AGENTS_LIST, (c) => c.items.filter((i: any) => i.agent?.slug === 'claude-code')];
 const allProjects: Rule = [SCOPE, (c) => c.items.find((i: any) => i.scope === 'user')];
@@ -116,20 +117,31 @@ describe('consent: nothing is written until Apply (#53 AC1, AC4)', () => {
   });
 
   // Each scenario is a way to stop, or to be dismissed, at some step. The `reached` check makes sure the scenario really got that far.
-  const scenarios: { name: string; rules: Rule[]; reached: RegExp; setup?: (root: string) => Promise<void> }[] = [
+  const scenarios: { name: string; rules: Rule[]; reached: RegExp; never?: RegExp[]; setup?: (root: string) => Promise<void> }[] = [
     { name: 'the Manage agent hooks menu is dismissed', rules: [], reached: MANAGE },
-    { name: 'set up: the agents list is cancelled', rules: [act('install')], reached: AGENTS_LIST },
-    { name: 'set up: the agents list is accepted with nothing checked, then sharing is declined', rules: [act('install'), [AGENTS_LIST, () => []], sharing(false)], reached: SHARING },
-    { name: 'set up: the scope list is cancelled', rules: [act('install'), claudeOnly], reached: SCOPE },
-    { name: 'set up: the sharing question is dismissed', rules: [act('install'), claudeOnly, allProjects], reached: SHARING },
-    { name: 'set up: "Cancel" on the Apply prompt', rules: [act('install'), claudeOnly, allProjects, sharing(true), reply(APPLY, 'Cancel')], reached: APPLY },
-    { name: 'set up: the Apply prompt is closed without a choice', rules: [act('install'), claudeOnly, allProjects, sharing(true)], reached: APPLY },
-    { name: 'set up: an answer that is not "Apply"', rules: [act('install'), claudeOnly, allProjects, sharing(true), reply(APPLY, 'apply')], reached: APPLY },
-    { name: 'remove: the list is cancelled', rules: [act('remove')], reached: REMOVE_LIST, setup: (root) => install(root, '{}\n') },
-    { name: 'remove: the list is accepted with nothing checked', rules: [act('remove'), [REMOVE_LIST, () => []]], reached: REMOVE_LIST, setup: (root) => install(root, '{}\n') },
-    { name: 'remove: "Cancel" on the Apply prompt', rules: [act('remove'), [REMOVE_LIST, (c) => c.items], reply(APPLY, 'Cancel')], reached: APPLY, setup: (root) => install(root, '{}\n') },
+    { name: 'set up: the agents list is cancelled', rules: [act('install')], reached: AGENTS_LIST, never: [SCOPE, SHARING, APPLY] },
+    {
+      name: 'set up: the agents list is accepted with nothing checked, then sharing is declined',
+      rules: [act('install'), [AGENTS_LIST, () => []], sharing(false)],
+      reached: SHARING,
+      never: [SCOPE, APPLY],
+    },
+    { name: 'set up: the scope list is cancelled', rules: [act('install'), claudeOnly], reached: SCOPE, never: [SHARING, APPLY] },
+    { name: 'set up: the sharing question is dismissed', rules: [act('install'), claudeOnly, allProjects], reached: SHARING, never: [APPLY] },
+    { name: 'set up: "Cancel" on the Apply prompt', rules: [act('install'), claudeOnly, allProjects, sharing(true), reply(APPLY, 'Cancel')], reached: APPLY, never: [APPLIED] },
+    { name: 'set up: the Apply prompt is closed without a choice', rules: [act('install'), claudeOnly, allProjects, sharing(true)], reached: APPLY, never: [APPLIED] },
+    { name: 'set up: an answer that is not "Apply"', rules: [act('install'), claudeOnly, allProjects, sharing(true), reply(APPLY, 'apply')], reached: APPLY, never: [APPLIED] },
+    { name: 'remove: the list is cancelled', rules: [act('remove')], reached: REMOVE_LIST, never: [APPLY], setup: (root) => install(root, '{}\n') },
+    { name: 'remove: the list is accepted with nothing checked', rules: [act('remove'), [REMOVE_LIST, () => []]], reached: REMOVE_LIST, never: [APPLY], setup: (root) => install(root, '{}\n') },
+    {
+      name: 'remove: "Cancel" on the Apply prompt',
+      rules: [act('remove'), [REMOVE_LIST, (c) => c.items], reply(APPLY, 'Cancel')],
+      reached: APPLY,
+      never: [APPLIED],
+      setup: (root) => install(root, '{}\n'),
+    },
     { name: 'remove: the Apply prompt is closed', rules: [act('remove'), [REMOVE_LIST, (c) => c.items]], reached: APPLY, setup: (root) => install(root, '{}\n') },
-    { name: 'restore: the list is cancelled', rules: [act('restore')], reached: RESTORE_LIST, setup: (root) => install(root, '{"mine":1}\n') },
+    { name: 'restore: the list is cancelled', rules: [act('restore')], reached: RESTORE_LIST, never: [APPLY], setup: (root) => install(root, '{"mine":1}\n') },
     {
       name: 'restore: "Cancel" on the Apply prompt',
       rules: [act('restore'), [RESTORE_LIST, (c) => c.items.find((i: any) => i.entry.backup)], reply(APPLY, 'Cancel')],
@@ -155,6 +167,7 @@ describe('consent: nothing is written until Apply (#53 AC1, AC4)', () => {
       respond(...s.rules);
       await manage();
       assert.ok(asked(s.reached), `the scenario never reached ${s.reached}`);
+      for (const n of s.never ?? []) assert.equal(asked(n), false, `${n} was asked after the person stopped`);
       assert.deepEqual(changed(before, snapshot(HOME, root)), []);
     });
 
