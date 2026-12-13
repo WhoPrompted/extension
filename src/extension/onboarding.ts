@@ -30,6 +30,7 @@ import {
 import { AGENTS, supported } from './agents';
 import type { EditorAgent } from './setup';
 import { find, findNode, MIN_NODE, type NodeInfo } from './node';
+import { claim, hasOfferedFolder } from './offered';
 
 const K = {
   offered: 'whoprompted.onboardingOffered',
@@ -124,11 +125,12 @@ async function markSharingOffered(ctx: vscode.ExtensionContext, repo: Repo) {
   if (!list.includes(repo.commonDir)) await ctx.globalState.update(K.sharing, [...list, repo.commonDir]);
 }
 
-async function runOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo): Promise<void> {
+// `only`: the slugs a start-up notice named (#18). The picker is limited to them and the repository sharing question is skipped (that offer has its own path).
+async function runOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo, only?: string[]): Promise<void> {
   const repo = await currentRepo();
-  const found = detect();
+  const found = detect().filter((a) => !only || (a.slug && only.includes(a.slug)));
   if (!found.some((a) => a.setup)) {
-    vscode.window.showInformationMessage('WhoPrompted found no supported agent. Supported so far: Claude Code, opencode, and Codex CLI and GitHub Copilot on macOS and Linux.');
+    vscode.window.showInformationMessage(`WhoPrompted found no supported agent. Supported so far: ${supported().map((a) => a.name).join(', ')}.`);
     return;
   }
   // Unsupported agents appear as headers: listed, never selectable.
@@ -150,7 +152,7 @@ async function runOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo): Prom
   }
 
   let sharing = false;
-  if (repo) {
+  if (repo && !only) {
     const s = await pick(
       [
         { label: 'Yes, set up sharing', description: 'git commit hook for this clone + .gitignore and .gitattributes lines you will commit', value: true },
@@ -199,8 +201,32 @@ async function offerSharing(ctx: vscode.ExtensionContext, node: NodeInfo): Promi
 }
 
 async function offerOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo): Promise<void> {
+  for (const a of detect()) if (a.setup && a.slug) await claim(a.slug); // the first-run offer covers what is found now (ADR 0030, decision 3)
   const a = await vscode.window.showInformationMessage('WhoPrompted can set up capture for your AI coding agents. Every change is shown and backed up before it is applied.', 'Set up', 'Not now');
   if (a === 'Set up') await runOnboarding(ctx, node);
+}
+
+// #18, ADR 0030: one notice for supported agents that are installed, not set up, and never offered to this user. Claimed before it shows, so closing it counts.
+async function offerNewAgents(ctx: vscode.ExtensionContext, node: NodeInfo, v1Offered: boolean): Promise<void> {
+  if (v1Offered && !hasOfferedFolder()) await claim('claude-code'); // v1.0 offered Claude Code only
+  const repo = await currentRepo();
+  const fresh: EditorAgent[] = [];
+  for (const a of detect()) {
+    if (!a.setup || !a.slug) continue;
+    let set = false;
+    for (const f of a.setup.files(repo)) if (a.setup.hasHook(await readText(f).catch(() => undefined))) set = true;
+    const got = await claim(a.slug); // an agent already set up is claimed silently, so a later Remove stays quiet
+    if (got && !set) fresh.push(a);
+  }
+  if (!fresh.length) return;
+  const names = fresh.map((a) => a.name);
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+  const a = await vscode.window.showInformationMessage(
+    `WhoPrompted can now capture edits from ${list}, found on this machine. Every change is shown and backed up before it is applied.`,
+    'Set up',
+    'Not now',
+  );
+  if (a === 'Set up') await runOnboarding(ctx, node, fresh.map((x) => x.slug!));
 }
 
 // ---- Node.js (AC2) ----
@@ -345,6 +371,7 @@ async function startup(ctx: vscode.ExtensionContext): Promise<void> {
   }
   ctx.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => void offerSharing(ctx, node)));
   const wasMissing = g.get<boolean>(K.nodeMissing, false);
+  const v1Offered = g.get<boolean>(K.offered, false);
   if (!g.get<boolean>(K.offered, false) || wasMissing) {
     await g.update(K.offered, true);
     await g.update(K.nodeMissing, false);
@@ -354,6 +381,7 @@ async function startup(ctx: vscode.ExtensionContext): Promise<void> {
       return;
     }
   }
+  await offerNewAgents(ctx, node, v1Offered).catch(() => {}); // a failure here must not hide the sharing offer
   await offerSharing(ctx, node);
 }
 
