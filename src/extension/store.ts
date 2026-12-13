@@ -16,6 +16,7 @@ export interface Entry {
   hash?: string;
   lines?: string[]; // per-line hashes (ADR 0008); without them the range is matched whole, at its position
   ai: boolean;
+  person?: boolean; // a person's typed rewrite, from person/ (ADR 0023): shown only where no other record matches
   tool: string;
   model?: string; // from the record; a spool record gets it from its transcript at hover time
   session?: string;
@@ -51,7 +52,8 @@ function addRange(items: Item[], file: string, e: Omit<Entry, 'start' | 'end' | 
   items.push([file, { ...e, start, end, hash: str(r.content_hash), lines: lineHashes(lines, end - start + 1) }]);
 }
 
-function fromPack(rec: any): Rec | undefined {
+// person: a record of the extension's own, read from person/: only the mixed (human-edited) ranges with line hashes count, and they never name a tool or session.
+function fromPack(rec: any, person = false): Rec | undefined {
   if (!rec || (rec.version !== '0.1' && rec.version !== '0.1.0') || typeof rec.id !== 'string') return;
   const ms = Date.parse(rec.timestamp);
   if (Number.isNaN(ms) || !Array.isArray(rec.files)) return;
@@ -63,12 +65,17 @@ function fromPack(rec: any): Rec | undefined {
     if (typeof f?.path !== 'string' || !Array.isArray(f.conversations)) continue;
     for (const c of f.conversations) {
       if (!Array.isArray(c?.ranges)) continue;
-      const e = { ...base, ai: c.contributor?.type === 'ai', model: str(c.contributor?.model_id) };
+      if (person && c.contributor?.type !== 'mixed') {
+        n += c.ranges.length;
+        continue;
+      }
+      const e = { ...base, ai: c.contributor?.type === 'ai', model: str(c.contributor?.model_id), ...(person ? { person } : {}) };
       for (const r of c.ranges) addRange(items, f.path, e, r, Array.isArray(meta?.line_hashes) ? meta.line_hashes[n++] : undefined);
     }
   }
-  return { id: rec.id, items };
+  return { id: rec.id, items: person ? items.filter(([, e]) => e.lines) : items };
 }
+const fromPerson = (rec: any) => fromPack(rec, true);
 
 function fromPending(p: any): Rec | undefined {
   const ms = Date.parse(p?.timestamp);
@@ -164,6 +171,7 @@ export class Repo implements vscode.Disposable {
   index = new Map<string, Entry[]>();
   private packs = new Map<string, Source>();
   private spoolFiles = new Map<string, Source>();
+  private personFiles = new Map<string, Source>(); // person/: the extension's own records of typed rewrites (ADR 0023)
   private committed = new Map<string, Entry[]>(); // from the packs alone, capped; a file whose list is unchanged keeps its array
   private ids = new Set<string>(); // the committed record ids: a committed copy wins over a spool copy (ADR 0006)
   private overlay = new Map<string, Entry[]>(); // the spool's records not committed yet, per file
@@ -174,6 +182,11 @@ export class Repo implements vscode.Disposable {
   private disposed = false;
   private watchers: vscode.FileSystemWatcher[] = [];
   private spool = '';
+
+  // Where the extension writes this repository's person records; undefined until the git dir is resolved.
+  get personDir(): string | undefined {
+    return this.spool ? join(this.spool, 'person') : undefined;
+  }
 
   constructor(
     readonly root: string,
@@ -199,7 +212,7 @@ export class Repo implements vscode.Disposable {
           this.watchers.push(w);
         };
         watch(join(root, PACK_DIR), '*.jsonl', 'packs');
-        watch(spool, '**/*.json', 'spool'); // pending/ and inflight/<pack>/; the folder may not exist yet
+        watch(spool, '**/*.json', 'spool'); // pending/, inflight/<pack>/ and person/; the folder may not exist yet
         this.schedule(0);
       });
   }
@@ -268,6 +281,11 @@ export class Repo implements vscode.Disposable {
         this.spoolFiles = next;
         touched = true;
       }
+      const person = await refresh(this.personFiles, await list(join(this.spool, 'person')), fromPerson, MAX_PACK_BYTES, pause);
+      if (person) {
+        this.personFiles = person;
+        touched = true;
+      }
     }
     if (this.disposed || !touched) return;
 
@@ -275,7 +293,7 @@ export class Repo implements vscode.Disposable {
     const overlay = new Map<string, Entry[]>();
     const taken = new Set<string>();
     const transcripts = new Set<string>();
-    for (const s of this.spoolFiles.values())
+    for (const s of [...this.spoolFiles.values(), ...this.personFiles.values()])
       for (const r of s.recs) {
         if (ids.has(r.id) || taken.has(r.id)) continue;
         taken.add(r.id);
