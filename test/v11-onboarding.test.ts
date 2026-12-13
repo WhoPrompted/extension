@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { beforeEach, describe, test } from 'node:test';
 import { AGENTS } from '../src/extension/agents';
 import { applyChanges, BACKUPS, HOOK_HOME, planClaude, planSharing, repoInfo, type Change } from '../src/extension/install';
-import { registerOnboarding } from '../src/extension/onboarding';
+import { mayRun, registerOnboarding } from '../src/extension/onboarding';
 import { OFFERED } from '../src/extension/offered';
 import { git, put, repo, resetHome, tmp } from './helpers';
 import { HOME } from './setup';
@@ -445,5 +445,33 @@ describe('the new-agent notice (#18, ADR 0030)', () => {
     await sleep(200);
     assert.ok(existsSync(join(OFFERED, 'claude-code')) && existsSync(join(OFFERED, 'codex')));
     assert.equal(named(), undefined);
+  });
+});
+
+describe('containment is judged by device and inode (#33, ADR 0018)', () => {
+  test('a folder spelled another way (letter case on a case-insensitive disk) is still the workspace folder', (t) => {
+    reset();
+    const ws = tmp('ws');
+    const alt = ws.toUpperCase();
+    if (alt === ws || !existsSync(alt)) return t.skip('this file system tells letter case apart');
+    const node = join(tmp('outside'), 'node');
+    put(node, '');
+    workspace.workspaceFolders = [{ uri: Uri.file(ws) }];
+    const may = mayRun(undefined);
+    assert.equal(may(node), true);
+    assert.equal(may(join(ws, 'node')), false);
+    assert.equal(may(join(alt, 'node')), false, 'the text differs, the folder is the same one');
+    assert.equal(may(join(alt, 'nested', 'deeper', 'node')), false);
+  });
+
+  test('a folder that cannot be looked at counts as outside only when nothing else says it is inside; relative paths and Restricted Mode never run (#33)', () => {
+    reset();
+    const ws = tmp('ws');
+    workspace.workspaceFolders = [{ uri: Uri.file(ws) }];
+    const may = mayRun({ root: join(ws, 'no-such-repo'), commonDir: join(ws, 'no-such-repo', '.git') });
+    assert.equal(may(join(ws, 'no-such-repo', 'bin', 'node')), false, 'inside the workspace although it does not exist');
+    assert.equal(may('./node'), false);
+    workspace.isTrusted = false;
+    assert.equal(mayRun(undefined)(process.execPath), false);
   });
 });

@@ -104,6 +104,26 @@ describe('matching and labels (1.1)', () => {
     assert.deepEqual(shown(doc(['// moved', L(1), L(2)])), []);
   });
 
+  test('the hover names each agent and the model its own part reads from the local record; a record with no model says "model unknown" (#88, #89, #92, #54 AC4)', () => {
+    const pend = (model: unknown, extra: object = {}) => ({ id: 'i', timestamp: 't', session_id: 's', file: 'a.ts', ranges: [], model, ...extra }) as never;
+    const t = [L('m1')];
+    const cases: [string, unknown, RegExp][] = [
+      ['codex', 'gpt-5-codex', /^Codex CLI · gpt\\-5\\-codex · session /],
+      ['opencode', 'anthropic/claude-x', /^opencode · claude\\-x · session /],
+      ['pi', 'openai/gpt-5', /^pi · gpt\\-5 · session /],
+      ['codex', '', /^Codex CLI · model unknown · session /],
+      ['copilot', '', /^GitHub Copilot · model unknown · session /],
+    ];
+    for (const [tool, model, want] of cases) {
+      setup(entry(t, { tool, model: undefined, pending: pend(model, { call: 'tc-none' }) }));
+      const v = hover(doc(t), 0)!;
+      assert.match(v, want, tool);
+      assert.ok(v.includes('](command:whoprompted.copySessionId'), `${tool}: Copy session ID, never Open session`);
+    }
+    setup(entry(t, { tool: 'someagent', model: undefined, pending: undefined }));
+    assert.match(hover(doc(t), 0)!, /^someagent · model unknown/, 'an agent with no part: its bare name');
+  });
+
   // ---- #80 ----
 
   const CODE = [L(1), L(2), L(3), L(4), L(5)];
