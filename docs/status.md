@@ -7,31 +7,32 @@
 - **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
-**v1.2** (milestone not yet scoped: the owner picks the scope after the website work). Open v1.2 issues: #70 is `stage:building` (PR #126; approved 2026-12-14, start of v1.2); #95 was parked out of the milestone the same day (found by us, no user reports; community vote decides); the others are `stage:idea` or `stage:planned`: #123 (leftovers from the #115 and #119 reviews), #96, #97 (Windows: automatic setup, Open session), #82, #83, #72, #69, #59, #58, #56, #50, #26, #23, #17. Windows automatic setup (#96) is in v1.2 (owner, 2026-12-12). Claude runs `/plan`, `/build` and `/review`, the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016).
+**v1.2** (milestone not yet scoped: the owner picks the scope after the website work). Open v1.2 issues: #70 is merged into `dev` (PR #126, issue closed) and stays `stage:review` until release; #96 and #69 are `stage:approved` (G2 on 2026-12-14); #95 was parked out of the milestone the same day (found by us, no user reports; community vote decides); the others are `stage:idea` or `stage:planned`: #123 (leftovers from the #115 and #119 reviews), #97 (Windows: Open session), #82, #83, #72, #59, #58, #56, #50, #26, #23, #17. #127 is the owner checklist for v1.2 (every hands-on task on the owner). Windows automatic setup (#96) is in v1.2 (owner, 2026-12-12). Claude runs `/plan`, `/build` and `/review`, the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016).
 
 **1.1.0 is released** (2026-12-13, `minor`; PR #121 version and changelog into `dev`, PR #122 `dev` to `main` as a merge commit `53f288f`, GitHub release `v1.1.0`, `publish.yml` run 49128443342 green: package, Marketplace, Open VSX). The Marketplace shows 1.1.0 as the public version and its vspackage sha256 matches the CI artifact; Open VSX lists 1.1.0 as current. All 19 shipped issues are `stage:released` (#54, #88, #89, #90, #92, #113, #15, #18, #80, #115, #55, #57, #32, #33, #34, #107, #7, #53, #119); milestone v1.1 is closed. The owner hands-on verified the v1.1 manual checks on 2026-12-13; Copilot with Copilot Fusion (automatic model choice, see the #92 comment); opencode was run by the owner; pi and Codex CLI were not run by hand.
 
 **1.0.1 is released** (2026-12-11, `patch`; PR #76, GitHub release `v1.0.1`, `publish.yml` run 48817446312 green). Branch protection on `main` is on: `checks` and `hook-node18` required, no admin bypass (ADR 0014). 1.0.0: 2026-12-10, `major`. #9 (website, separate repo) is built and closed; its deploy (release day) starts 2026-12-14 (hover screenshot and both store listings must exist).
 
 ## Queue (ordered)
-Plan approved by the owner (G2) on 2026-12-14. #70 is `stage:building` (PR into `dev`).
-1. **#70** Capture above 20,000 agent lines is about 4x slower than 1.0.0 (value 2, size S). One exact-equality fast path in `same()`/`withHashes()` in `src/hooks/capture.ts`; no dependency on #95.
+Plans approved by the owner (G2) on 2026-12-14. #69 is `stage:building`; #70 is merged (PR #126) and stays `stage:review` until release.
+1. **#69** A custom `GIT_INDEX_FILE` leaves a commit's records in the spool on every later run (value 1, size S). One settle rule in the share step plus two doc paragraphs. No dependency (#70 touched capture only). Building now (branch `fix/69-share-scratch-index`).
+2. **#96** Windows automatic setup and hook management for Claude Code (value 3, size M). One PR. Needs ADR 0032 first (see Blocked). Higher value, but it cannot start until the ADR exists, so #69 goes first (equal value/size ratio, ready now).
 
-Order: #70 is the only queued item.
+Not queued: v1.2: #123, #97, #82, #83, #72, #59, #58, #56, #50, #26, #23, #17. v2: #30, #39, #40. Parked: #31. No milestone: #84, #87, #98, #95 (parked for votes).
 
-Not queued: v1.2: #123, #96, #97, #82, #83, #72, #69, #59, #58, #56, #50, #26, #23, #17 (#96 no longer waits on #95: its plan checks the two Windows start-up facts itself). v2: #30, #39, #40. Parked: #31. No milestone: #84, #87, #98, #95 (parked for votes).
-
-WIP: 1 of 2 in `stage:building`.
+WIP: 1 of 2 in `stage:building` (#69; #70 is in `stage:review`, merged).
 
 ## Blocked
-- Nothing is blocked by a dependency (#70 has none).
+- #96 is not blocked by another issue (nothing must land first; #95 is parked, #97 and #98 are independent), but `/build 96` waits for **ADR 0032** (`docs/decisions/0032-windows-claude-code-hook-and-no-capture-budget.md`), written by the architect (see the architect review comment on #96).
+- #96 cannot merge (G3) until the owner has done the Windows check (AC11, item 1 of #127).
 - Open VSX and the Marketplace list 1.1.0 (verified 2026-12-13).
 
 ## Handoff
 1.1.0 is out; this branch only resets the phase, the WIP limit and this file. Pending, by the owner:
 1. A clean install from the Marketplace and one look at the live store page (title, icon, banner, links, tags).
 2. Website (#9, separate repo) starts 2026-12-14: hover screenshot, Cloudflare token and the website repo secrets, then deploy.
-3. v1.2 has started: #70 is approved and building (`/review 70` next); #95 is parked without a milestone (community vote); pick the rest of the v1.2 scope so Claude can `/plan` it.
+3. v1.2 has started: #70 is merged; #69 and #96 are approved. Next: `/build 69` now; for #96 the architect writes ADR 0032, then `/build 96`. #95 is parked without a milestone (community vote); pick the rest of the v1.2 scope so Claude can `/plan` it.
+3a. [#127](https://github.com/WhoPrompted/extension/issues/127) is the owner checklist for v1.2 (assigned to the owner; close it when every item is ticked, before `/release`). Item 1: the Windows check for #96 (AC11: AC2 to AC9 and AC12 on a real Windows machine) before merging the #96 PR.
 4. Optional: verify `main` protection with a failing test PR into `main` (close it unmerged).
 Cleaning stale local branches and worktrees is left to the owner.
 
