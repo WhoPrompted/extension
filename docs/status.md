@@ -7,28 +7,32 @@
 - **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
-**v1.2** (milestone not yet scoped: the owner picks the scope after the website work). Open v1.2 issues, all `stage:idea`: #123 (leftovers from the #115 and #119 reviews), #95, #96, #97 (Windows: runtime decision, automatic setup, Open session), #82, #83, #72, #70, #69, #59, #58, #56, #50, #26, #23, #17. Windows automatic setup (#95, #96) is in v1.2 (owner, 2026-12-12). Claude runs `/plan`, `/build` and `/review`, the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016).
+**v1.2** (milestone not yet scoped: the owner picks the scope after the website work). Open v1.2 issues: #70 is `stage:approved` (2026-12-14, start of v1.2); #95 was parked out of the milestone the same day (found by us, no user reports; community vote decides); the others are `stage:idea` or `stage:planned`: #123 (leftovers from the #115 and #119 reviews), #96, #97 (Windows: automatic setup, Open session), #82, #83, #72, #69, #59, #58, #56, #50, #26, #23, #17. Windows automatic setup (#96) is in v1.2 (owner, 2026-12-12). Claude runs `/plan`, `/build` and `/review`, the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016).
 
 **1.1.0 is released** (2026-12-13, `minor`; PR #121 version and changelog into `dev`, PR #122 `dev` to `main` as a merge commit `53f288f`, GitHub release `v1.1.0`, `publish.yml` run 49128443342 green: package, Marketplace, Open VSX). The Marketplace shows 1.1.0 as the public version and its vspackage sha256 matches the CI artifact; Open VSX lists 1.1.0 as current. All 19 shipped issues are `stage:released` (#54, #88, #89, #90, #92, #113, #15, #18, #80, #115, #55, #57, #32, #33, #34, #107, #7, #53, #119); milestone v1.1 is closed. The owner hands-on verified the v1.1 manual checks on 2026-12-13; Copilot with Copilot Fusion (automatic model choice, see the #92 comment); opencode was run by the owner; pi and Codex CLI were not run by hand.
 
 **1.0.1 is released** (2026-12-11, `patch`; PR #76, GitHub release `v1.0.1`, `publish.yml` run 48817446312 green). Branch protection on `main` is on: `checks` and `hook-node18` required, no admin bypass (ADR 0014). 1.0.0: 2026-12-10, `major`. #9 (website, separate repo) is built and closed; its deploy (release day) starts 2026-12-14 (hover screenshot and both store listings must exist).
 
 ## Queue (ordered)
-Nothing is queued. No v1.2 issue is `stage:approved`.
+Plan approved by the owner (G2) on 2026-12-14. #70 is `stage:building` (PR into `dev`).
+1. **#70** Capture above 20,000 agent lines is about 4x slower than 1.0.0 (value 2, size S). One exact-equality fast path in `same()`/`withHashes()` in `src/hooks/capture.ts`; no dependency on #95.
 
-Not queued: v1.2: #123, #95, #96, #97, #82, #83, #72, #70, #69, #59, #58, #56, #50, #26, #23, #17. v2: #30, #39, #40. Parked: #31. No milestone: #84, #87, #98.
+Order: #70 is the only queued item.
 
-WIP: 0 of 2 in `stage:building`.
+Not queued: v1.2: #123, #96, #97, #82, #83, #72, #69, #59, #58, #56, #50, #26, #23, #17 (#96 no longer waits on #95: its plan checks the two Windows start-up facts itself). v2: #30, #39, #40. Parked: #31. No milestone: #84, #87, #98, #95 (parked for votes).
+
+WIP: 1 of 2 in `stage:building`.
 
 ## Blocked
-- Nothing is blocked.
+- Nothing is blocked by a dependency (#70 has none).
+- None.
 - Open VSX and the Marketplace list 1.1.0 (verified 2026-12-13).
 
 ## Handoff
 1.1.0 is out; this branch only resets the phase, the WIP limit and this file. Pending, by the owner:
 1. A clean install from the Marketplace and one look at the live store page (title, icon, banner, links, tags).
 2. Website (#9, separate repo) starts 2026-12-14: hover screenshot, Cloudflare token and the website repo secrets, then deploy.
-3. Then pick the v1.2 scope (start from #123 and the Windows trio #95, #96, #97) so Claude can `/plan` it.
+3. v1.2 has started: #95 and #70 are approved. #70 is building (`/review 70` next). #95 is parked without a milestone (community vote); pick the rest of the v1.2 scope so Claude can `/plan` it.
 4. Optional: verify `main` protection with a failing test PR into `main` (close it unmerged).
 Cleaning stale local branches and worktrees is left to the owner.
 
