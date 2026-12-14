@@ -7,7 +7,7 @@
 - **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
-**v1.2** (milestone not yet scoped: the owner picks the scope after the website work). Open v1.2 issues: #70 is `stage:approved` (2026-12-14, start of v1.2); #95 was parked out of the milestone the same day (found by us, no user reports; community vote decides); the others are `stage:idea` or `stage:planned`: #123 (leftovers from the #115 and #119 reviews), #96, #97 (Windows: automatic setup, Open session), #82, #83, #72, #69, #59, #58, #56, #50, #26, #23, #17. Windows automatic setup (#96) is in v1.2 (owner, 2026-12-12). Claude runs `/plan`, `/build` and `/review`, the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016).
+**v1.2** (milestone not yet scoped: the owner picks the scope after the website work). Open v1.2 issues: #70 is `stage:building` (PR #126; approved 2026-12-14, start of v1.2); #95 was parked out of the milestone the same day (found by us, no user reports; community vote decides); the others are `stage:idea` or `stage:planned`: #123 (leftovers from the #115 and #119 reviews), #96, #97 (Windows: automatic setup, Open session), #82, #83, #72, #69, #59, #58, #56, #50, #26, #23, #17. Windows automatic setup (#96) is in v1.2 (owner, 2026-12-12). Claude runs `/plan`, `/build` and `/review`, the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016).
 
 **1.1.0 is released** (2026-12-13, `minor`; PR #121 version and changelog into `dev`, PR #122 `dev` to `main` as a merge commit `53f288f`, GitHub release `v1.1.0`, `publish.yml` run 49128443342 green: package, Marketplace, Open VSX). The Marketplace shows 1.1.0 as the public version and its vspackage sha256 matches the CI artifact; Open VSX lists 1.1.0 as current. All 19 shipped issues are `stage:released` (#54, #88, #89, #90, #92, #113, #15, #18, #80, #115, #55, #57, #32, #33, #34, #107, #7, #53, #119); milestone v1.1 is closed. The owner hands-on verified the v1.1 manual checks on 2026-12-13; Copilot with Copilot Fusion (automatic model choice, see the #92 comment); opencode was run by the owner; pi and Codex CLI were not run by hand.
 
@@ -25,14 +25,13 @@ WIP: 1 of 2 in `stage:building`.
 
 ## Blocked
 - Nothing is blocked by a dependency (#70 has none).
-- None.
 - Open VSX and the Marketplace list 1.1.0 (verified 2026-12-13).
 
 ## Handoff
 1.1.0 is out; this branch only resets the phase, the WIP limit and this file. Pending, by the owner:
 1. A clean install from the Marketplace and one look at the live store page (title, icon, banner, links, tags).
 2. Website (#9, separate repo) starts 2026-12-14: hover screenshot, Cloudflare token and the website repo secrets, then deploy.
-3. v1.2 has started: #95 and #70 are approved. #70 is building (`/review 70` next). #95 is parked without a milestone (community vote); pick the rest of the v1.2 scope so Claude can `/plan` it.
+3. v1.2 has started: #70 is approved and building (`/review 70` next); #95 is parked without a milestone (community vote); pick the rest of the v1.2 scope so Claude can `/plan` it.
 4. Optional: verify `main` protection with a failing test PR into `main` (close it unmerged).
 Cleaning stale local branches and worktrees is left to the owner.
 
