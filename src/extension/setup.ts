@@ -87,7 +87,11 @@ export function hookLine(node: string, share: boolean, hook = '$HOME/.whoprompte
   return `[ -f "${hook}" ] && [ -x "${node}" ] && "${node}" "${hook}"${agent ? ' ' + agent : ''}${share ? ' share' : ''} || true`;
 }
 // The Node a hook command points to: the shell guard's `[ -x "..." ]`, or on Windows the exec form's `command` itself (an absolute .exe path, ADR 0032).
-export const nodeIn = (command: string) => /\[ -x "([^"]+)" \]/.exec(command)?.[1] ?? (win && isAbsolute(command) && /\.exe$/i.test(command) ? command : undefined);
+// A UNC or device path (`\\host\share`, `//host`, `\\?\`) is never returned: a repository file could name one, and even a stat of it on
+// Windows opens an SMB connection that sends the user's NTLM credentials.
+const local = (p: string | undefined) => (p && !/^[\\/]{2}/.test(p) ? p : undefined);
+export const nodeIn = (command: string) =>
+  local(/\[ -x "([^"]+)" \]/.exec(command)?.[1] ?? (win && isAbsolute(command) && /\.exe$/i.test(command) ? command : undefined));
 // True if that Node is no longer executable (#47).
 export function nodeGone(command: string): boolean {
   const node = nodeIn(command);
