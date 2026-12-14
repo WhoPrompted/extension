@@ -9,7 +9,8 @@ export function findRepo(file: string): { root: string; gitDir: string } | undef
       const dot = join(dir, '.git');
       if (statSync(dot).isDirectory()) return { root: dir, gitDir: dot };
       const m = /^gitdir:\s*(.+)$/m.exec(readFileSync(dot, 'utf8'));
-      if (m) return { root: dir, gitDir: resolve(dir, m[1].trim()) };
+      // A committed `.git` file can point at \\host\share: no repo then, so nothing (hook, hover store, setup) stats it and leaks NTLM credentials.
+      if (m) return /^[\\/]{2}/.test(resolve(dir, m[1].trim())) ? undefined : { root: dir, gitDir: resolve(dir, m[1].trim()) };
     } catch {
       // no .git here, keep climbing
     }
