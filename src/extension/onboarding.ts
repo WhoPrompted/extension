@@ -176,7 +176,7 @@ async function runOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo, only?
 
   if (isWindows) {
     // Windows: what has no automatic setup there stays a manual step; Claude Code, opencode and pi are written (no shell, no git).
-    const plan = windowsPlan(node.path, join(HOOK_HOME, 'hook.js'),[...scopes].find(([a]) => !a.setup!.windows)?.[1], sharing ? repo : undefined);
+    const plan = windowsPlan(node.path, join(HOOK_HOME, 'hook.js'), [...scopes].find(([a]) => !a.setup!.windows)?.[1], sharing ? repo : undefined);
     for (const [a, s] of scopes) {
       if (!a.setup!.windows) continue;
       const p = await a.setup!.plan(node.path, s, repo);

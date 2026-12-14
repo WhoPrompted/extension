@@ -20,6 +20,7 @@ import {
   hookLine,
   type Item,
   type Kind,
+  local,
   type MayRun,
   nodeGone,
   type Plan,
@@ -357,7 +358,7 @@ export async function planRemoveRecorded(): Promise<{ changes: Change[]; skipped
 // derived from the index paths, plus the open repository. No git process, no disk scan. A git dir counts only if it holds HEAD.
 // `skipped`: spools that exist but are, or sit under, a symlink. They are named, never deleted.
 export async function findSpools(repo?: Repo): Promise<{ spools: string[]; skipped: string[] }> {
-  const dirs = new Set<string>(repo ? [repo.commonDir] : []);
+  const dirs = new Set<string>(repo && local(repo.commonDir) ? [repo.commonDir] : []); // a `gitdir:` naming a UNC or device path is never read (Windows: NTLM leak)
   for (const { original: f } of await readIndex()) {
     const kind = kindOf(f);
     if (kind === 'gitconfig') dirs.add(dirname(f));
