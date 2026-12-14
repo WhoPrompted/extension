@@ -22,10 +22,11 @@ function withHashes(file: string, spans: Span[]): { ranges: Range[]; lineHashes?
     // unreadable: content_hash omitted
   }
   // Compare whitespace-stripped text, not SHA hashes: lineHash equality without hashing every line above the cap (AC8).
+  // Exact equality is tried first: most lines are unchanged, and the regex strip is the cost above the cap (#70).
   const key = (l: string) => l.replace(/\s+/g, '');
   const same = (s: Span) => {
     const mine = lines?.slice(s.start - 1, s.end);
-    return !!mine && mine.length === s.text.length && mine.every((l, j) => key(l) === key(s.text[j]));
+    return !!mine && mine.length === s.text.length && mine.every((l, j) => l === s.text[j] || key(l) === key(s.text[j]));
   };
   return {
     ranges: spans.map((s) => ({
