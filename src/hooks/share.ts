@@ -3,7 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { find } from '../extension/node';
 import { agentOf, hookAgent } from './agents';
 import { META_KEY, PACK_DIR, type Pending } from './spool';
@@ -50,11 +50,13 @@ export function share(): void {
       const rel = `${PACK_DIR}/${name}.jsonl`;
       const dir = join(inflight, name);
       if (git(['cat-file', '-e', `HEAD:${rel}`]).status === 0) {
-        // `git commit <path>` runs this hook against a temporary index: the pack reached the commit but not the real
-        // index, and the next plain commit would delete it (#46). Re-stage it there, keeping the records until it is.
-        const missing = !git(['ls-files', '--cached', '--', rel], { GIT_INDEX_FILE: join(gitDir, 'index') }).stdout.trim() && existsSync(join(root, rel));
-        const plain = !process.env.GIT_INDEX_FILE || basename(process.env.GIT_INDEX_FILE) === 'index';
-        if (missing && (!plain || git(['add', '-f', '--', rel]).status !== 0)) continue;
+        // `git commit <path>` and a scratch GIT_INDEX_FILE run this hook against another index: the pack reached the commit
+        // but not the real index, and the next plain commit would delete it (#46, #69). Always stage it into the real index
+        // (never told apart by file name). Git holds that index's lock during `commit <path>` and `-a`, so the add fails
+        // there and the records stay until a later run; a stale or busy lock does the same.
+        const real = { GIT_INDEX_FILE: join(gitDir, 'index') };
+        const missing = !git(['ls-files', '--cached', '--', rel], real).stdout.trim() && existsSync(join(root, rel));
+        if (missing && git(['add', '-f', '--', rel], real).status !== 0) continue;
         rmSync(dir, { recursive: true, force: true });
       } else if (git(['ls-files', '--cached', '--', rel]).stdout.trim())
         continue; // staged, its commit is still to come
