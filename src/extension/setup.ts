@@ -40,7 +40,7 @@ export const read = (f: string) =>
 export const isObj = (v: unknown): v is Record<string, any> => typeof v === 'object' && v !== null && !Array.isArray(v);
 export const addLine = (text: string | undefined, line: string) => (text ?? '') + (text && !text.endsWith('\n') ? '\n' : '') + line + '\n';
 export async function git(cwd: string, ...args: string[]): Promise<{ ok: boolean; out: string }> {
-  // Windows can resolve `git` from the cwd, i.e. run a git.exe shipped in a cloned repo. Windows setup is manual (#7), so git never runs there.
+  // Windows can resolve `git` from the cwd, i.e. run a git.exe shipped in a cloned repo. Windows setup runs no git (docs/security.md): it reads the repository's files instead.
   if (win) return { ok: false, out: '' };
   return new Promise((resolve) => execFile('git', args, { cwd, encoding: 'utf8', timeout: 10_000, windowsHide: true }, (err, out) => resolve({ ok: !err, out: out.trim() })));
 }
@@ -86,10 +86,15 @@ export function hookLine(node: string, share: boolean, hook = '$HOME/.whoprompte
   // agent: the slug the hook command names (ADR 0017); none is Claude Code's form, byte for byte as in 1.0.1
   return `[ -f "${hook}" ] && [ -x "${node}" ] && "${node}" "${hook}"${agent ? ' ' + agent : ''}${share ? ' share' : ''} || true`;
 }
-// The Node a WhoPrompted hook command points to, if the shell guard names one and that file is no longer executable (#47).
+// The Node a hook command points to: the shell guard's `[ -x "..." ]`, or on Windows the exec form's `command` itself (an absolute .exe path, ADR 0032).
+// A UNC or device path (`\\host\share`, `//host`, `\\?\`) is never returned: a repository file could name one, and even a stat of it on
+// Windows opens an SMB connection that sends the user's NTLM credentials.
+export const local = (p: string | undefined) => (p && !/^[\\/]{2}/.test(p) ? p : undefined);
+export const nodeIn = (command: string) =>
+  local(/\[ -x "([^"]+)" \]/.exec(command)?.[1] ?? (win && isAbsolute(command) && /\.exe$/i.test(command) ? command : undefined));
+// True if that Node is no longer executable (#47).
 export function nodeGone(command: string): boolean {
-  if (win) return false;
-  const node = /\[ -x "([^"]+)" \]/.exec(command)?.[1];
+  const node = nodeIn(command);
   if (!node) return false;
   try {
     accessSync(node, constants.X_OK);
@@ -110,10 +115,9 @@ export interface Status {
   detail: string;
 }
 
-// Why an installed hook command cannot run, or undefined. The Windows lines have no shell guard to read, so they are not checked.
+// Why an installed hook command cannot run, or undefined.
 export async function broken(command: string, mayRun: MayRun): Promise<string | undefined> {
-  if (win) return;
-  const node = /\[ -x "([^"]+)" \]/.exec(command)?.[1];
+  const node = nodeIn(command);
   if (node) {
     try {
       accessSync(node, constants.X_OK);

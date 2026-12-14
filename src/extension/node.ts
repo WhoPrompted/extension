@@ -17,7 +17,7 @@ const num = (v: string) =>
     .replace(/^v/, '')
     .split('.')
     .map((n) => parseInt(n, 10) || 0);
-const newestFirst = (a: string, b: string) => {
+export const newestFirst = (a: string, b: string) => {
   const x = num(a);
   const y = num(b);
   return y[0] - x[0] || y[1] - x[1] || y[2] - x[2];
@@ -37,9 +37,13 @@ function versioned(base: string, suffix: string): string[] {
 export function searchDirs(): string[] {
   const home = homedir();
   const env = process.env;
-  const dirs = (env.PATH ?? '').split(delimiter);
+  // fnm's per-shell folders (fnm_multishells) are temporary: a hook pointing into one would go stale.
+  const dirs = (env.PATH ?? '').split(delimiter).filter((d) => !(win && /fnm_multishells/i.test(d)));
   if (win) {
-    dirs.push(join(env.ProgramFiles ?? 'C:\\Program Files', 'nodejs'), join(env.LOCALAPPDATA ?? '', 'Volta', 'bin'));
+    dirs.push(join(env.ProgramFiles ?? 'C:\\Program Files', 'nodejs'), join(env.LOCALAPPDATA ?? '', 'Volta', 'bin'), join(home, 'scoop', 'apps', 'nodejs', 'current'));
+    for (const fnm of [env.FNM_DIR, env.APPDATA && join(env.APPDATA, 'fnm')]) {
+      if (fnm) dirs.push(...versioned(join(fnm, 'node-versions'), 'installation')); // node.exe sits at the installation root on Windows
+    }
   } else {
     dirs.push('/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', join(home, '.local', 'bin'), join(home, '.volta', 'bin'));
     dirs.push(...versioned(join(env.NVM_DIR ?? join(home, '.nvm'), 'versions', 'node'), 'bin'));
