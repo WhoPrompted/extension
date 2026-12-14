@@ -34,3 +34,4 @@ One file per decision: `NNNN-kebab-title.md`. Write them with the `adr` skill. A
 | [0029](0029-copilot-model-from-session-log-and-machine-free-hook-line.md) | Copilot: capture reads the model from the tail of Copilot's session log; every Copilot hook entry calls a per-machine launcher (amends 0017) | accepted |
 | [0030](0030-offer-each-agent-once-per-user.md) | Each supported agent is offered once per user, claimed by an exclusive-create file in `~/.whoprompted/offered/` | accepted |
 | [0031](0031-remove-all-data-scope.md) | Remove all data deletes what WhoPrompted recorded or can see (index-listed hooks and clones, the open repository, `~/.whoprompted/`, this editor's state), never committed files (amends 0011) | accepted |
+| [0032](0032-windows-claude-code-hook-and-no-capture-budget.md) | On Windows, Claude Code runs the hook with no shell (exec form, Claude Code 2.1.139+; Git Bash line otherwise); capture has no time budget (amends 0002, 0007) | accepted |

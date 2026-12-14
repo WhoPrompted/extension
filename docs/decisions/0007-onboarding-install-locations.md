@@ -1,6 +1,6 @@
 # 0007. Install hooks from one stable per-user folder, and mark every line onboarding adds
 
-- Status: accepted; the uninstall consequence is amended by [ADR 0011](0011-uninstall-removes-recorded-hooks.md)
+- Status: accepted; the uninstall consequence is amended by [ADR 0011](0011-uninstall-removes-recorded-hooks.md); decision 2 is amended for Claude Code on Windows by [ADR 0032](0032-windows-claude-code-hook-and-no-capture-budget.md)
 - Date: 2026-12-10
 - Issue: #4
 
@@ -58,3 +58,6 @@ Accepted with the plan of #4 at G2 on 2026-12-10. The Node.js requirement (decis
 
 ## Note, 2026-12-12 (from #7)
 The spike this ADR waited on is done ([finding](https://github.com/WhoPrompted/extension/issues/7#issuecomment-7650553687); [ADR 0002](0002-stack.md), section dated 2026-12-12). The editor-executable fallback (`ELECTRON_RUN_AS_NODE=1`) runs the hook but misses the 50 ms budget everywhere it was timed, and its path was confirmed stable only for VS Code and VSCodium on Windows: it is now #98. Windows automatic setup is #96, and what it writes depends on the runtime decision in #95; a compiled hook, if #95 chooses one, still lives in `~/.whoprompted/`. Where this ADR says "until #7" or "deferred to #7", read #96 (Windows setup), #95 (runtime) and #98 (no-Node). Decisions above are unchanged.
+
+## Note, 2026-12-14 (from #96)
+[ADR 0032](0032-windows-claude-code-hook-and-no-capture-budget.md) amends decision 2 for Claude Code on Windows: with Claude Code 2.1.139 or newer, the entry runs `node.exe` with `~/.whoprompted/hook.js` as its argument and no shell (exec form), so a missing Node or `hook.js` shows a non-blocking hook error instead of doing nothing; older or undetected Claude Code keeps the guarded line. On every OS, a missing Node.js 18+ is now an error on every window load, with no "Don't show again" (decision 8). Windows setup is automatic for Claude Code; where this ADR or its 2026-12-12 note says Windows setup is manual or waits on #96, read ADR 0032. Other decisions are unchanged.

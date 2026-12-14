@@ -38,7 +38,6 @@ import { claim, hasOfferedFolder } from './offered';
 const K = {
   offered: 'whoprompted.onboardingOffered',
   nodeMissing: 'whoprompted.nodeMissing',
-  nodeHidden: 'whoprompted.nodeMessageHidden',
   sharing: 'whoprompted.sharingOfferedRepos', // keyed by git common dir
 };
 const SCHEME = 'whoprompted-preview';
@@ -176,8 +175,8 @@ async function runOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo, only?
   if (!scopes.size && !sharing) return;
 
   if (isWindows) {
-    // Windows: what has no automatic setup there stays a manual step; opencode's plugin is written (user scope, no shell, no git).
-    const plan = windowsPlan(node.path, join(ctx.extension.extensionPath, 'dist', 'hook.js'), [...scopes].find(([a]) => !a.setup!.windows)?.[1], sharing ? repo : undefined);
+    // Windows: what has no automatic setup there stays a manual step; Claude Code, opencode and pi are written (no shell, no git).
+    const plan = windowsPlan(node.path, join(HOOK_HOME, 'hook.js'),[...scopes].find(([a]) => !a.setup!.windows)?.[1], sharing ? repo : undefined);
     for (const [a, s] of scopes) {
       if (!a.setup!.windows) continue;
       const p = await a.setup!.plan(node.path, s, repo);
@@ -245,11 +244,10 @@ async function offerNewAgents(ctx: vscode.ExtensionContext, node: NodeInfo, v1Of
 
 // ---- Node.js (AC2) ----
 
-async function nodeMessage(ctx: vscode.ExtensionContext, canHide: boolean): Promise<void> {
-  const buttons = ['Install Node.js', ...(canHide ? ["Don't show again"] : [])];
-  const a = await vscode.window.showWarningMessage(`WhoPrompted needs Node.js ${MIN_NODE}+ to capture edits.`, ...buttons);
+// An error, not a warning, and no way to hide it: without Node.js nothing is captured.
+async function nodeMessage(): Promise<void> {
+  const a = await vscode.window.showErrorMessage(`WhoPrompted needs Node.js ${MIN_NODE}+ to capture edits. Install it, then reload the window.`, 'Install Node.js');
   if (a === 'Install Node.js') vscode.env.openExternal(vscode.Uri.parse(NODE_URL));
-  else if (a) await ctx.globalState.update(K.nodeHidden, true);
 }
 
 // ---- Manage agent hooks (#13) ----
@@ -371,7 +369,7 @@ async function removeAllFlow(ctx: vscode.ExtensionContext, repo: Repo | undefine
     }
   };
   for (const s of spools) await wipe(s);
-  // Last, after the hooks: a hook left behind is already inert once hook.js is gone (ADR 0007 guard). `rm -r` on a symlink removes only the link, so a link is never "removed".
+  // Last, after the hooks: a hook left behind is already inert once hook.js is gone (ADR 0007 guard; a Windows exec-form entry shows a hook error instead, ADR 0032). `rm -r` on a symlink removes only the link, so a link is never "removed".
   const home = await lstat(HOOK_HOME).catch(() => undefined);
   if (home?.isSymbolicLink()) skippedNow.push(`${HOOK_HOME} (a symlink)`);
   else if (home) await wipe(HOOK_HOME);
@@ -422,7 +420,7 @@ async function manageHooks(ctx: vscode.ExtensionContext): Promise<void> {
   if (a?.act === 'wipe') return removeAllFlow(ctx, repo);
   if (a?.act === 'install') {
     const node = await findNode();
-    return node ? runOnboarding(ctx, node) : nodeMessage(ctx, false);
+    return node ? runOnboarding(ctx, node) : nodeMessage();
   }
 }
 
@@ -433,16 +431,14 @@ async function hooksInstalled(repo?: Repo): Promise<boolean> {
 
 async function startup(ctx: vscode.ExtensionContext): Promise<void> {
   const g = ctx.globalState;
-  // Keep the stable hook copy current (ADR 0007, decision 1). Windows writes nothing until #7, except once opencode's plugin bundle is there.
-  if (!isWindows || existsSync(join(HOOK_HOME, 'plugin.cjs'))) {
-    await syncHook(ctx.extension.extensionPath, ctx.extension.packageJSON.version).catch(() => {});
-    await recordEditor(ctx.extension.extensionPath).catch(() => {}); // ADR 0011: lets the uninstall script find the last editor
-  }
+  // Keep the stable hook copy current (ADR 0007, decision 1), on every OS: Windows hooks point at it too (ADR 0032).
+  await syncHook(ctx.extension.extensionPath, ctx.extension.packageJSON.version).catch(() => {});
+  await recordEditor(ctx.extension.extensionPath).catch(() => {}); // ADR 0011: lets the uninstall script find the last editor
   const node = await findNode();
   if (node && !isWindows) await syncLauncher(node.path).catch(() => {}); // Copilot's launcher follows the current Node.js, only if a setup made it
   if (!node) {
     await g.update(K.nodeMissing, true);
-    if (!g.get(K.nodeHidden)) void nodeMessage(ctx, true); // every start until "Don't show again"
+    void nodeMessage(); // an error on every window load, never hidden (AC12, #96)
     return;
   }
   ctx.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => void offerSharing(ctx, node)));
