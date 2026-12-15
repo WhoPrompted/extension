@@ -1,23 +1,21 @@
 // Claude Code's editor part (ADR 0017): display name, detection, the hover's session action, setup, status and Remove. Windows runs the same setup (ADR 0032).
 // No vscode import (dist/uninstall.js uses it). Open session itself (the terminal) stays in session.ts (ADR 0010).
 import { readdirSync, readFileSync } from 'node:fs';
-import { readFile, realpath } from 'node:fs/promises';
+import { realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { isAbsolute, basename, join, resolve } from 'node:path';
+import { isAbsolute, basename, join } from 'node:path';
 import { newestFirst } from '../node';
 import {
-  addLine,
   type Change,
   type EditorAgent,
   entryStatus,
   escapesRepo,
   fence,
-  git,
-  gitPath,
   HOOK_HOME,
   hookLine,
   isObj,
   type Item,
+  keepOutOfGit,
   local,
   MARK,
   type MayRun,
@@ -96,18 +94,6 @@ const claudeManual = (file: string, why: string, e: object) =>
   `### Claude Code hook\n\nNot changed automatically (${why}).\n\nAdd this to \`${file}\`, merging with any existing \`hooks\` entry:\n\n` +
   fence('json', JSON.stringify({ hooks: { PostToolUse: [e] } }, null, 2));
 
-// Windows runs no git (docs/security.md): "tracked" is a byte search of the index, and a false positive only refuses. On Windows Repo.commonDir is the
-// git dir itself (no git process to ask for the common one); a linked worktree's `commondir` file names the folder that holds info/exclude.
-const tracked = async (repo: Repo) =>
-  win ? ((await readFile(join(repo.commonDir, 'index')).catch(() => undefined))?.includes(LOCAL_SETTINGS) ?? false) : (await git(repo.root, 'ls-files', '--error-unmatch', '--', LOCAL_SETTINGS)).ok;
-// undefined (Windows): the `commondir` file names a UNC or device path, which is never read or written.
-async function excludeFile(repo: Repo) {
-  if (!win) return gitPath(repo.root, 'info/exclude');
-  const common = (await read(join(repo.commonDir, 'commondir')))?.trim();
-  const dir = common ? resolve(repo.commonDir, common) : repo.commonDir;
-  return local(dir) && join(dir, 'info', 'exclude');
-}
-
 export async function planClaude(node: string, scope: Scope, repo?: Repo): Promise<Plan> {
   const plan: Plan = { changes: [], manual: [] };
   const file = scope === 'user' ? claudeFiles()[0] : join(repo!.root, LOCAL_SETTINGS);
@@ -120,17 +106,9 @@ export async function planClaude(node: string, scope: Scope, repo?: Repo): Promi
     if (!exec && !safeNode(win ? fwd(node) : node)) return refuse('the Node.js path has characters a shell line cannot hold safely');
     let exclude: Change | undefined; // offered only once the settings file itself passes every check below
     if (scope === 'repo') {
-      // The git dir comes from a `.git` file the repository controls: a UNC or device path would make Windows open an SMB connection (NTLM leak).
-      if (win && !local(repo!.commonDir)) return refuse('the repository points at a network or device path for its git folder');
-      if (await tracked(repo!)) return refuse('git tracks this file, so teammates without WhoPrompted would get the hook');
-      if (win || !(await git(repo!.root, 'check-ignore', '-q', '--', LOCAL_SETTINGS)).ok) {
-        const ex = await excludeFile(repo!);
-        if (ex === undefined) return refuse('the repository points at a network or device path for its git folder');
-        const exBefore = await read(ex);
-        if (!exBefore?.split(/\r?\n/).includes('/' + LOCAL_SETTINGS)) {
-          exclude = { label: `Keep ${LOCAL_SETTINGS} out of git (info/exclude, not committed)`, file: ex, before: exBefore, after: addLine(exBefore, '/' + LOCAL_SETTINGS) };
-        }
-      }
+      const k = await keepOutOfGit(repo!, LOCAL_SETTINGS, 'git tracks this file, so teammates without WhoPrompted would get the hook');
+      if ('why' in k) return refuse(k.why);
+      exclude = k.exclude;
     }
     if (scope === 'repo' && (await escapesRepo(repo!.root, file))) return refuse(symlinkWhy);
     const before = await read(file);

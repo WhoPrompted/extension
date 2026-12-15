@@ -107,7 +107,7 @@ const gitManual = (why: string, command: string) =>
 const ignoreManual = (root: string) =>
   `### Ignore and attribute lines\n\nAdd to \`${join(root, '.gitignore')}\`:\n\n${fence('', IGNORE)}\n\nAdd to \`${join(root, '.gitattributes')}\`:\n\n${fence('', ATTR)}`;
 
-// Windows: manual steps for what has no automatic setup there (Codex CLI, Copilot, the git step); Claude Code, opencode and pi write by themselves (ADR 0032).
+// Windows: manual steps for what has no automatic setup there (Codex CLI, the git step); Claude Code, Copilot, opencode and pi write by themselves (ADR 0032).
 // The hook path is the stable copy in ~/.whoprompted, so it survives extension updates.
 export function windowsPlan(node: string, hookPath: string, scope: Scope | undefined, repo: Repo | undefined): Plan {
   const hook = hookPath.replace(/\\/g, '/');
@@ -392,7 +392,7 @@ export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
   const plan: Plan = { changes: [], manual: [] };
   let winManual = '';
   if (win) {
-    // Windows: only an agent whose setup is automatic there (Claude Code, opencode, pi) is removed here; the rest stays manual.
+    // Windows: only an agent whose setup is automatic there (Claude Code, Copilot, opencode, pi) is removed here; the rest stays manual.
     winManual = [...supported().map((a) => a.setup!.removeManual()), '- in the pre-commit hook of each clone: the line that runs `hook.js share`'].filter(Boolean).join('\n');
   }
   try {

@@ -175,7 +175,7 @@ async function runOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo, only?
   if (!scopes.size && !sharing) return;
 
   if (isWindows) {
-    // Windows: what has no automatic setup there stays a manual step; Claude Code, opencode and pi are written (no shell, no git).
+    // Windows: what has no automatic setup there stays a manual step; Claude Code, Copilot, opencode and pi are written (no shell, no git).
     const plan = windowsPlan(node.path, join(HOOK_HOME, 'hook.js'), [...scopes].find(([a]) => !a.setup!.windows)?.[1], sharing ? repo : undefined);
     for (const [a, s] of scopes) {
       if (!a.setup!.windows) continue;
@@ -435,7 +435,7 @@ async function startup(ctx: vscode.ExtensionContext): Promise<void> {
   await syncHook(ctx.extension.extensionPath, ctx.extension.packageJSON.version).catch(() => {});
   await recordEditor(ctx.extension.extensionPath).catch(() => {}); // ADR 0011: lets the uninstall script find the last editor
   const node = await findNode();
-  if (node && !isWindows) await syncLauncher(node.path).catch(() => {}); // Copilot's launcher follows the current Node.js, only if a setup made it
+  if (node) await syncLauncher(node.path).catch(() => {}); // Copilot's launcher follows the current Node.js, only if a setup made it
   if (!node) {
     await g.update(K.nodeMissing, true);
     void nodeMessage(); // an error on every window load, never hidden (AC12, #96)
