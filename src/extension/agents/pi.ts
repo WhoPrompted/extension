@@ -1,10 +1,11 @@
 // pi's editor part (ADR 0017, 0028; #90): display name, detection, setup of one small loader file in pi's extensions folder, status and Remove.
 // The capture code is ~/.whoprompted/plugin.cjs (kept current by the extension); the loader never changes. Runs on Windows too (user scope): no shell, no git, no Node.
-// No vscode import (dist/uninstall.js uses it). pi keeps Copy session ID: no openCommand.
+// No vscode import (dist/uninstall.js uses it). Its session is resumed with `pi --session <id>` (ADR 0035).
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
-import { addLine, type Change, type EditorAgent, escapesRepo, fence, git, gitPath, HOOK_HOME, type Item, read, type Plan, type Repo, type Scope, type Status, symlinkWhy, win } from '../setup';
+import { basename, dirname, isAbsolute, join } from 'node:path';
+import { UUID } from './claude-code';
+import { addLine, type Change, type EditorAgent, escapesRepo, fence, git, gitPath, hasFile, HOOK_HOME, type Item, read, type Plan, type Repo, type Scope, type Status, symlinkWhy, win } from '../setup';
 
 export const LOADER_MARK = 'Written by WhoPrompted';
 // pi loads every .ts or .js file in its extensions folder with jiti and calls the default export with its API. A native require of the CJS bundle works under
@@ -24,6 +25,9 @@ export default function (pi) {
 const REPO_FILE = '.pi/extensions/whoprompted.js';
 // pi's config folder: $PI_CODING_AGENT_DIR, else ~/.pi/agent. (`--agent-dir` and a variable set only in pi's shell are not visible here.)
 export const agentDir = () => process.env.PI_CODING_AGENT_DIR || join(homedir(), '.pi', 'agent');
+// Where pi keeps sessions: $PI_CODING_AGENT_SESSION_DIR, else <agent dir>/sessions. An override that is not absolute is not used (it would resolve against the current folder).
+const abs = (v: string | undefined) => (v && isAbsolute(v) ? v : undefined);
+const sessionsDir = () => abs(process.env.PI_CODING_AGENT_SESSION_DIR) ?? join(abs(process.env.PI_CODING_AGENT_DIR) ?? join(homedir(), '.pi', 'agent'), 'sessions');
 export const piFiles = (repo?: Repo) => [join(agentDir(), 'extensions', 'whoprompted.js'), ...(repo ? [join(repo.root, REPO_FILE)] : [])];
 
 const RELOAD = 'run /reload in pi or restart it';
@@ -84,6 +88,14 @@ export const pi: EditorAgent = {
   slug: 'pi',
   cli: 'pi',
   dir: agentDir(),
+  resume: {
+    id: UUID,
+    lower: true,
+    args: (id) => ['--session', id], // not --session-id, which creates a missing session
+    pkg: '@earendil-works/pi-coding-agent',
+    where: sessionsDir,
+    exists: (id) => hasFile(sessionsDir(), 1, (n) => n.endsWith(`_${id}.jsonl`)), // <sessions>/<folder>/<time>_<id>.jsonl
+  },
   setup: {
     files: piFiles,
     hasHook: (text) => !!text?.includes(LOADER_MARK),

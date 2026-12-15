@@ -1,9 +1,10 @@
 // opencode's editor part (ADR 0017, 0028): display name, detection, setup of one small loader file in opencode's plugins folder, status and Remove.
 // The capture code is ~/.whoprompted/plugin.cjs (kept current by the extension); the loader never changes. Runs on Windows too: no shell, no git, no Node.
-// No vscode import (dist/uninstall.js uses it). opencode keeps Copy session ID: no openCommand.
+// No vscode import (dist/uninstall.js uses it). Its session is resumed with `opencode --session <id>`, after asking opencode itself whether it has it (ADR 0035).
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import { runTool } from '../node';
 import { addLine, type Change, type EditorAgent, escapesRepo, fence, git, gitPath, HOOK_HOME, type Item, read, type Plan, type Repo, type Scope, type Status, symlinkWhy, win } from '../setup';
 
 export const LOADER_MARK = 'Written by WhoPrompted';
@@ -86,6 +87,21 @@ export const opencode: EditorAgent = {
   slug: 'opencode',
   cli: 'opencode',
   dir: join('.config', 'opencode'),
+  resume: {
+    id: /^ses_[0-9A-Za-z]{1,64}$/, // case-sensitive: never lower-cased
+    args: (id) => ['--session', id], // opencode starts a new session with this ID if it has none
+    pkg: '@opencode/cli',
+    where: () => "opencode's own session store",
+    // opencode keeps sessions in one database, so it is asked (2.x only; checked on 2.5.1): exit 0 is found, `HTTP 404` is not found, anything else could not check.
+    // Run from the home folder, so no repository file is read; the output is only tested, never kept.
+    async exists(id, tool) {
+      if (!tool) return;
+      const v = await runTool(tool, ['--version'], homedir(), 5000);
+      if (v.code !== 0 || !(parseInt(/(\d+)\.\d+\.\d+/.exec(v.out)?.[1] ?? '', 10) >= 2)) return;
+      const r = await runTool(tool, ['api', 'GET', `/api/session/${id}`], homedir(), 15_000);
+      return r.code === 0 ? true : r.code === 1 && /\bHTTP 404\b/.test(r.out) ? false : undefined;
+    },
+  },
   setup: {
     files: opencodeFiles,
     hasHook: (text) => !!text?.includes(LOADER_MARK),

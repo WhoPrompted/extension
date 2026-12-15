@@ -1,11 +1,13 @@
 // Building blocks shared by install.ts and every agent's editor part (ADR 0017): plan types, file and git helpers, the hook line and status checks.
 // No vscode import: plain Node, so dist/uninstall.js can use it. Parts import from here, never from install.ts.
 import { execFile } from 'node:child_process';
-import { accessSync, constants, existsSync } from 'node:fs';
-import { lstat, readFile, realpath } from 'node:fs/promises';
+import { accessSync, constants, type Dirent, existsSync } from 'node:fs';
+import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
-import { MIN_NODE, versionOf } from './node';
+import { type Launch, local, MIN_NODE, outside, versionOf } from './node';
+
+export { local, outside }; // defined in node.ts (the launch code needs them); parts and install code keep importing them from here
 
 export const HOOK_HOME = join(homedir(), '.whoprompted');
 export const MARK = '.whoprompted/'; // an agent hook entry is ours if its command contains this
@@ -61,8 +63,6 @@ export async function escapesRepo(root: string, file: string): Promise<boolean> 
   }
   return outside(relative(await realpath(root), await realpath(file)));
 }
-// A relative() result that leaves its base. Not startsWith('..'): a folder named `..x` is still inside.
-export const outside = (rel: string) => rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel);
 // True if `file`, or a folder above it, is a symlink. Folders from the home folder down (or from the root, for a file outside home): the
 // system's own links above that (/var, /home) are not ours to judge. A failure to look counts as a symlink.
 export async function behindSymlink(file: string): Promise<boolean> {
@@ -87,9 +87,7 @@ export function hookLine(node: string, share: boolean, hook = '$HOME/.whoprompte
   return `[ -f "${hook}" ] && [ -x "${node}" ] && "${node}" "${hook}"${agent ? ' ' + agent : ''}${share ? ' share' : ''} || true`;
 }
 // The Node a hook command points to: the shell guard's `[ -x "..." ]`, or on Windows the exec form's `command` itself (an absolute .exe path, ADR 0032).
-// A UNC or device path (`\\host\share`, `//host`, `\\?\`) is never returned: a repository file could name one, and even a stat of it on
-// Windows opens an SMB connection that sends the user's NTLM credentials.
-export const local = (p: string | undefined) => (p && !/^[\\/]{2}/.test(p) ? p : undefined);
+// `local` (node.ts) never returns a UNC or device path from it.
 export const nodeIn = (command: string) =>
   local(/\[ -x "([^"]+)" \]/.exec(command)?.[1] ?? (win && isAbsolute(command) && /\.exe$/i.test(command) ? command : undefined));
 // True if that Node is no longer executable (#47).
@@ -124,6 +122,33 @@ export async function keepOutOfGit(repo: Repo, rel: string, trackedWhy: string):
   const before = await read(ex);
   if (before?.split(/\r?\n/).includes('/' + rel)) return {};
   return { exclude: { label: `Keep ${rel} out of git (info/exclude, not committed)`, file: ex, before, after: addLine(before, '/' + rel) } };
+}
+// Session existence checks (ADR 0035): names only, never a conversation, and only under an agent's own session folder. true: found; false: not
+// there (a missing folder counts); undefined: could not look (unreadable, or a Windows network or device path), and then nothing may open.
+export async function hasFile(base: string, depth: number, match: (name: string) => boolean): Promise<boolean | undefined> {
+  if (win && !local(base)) return undefined;
+  let incomplete = false;
+  const walk = async (dir: string, left: number): Promise<boolean> => {
+    let list: Dirent[];
+    try {
+      list = await readdir(dir, { withFileTypes: true });
+    } catch (e: any) {
+      if (e?.code !== 'ENOENT') incomplete = true;
+      return false;
+    }
+    if (list.some((d) => d.isFile() && match(d.name))) return true;
+    if (left > 0) for (const d of list) if (d.isDirectory() && (await walk(join(dir, d.name), left - 1))) return true; // links are not followed
+    return false;
+  };
+  return (await walk(base, depth)) || (incomplete ? undefined : false);
+}
+export async function fileThere(file: string): Promise<boolean | undefined> {
+  if (win && !local(file)) return undefined;
+  try {
+    return (await stat(file)).isFile();
+  } catch (e: any) {
+    return e?.code === 'ENOENT' || e?.code === 'ENOTDIR' ? false : undefined;
+  }
 }
 export const fence = (lang: string, body: string) => '```' + lang + '\n' + body + '\n```';
 
@@ -171,7 +196,15 @@ export interface EditorAgent {
   cli?: string; // detection (files and PATH only, no agent process): a command on PATH,
   dir?: string; // a config folder (relative to home unless absolute),
   ext?: string; // a VS Code extension id
-  openCommand?(session: string): string | undefined; // the hover's session action: the command that opens this session, else Copy session ID
+  // Open session (ADR 0035): the agent's own resume command. Without it the hover offers Copy session ID. `cli` is the program's name.
+  resume?: {
+    id: RegExp; // the session ID format; any other ID is not opened
+    lower?: true; // a UUID is lower-cased; opencode's IDs are case-sensitive and never are
+    args(id: string): string[]; // the agent's own arguments (the ID is already checked, and cannot start with "-")
+    pkg: string; // the npm package behind a Windows `.cmd` shim
+    where(): string; // where the agent keeps its sessions, for the message
+    exists(id: string, tool?: Launch): Promise<boolean | undefined>; // see hasFile; `tool` is the located program, for an agent that is asked
+  };
   setup?: {
     files(repo?: Repo): string[]; // the files its hook may be in
     hasHook(text: string | undefined): boolean;

@@ -1,15 +1,17 @@
 // GitHub Copilot's editor part (ADR 0017, 0029): display name, detection, setup of WhoPrompted's own hook file at three scopes (personal, local-only, committed), status and Remove.
 // Every entry calls the per-machine launcher (a script on macOS and Linux, a one-line Node path file on Windows, ADR 0033), so no committed file holds a path or name from the user's machine (ADR 0029).
-// No vscode import (dist/uninstall.js uses it). Copilot keeps Copy session ID: no openCommand.
+// No vscode import (dist/uninstall.js uses it). Its session is resumed with `copilot --resume=<id>` (ADR 0035).
 import { accessSync, constants, existsSync } from 'node:fs';
 import { chmod, rename, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { copilotHome } from '../../hooks/agents/copilot';
+import { UUID } from './claude-code';
 import {
   type Change,
   type EditorAgent,
   escapesRepo,
   fence,
+  fileThere,
   HOOK_HOME,
   isObj,
   type Item,
@@ -205,6 +207,15 @@ export const copilot: EditorAgent = {
   slug: 'copilot',
   cli: 'copilot',
   ext: 'github.copilot-chat',
+  resume: {
+    id: UUID,
+    lower: true,
+    args: (id) => [`--resume=${id}`],
+    pkg: '@github/copilot',
+    where: () => join(copilotHome(), 'session-state'),
+    // The folder alone is not enough: most hold no conversation. VS Code agent mode writes here too, but whether the CLI resumes it is unconfirmed (#127).
+    exists: (id) => fileThere(join(copilotHome(), 'session-state', id, 'events.jsonl')),
+  },
   setup: {
     files: copilotFiles,
     hasHook: (text) => !!text && text.includes(win ? 'copilot.node' : '.whoprompted/copilot.sh'), // Windows: an older committed file does not count (ADR 0033)

@@ -70,10 +70,10 @@ describe('1.1 editor parts', () => {
       assert.equal(hookLine('/n/node', false, undefined, 'codex'), '[ -f "$HOME/.whoprompted/hook.js" ] && [ -x "/n/node" ] && "/n/node" "$HOME/.whoprompted/hook.js" codex || true');
     });
 
-    test('only Claude Code has a session action; the others keep Copy session ID (#54 AC4, #88 AC3)', () => {
+    test('every agent has a session action (#97)', () => {
       const uuid = '3f9a1c2e-1111-4222-8333-444455556666';
-      assert.equal(agentFor('claude-code')!.openCommand?.(uuid), 'whoprompted.openSession');
-      for (const a of AGENTS.filter((x) => x.slug !== 'claude-code')) assert.equal(a.openCommand, undefined, a.slug);
+      assert.ok(agentFor('claude-code')!.resume?.id.test(uuid));
+      for (const a of AGENTS) assert.ok(a.resume, a.slug);
     });
 
     test('opencode and pi set up without a shell, git or Node, so they also run on Windows; Codex and Copilot do not (#89 AC2, #90)', () => {

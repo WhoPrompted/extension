@@ -1,5 +1,5 @@
 // Codex CLI's editor part (ADR 0017, 0027): display name, detection, setup into hooks.json only (never config.toml), status and Remove. On Windows the entry also holds `commandWindows` (ADR 0034).
-// No vscode import (dist/uninstall.js uses it). Codex keeps Copy session ID: no openCommand (#87).
+// No vscode import (dist/uninstall.js uses it). Its session is resumed with `codex resume <id>` (ADR 0035).
 import { existsSync } from 'node:fs';
 import { readFile, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -11,6 +11,7 @@ import {
   entryStatus,
   escapesRepo,
   fence,
+  hasFile,
   hookLine,
   HOOK_HOME,
   isObj,
@@ -28,7 +29,7 @@ import {
   symlinkWhy,
   win,
 } from '../setup';
-import { claudeHasHook, stripClaude } from './claude-code';
+import { claudeHasHook, stripClaude, UUID } from './claude-code';
 
 const REPO_FILE = '.codex/hooks.json';
 export const MIN_CODEX = [0, 124, 0]; // the first release whose notes call hooks stable and list them for apply_patch edits (0.124.0)
@@ -196,6 +197,15 @@ export const codex: EditorAgent = {
   cli: 'codex',
   get dir() {
     return codexDir(); // absolute: honours CODEX_HOME
+  },
+  resume: {
+    id: UUID,
+    lower: true,
+    args: (id) => ['resume', id],
+    pkg: '@openai/codex',
+    where: () => join(codexDir(), 'sessions'),
+    // <sessions>/<year>/<month>/<day>/rollout-<time>-<id>.jsonl, or .jsonl.zst once Codex compresses it
+    exists: (id) => hasFile(join(codexDir(), 'sessions'), 3, (n) => n.endsWith(`-${id}.jsonl`) || n.endsWith(`-${id}.jsonl.zst`)),
   },
   setup: {
     files: codexFiles,

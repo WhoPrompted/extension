@@ -1,5 +1,5 @@
-// Claude Code's editor part (ADR 0017): display name, detection, the hover's session action, setup, status and Remove. Windows runs the same setup (ADR 0032).
-// No vscode import (dist/uninstall.js uses it). Open session itself (the terminal) stays in session.ts (ADR 0010).
+// Claude Code's editor part (ADR 0017): display name, detection, how its session is resumed, setup, status and Remove. Windows runs the same setup (ADR 0032).
+// No vscode import (dist/uninstall.js uses it). Open session itself (the terminal) stays in session.ts (ADR 0010, 0035).
 import { readdirSync, readFileSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -11,6 +11,7 @@ import {
   entryStatus,
   escapesRepo,
   fence,
+  hasFile,
   HOOK_HOME,
   hookLine,
   isObj,
@@ -205,7 +206,14 @@ export const claudeCode: EditorAgent = {
   get dir() {
     return claudeDir(); // absolute: honours CLAUDE_CONFIG_DIR (#49)
   },
-  openCommand: (session) => (UUID.test(session) ? OPEN_COMMAND : undefined),
+  resume: {
+    id: UUID,
+    lower: true,
+    args: (id) => ['--resume', id],
+    pkg: '@anthropic-ai/claude-code',
+    where: () => join(claudeDir(), 'projects'),
+    exists: (id) => hasFile(join(claudeDir(), 'projects'), 1, (n) => n === `${id}.jsonl`),
+  },
   setup: {
     files: claudeFiles,
     hasHook: claudeHasHook,
