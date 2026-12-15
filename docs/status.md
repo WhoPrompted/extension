@@ -7,30 +7,30 @@
 - **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
-**v1.2** (milestone not yet scoped: the owner picks the scope after the website work). Merged into `dev` on 2026-12-14 and closed, `stage:review` until release: #70 (PR #126), #69 (PR #128), #96 (PR #129, ADR 0032). Open v1.2 issues: #95 was parked out of the milestone the same day (found by us, no user reports; community vote decides); the others are `stage:idea` or `stage:planned`: #123 (leftovers from the #115 and #119 reviews), #97 (Windows: Open session), #82, #83, #72, #59, #58, #56, #50, #26, #23, #17. #127 is the owner checklist for v1.2 (every hands-on task on the owner). Windows automatic setup (#96) is in v1.2 (owner, 2026-12-12). Claude runs `/plan`, `/build` and `/review`, the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016).
+**v1.2** (milestone not yet scoped: the owner picks the scope after the website work). Merged into `dev` on 2026-12-14 and closed, `stage:review` until release: #70 (PR #126), #69 (PR #128), #96 (PR #129, ADR 0032). Approved on 2026-12-15 (G2), built in this order: #131 (Copilot on Windows, ADR 0033; PR into `dev` open, `stage:building`), then #132 (Codex on Windows). Open v1.2 issues: #95 was parked out of the milestone the same day (found by us, no user reports; community vote decides); the others are `stage:idea` or `stage:planned`; the rest of the v1.2 scope is still not picked by the owner: #123 (leftovers from the #115 and #119 reviews), #97 (Windows: Open session), #82, #83, #72, #59, #58, #56, #50, #26, #23, #17. #127 is the owner checklist for v1.2 (every hands-on task on the owner). Windows automatic setup (#96) is in v1.2 (owner, 2026-12-12). Claude runs `/plan`, `/build` and `/review`, the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016).
 
 **1.1.0 is released** (2026-12-13, `minor`; PR #121 version and changelog into `dev`, PR #122 `dev` to `main` as a merge commit `53f288f`, GitHub release `v1.1.0`, `publish.yml` run 49128443342 green: package, Marketplace, Open VSX). The Marketplace shows 1.1.0 as the public version and its vspackage sha256 matches the CI artifact; Open VSX lists 1.1.0 as current. All 19 shipped issues are `stage:released` (#54, #88, #89, #90, #92, #113, #15, #18, #80, #115, #55, #57, #32, #33, #34, #107, #7, #53, #119); milestone v1.1 is closed. The owner hands-on verified the v1.1 manual checks on 2026-12-13; Copilot with Copilot Fusion (automatic model choice, see the #92 comment); opencode was run by the owner; pi and Codex CLI were not run by hand.
 
 **1.0.1 is released** (2026-12-11, `patch`; PR #76, GitHub release `v1.0.1`, `publish.yml` run 48817446312 green). Branch protection on `main` is on: `checks` and `hook-node18` required, no admin bypass (ADR 0014). 1.0.0: 2026-12-10, `major`. #9 (website, separate repo) is built and closed; its deploy (release day) starts 2026-12-14 (hover screenshot and both store listings must exist).
 
 ## Queue (ordered)
-Nothing is queued. No v1.2 issue is `stage:approved`.
+1. #131 GitHub Copilot on Windows: automatic setup and hook management (in build, v1.2; value 4, size M). The git-free tracked/exclude check now lives in `src/extension/setup.ts` as `keepOutOfGit(repo, relativeFile, trackedWhy)`, used by Claude Code and Copilot.
+2. #132 Codex CLI on Windows: automatic setup and hook management (`stage:approved`, `blocked`, v1.2; value 3, size M). Reuses that check, so it waits on #131.
 
 Not queued: v1.2: #123, #97, #82, #83, #72, #59, #58, #56, #50, #26, #23, #17. v2: #30, #39, #40. Parked: #31. No milestone: #84, #87, #98, #95 (parked for votes).
 
-WIP: 0 of 2 in `stage:building`.
+WIP: 1 of 2 in `stage:building` (#131). #132 is built after #131 because of the shared check.
 
 ## Blocked
-- Nothing is blocked. `/release` for 1.2 waits for #127 (the owner's Windows checks, run on the built 1.2; they never block a PR merge) and for the harden pass (tests that still expect pre-#96 behaviour, for example `test/install.test.ts`).
+- #132 is `blocked` on #131 (needs the shared git-free check in `setup.ts`, now in the #131 PR; unblock when #131 is `stage:review` or merged; if #131 slips, the #132 PR makes the same move). #92, #96 and #88 are done. `/release` for 1.2 waits for #127 (the owner's Windows checks, run on the built 1.2; they never block a PR merge) and for the harden pass (tests that still expect pre-#96 behaviour, for example `test/install.test.ts`).
 - Open VSX and the Marketplace list 1.1.0 (verified 2026-12-13).
 
 ## Handoff
-1.1.0 is out; this branch only resets the phase, the WIP limit and this file. Pending, by the owner:
-1. A clean install from the Marketplace and one look at the live store page (title, icon, banner, links, tags).
-2. Website (#9, separate repo) starts 2026-12-14: hover screenshot, Cloudflare token and the website repo secrets, then deploy.
-3. v1.2 has started: #70, #69 and #96 are merged into `dev` (CI green at `756c9ae`). #95 is parked without a milestone (community vote); pick the rest of the v1.2 scope so Claude can `/plan` it.
-3a. [#127](https://github.com/WhoPrompted/extension/issues/127) is the owner checklist for v1.2 (assigned to the owner; close it when every item is ticked, before `/release`). Items: the Windows check for #96 (AC11: AC2 to AC9 and AC12 on a real Windows machine) and where Claude Code is installed on Windows, both on the built 1.2.
-4. Optional: verify `main` protection with a failing test PR into `main` (close it unmerged).
+1.1.0 is out. Owner reported on 2026-12-15: the website (#9, separate repo) is done and live, and a clean install of 1.1.0 from the Marketplace works. Pending, by the owner:
+1. One look at the live store page (title, icon, banner, links, tags); not reported as done.
+2. v1.2 has started: #70, #69 and #96 are merged into `dev` (CI green at `756c9ae`); #131 and #132 are approved (2026-12-15), build #131 then #132 (`/build 131`). #95 is parked without a milestone (community vote); pick the rest of the v1.2 scope so Claude can `/plan` it.
+2a. [#127](https://github.com/WhoPrompted/extension/issues/127) is the owner checklist for v1.2 (assigned to the owner; close it when every item is ticked, before `/release`). Items: the Windows check for #96 (AC11: AC2 to AC9 and AC12 on a real Windows machine), where Claude Code is installed on Windows, and the Windows checks for #131 (Copilot) and #132 (Codex), all on the built 1.2. The #127 checks run once all 1.2 issues are resolved. #131 was written from documents only: its assumptions A1 to A3 (how Copilot and Windows PowerShell 5.1 treat the `powershell` command and an older `bash`-only entry) are unconfirmed until that check, and no Windows machine was used. The harden pass has existing tests to update (the Windows branch of Copilot setup, `syncLauncher`'s Windows skip, `copilot.sh`-only uninstall list, Claude Code's moved tracked/exclude helpers).
+3. Optional: verify `main` protection with a failing test PR into `main` (close it unmerged).
 
 Manual checks with no automated test (ADR 0012), once against the published build:
 - #3: a new edit shows within about 1 s in a repo whose `.git/whoprompted` did not exist yet, and in a worktree.
