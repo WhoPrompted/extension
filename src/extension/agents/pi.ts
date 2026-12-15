@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { UUID } from './claude-code';
-import { addLine, type Change, type EditorAgent, escapesRepo, fence, git, gitPath, hasFile, HOOK_HOME, type Item, read, type Plan, type Repo, type Scope, type Status, symlinkWhy, utf8Only, win } from '../setup';
+import { addLine, type Change, type EditorAgent, escapesRepo, fence, git, gitPath, hasFile, HOOK_HOME, type Item, read, readHook, type Plan, type Repo, type Scope, type Status, symlinkWhy, utf8Only, win } from '../setup';
 
 export const LOADER_MARK = 'Written by WhoPrompted';
 // pi loads every .ts or .js file in its extensions folder with jiti and calls the default export with its API. A native require of the CJS bundle works under
@@ -70,7 +70,7 @@ async function status(repo: Repo | undefined): Promise<Status[]> {
   const out: Status[] = [];
   const files: [Item, string, string][] = [['pi-user', 'pi: all projects', piFiles()[0]], ...(repo ? [['pi-repo', 'pi: this repository', piFiles(repo)[1]] as [Item, string, string]] : [])];
   for (const [id, label, file] of files) {
-    const ours = !!(await read(file).catch(() => undefined))?.includes(LOADER_MARK);
+    const ours = !!(await readHook(file, id.endsWith('-user') ? undefined : repo?.root).catch(() => undefined))?.includes(LOADER_MARK);
     if (!ours && !(id === 'pi-user' && existsSync(dirname(dirname(file))))) continue;
     const bundle = join(HOOK_HOME, 'plugin.cjs');
     out.push(

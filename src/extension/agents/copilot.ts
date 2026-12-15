@@ -18,6 +18,7 @@ import {
   keepOutOfGit,
   local,
   read,
+  readHook,
   type Plan,
   type Repo,
   safeNode,
@@ -159,7 +160,7 @@ async function status(repo: Repo | undefined): Promise<Status[]> {
     let there = false;
     let noWin = false; // Windows: an entry without our exact `powershell` line runs nothing there (an older committed file)
     try {
-      const list = JSON.parse((await read(file)) ?? '').hooks?.postToolUse;
+      const list = JSON.parse((await readHook(file, id.endsWith('-user') ? undefined : repo?.root)) ?? '').hooks?.postToolUse;
       there = ours(list);
       noWin = win && there && !list.filter(hasOurs).every(current);
     } catch {}

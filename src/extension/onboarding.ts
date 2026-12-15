@@ -19,7 +19,6 @@ import {
   planSharing,
   type Plan,
   readIndex,
-  readText,
   recordEditor,
   type Repo,
   repoInfo,
@@ -31,7 +30,7 @@ import {
   outside,
 } from './install';
 import { AGENTS, supported } from './agents';
-import type { EditorAgent } from './setup';
+import { type EditorAgent, readHook } from './setup';
 import { find, findNode, MIN_NODE, type NodeInfo } from './node';
 import { claim, hasOfferedFolder } from './offered';
 
@@ -214,6 +213,13 @@ async function offerOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo): Pr
   if (a === 'Set up') await runOnboarding(ctx, node);
 }
 
+// The user's own files first, then the repository's, which are read only through `readHook`'s symlink check.
+async function hasHookIn(a: EditorAgent, repo?: Repo): Promise<boolean> {
+  const own = a.setup!.files().length;
+  for (const [i, f] of a.setup!.files(repo).entries()) if (a.setup!.hasHook(await readHook(f, i < own ? undefined : repo?.root).catch(() => undefined))) return true;
+  return false;
+}
+
 // #18, ADR 0030: one notice for supported agents that are installed, not set up, and never offered to this user. Claimed before it shows, so closing it counts.
 async function offerNewAgents(ctx: vscode.ExtensionContext, node: NodeInfo, v1Offered: boolean): Promise<void> {
   if (v1Offered && !hasOfferedFolder()) await claim('claude-code'); // v1.0 offered Claude Code only
@@ -221,8 +227,7 @@ async function offerNewAgents(ctx: vscode.ExtensionContext, node: NodeInfo, v1Of
   const fresh: EditorAgent[] = [];
   for (const a of detect()) {
     if (!a.setup || !a.slug) continue;
-    let set = false;
-    for (const f of a.setup.files(repo)) if (a.setup.hasHook(await readText(f).catch(() => undefined))) set = true;
+    const set = await hasHookIn(a, repo);
     const got = await claim(a.slug); // an agent already set up is claimed silently, so a later Remove stays quiet
     if (got && !set) fresh.push(a);
   }
@@ -425,7 +430,7 @@ async function manageHooks(ctx: vscode.ExtensionContext): Promise<void> {
 }
 
 async function hooksInstalled(repo?: Repo): Promise<boolean> {
-  for (const a of supported()) for (const f of a.setup!.files(repo)) if (a.setup!.hasHook(await readText(f).catch(() => undefined))) return true;
+  for (const a of supported()) if (await hasHookIn(a, repo)) return true;
   return false;
 }
 

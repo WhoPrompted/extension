@@ -502,5 +502,4 @@ export async function status(repo?: Repo, mayRun: MayRun = () => false): Promise
   return out;
 }
 
-export const readText = read;
 export const isWindows = win;

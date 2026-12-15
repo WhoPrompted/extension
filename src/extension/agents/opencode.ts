@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { runTool } from '../node';
-import { addLine, type Change, type EditorAgent, escapesRepo, fence, git, gitPath, HOOK_HOME, type Item, read, type Plan, type Repo, type Scope, type Status, symlinkWhy, utf8Only, win } from '../setup';
+import { addLine, type Change, type EditorAgent, escapesRepo, fence, git, gitPath, HOOK_HOME, type Item, read, readHook, type Plan, type Repo, type Scope, type Status, symlinkWhy, utf8Only, win } from '../setup';
 
 export const LOADER_MARK = 'Written by WhoPrompted';
 // Imports the bundle if it is there and returns its plugin; any failure leaves opencode with no WhoPrompted plugin and nothing else changed.
@@ -69,7 +69,7 @@ async function status(repo: Repo | undefined): Promise<Status[]> {
     ...(repo ? [['opencode-repo', 'opencode: this repository', opencodeFiles(repo)[1]] as [Item, string, string]] : []),
   ];
   for (const [id, label, file] of files) {
-    const ours = !!(await read(file).catch(() => undefined))?.includes(LOADER_MARK);
+    const ours = !!(await readHook(file, id.endsWith('-user') ? undefined : repo?.root).catch(() => undefined))?.includes(LOADER_MARK);
     if (!ours && !(id === 'opencode-user' && existsSync(dirname(dirname(file))))) continue;
     const bundle = join(HOOK_HOME, 'plugin.cjs');
     out.push(

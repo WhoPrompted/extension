@@ -7,6 +7,7 @@ import { agentOf, hookAgent } from '../hooks/agents';
 import { findRepo } from '../hooks/repo';
 import { META_KEY, PACK_DIR, type Pending } from '../hooks/spool';
 import { keepTranscripts } from '../hooks/transcript';
+import { linkedOnWindows, win } from './setup';
 
 // One range of one record. Everything from a pack is untrusted: strings are capped, types checked.
 export interface Entry {
@@ -194,27 +195,26 @@ export class Repo implements vscode.Disposable {
     private onChange: () => void,
   ) {
     // Local record folders: realpath, as capture does, so symlinked git dirs name the same folder.
-    void realpath(gitDir)
-      .catch(() => gitDir)
-      .then((real) => {
-        if (this.disposed) return;
-        const spool = join(real, 'whoprompted');
-        this.spool = spool;
-        const watch = (dir: string, glob: string, kind: 'packs' | 'spool') => {
-          const w = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(dir), glob));
-          const fired = () => {
-            this.dirty[kind] = true;
-            this.schedule();
-          };
-          w.onDidCreate(fired);
-          w.onDidChange(fired);
-          w.onDidDelete(fired);
-          this.watchers.push(w);
+    const packDir = join(root, PACK_DIR);
+    void Promise.all([realpath(gitDir).catch(() => gitDir), linkedOnWindows(root, packDir)]).then(([real, linked]) => {
+      if (this.disposed) return;
+      const spool = join(real, 'whoprompted');
+      this.spool = spool;
+      const watch = (dir: string, glob: string, kind: 'packs' | 'spool') => {
+        const w = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(dir), glob));
+        const fired = () => {
+          this.dirty[kind] = true;
+          this.schedule();
         };
-        watch(join(root, PACK_DIR), '*.jsonl', 'packs');
-        watch(spool, '**/*.json', 'spool'); // pending/, inflight/<pack>/ and person/; the folder may not exist yet
-        this.schedule(0);
-      });
+        w.onDidCreate(fired);
+        w.onDidChange(fired);
+        w.onDidDelete(fired);
+        this.watchers.push(w);
+      };
+      if (!linked) watch(packDir, '*.jsonl', 'packs');
+      watch(spool, '**/*.json', 'spool'); // pending/, inflight/<pack>/ and person/; the folder may not exist yet
+      this.schedule(0);
+    });
   }
 
   private schedule(ms = 200) {
@@ -247,8 +247,11 @@ export class Repo implements vscode.Disposable {
 
     if (packs) {
       const dir = join(this.root, PACK_DIR);
-      const files = (await names(dir))
-        .filter((n) => n.endsWith('.jsonl'))
+      // Windows: neither a linked folder nor a linked pack is opened (see linkedOnWindows).
+      const found = (await linkedOnWindows(this.root, dir)) ? [] : await readdir(dir, { withFileTypes: true }).catch(() => []);
+      const files = found
+        .filter((d) => d.name.endsWith('.jsonl') && !(win && d.isSymbolicLink()))
+        .map((d) => d.name)
         .sort()
         .map((n) => join(dir, n));
       const next = await refresh(this.packs, files, fromPack, MAX_PACK_BYTES, pause);

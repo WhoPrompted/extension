@@ -22,6 +22,7 @@ import {
   nodeGone,
   type Plan,
   read,
+  readHook,
   type Repo,
   safeNode,
   type Scope,
@@ -183,7 +184,7 @@ async function status(repo: Repo | undefined, mayRun: MayRun): Promise<Status[]>
   for (const [id, label, file, form] of files) {
     let ours: any;
     try {
-      const list = JSON.parse((await read(file)) ?? '').hooks?.PostToolUse;
+      const list = JSON.parse((await readHook(file, id.endsWith('-user') ? undefined : repo?.root)) ?? '').hooks?.PostToolUse;
       ours = Array.isArray(list) ? list.flatMap((e: any) => (Array.isArray(e?.hooks) ? e.hooks : [])).find((h: any) => typeof h?.command === 'string' && h.command.includes(MARK)) : undefined;
     } catch {}
     const command: string | undefined = ours?.command;

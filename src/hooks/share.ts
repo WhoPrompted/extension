@@ -39,6 +39,8 @@ export function share(): void {
   const top = git(['rev-parse', '--show-toplevel', '--absolute-git-dir']);
   if (top.status !== 0) return;
   const [root, gitDir] = top.stdout.trim().split('\n');
+  // A committed `.agent-trace` link could lead outside the repository, on Windows to a network share. Git refuses a path behind a link, so nothing could be shared: keep every record.
+  if (lstatSync(join(root, PACK_DIR), { throwIfNoEntry: false })?.isSymbolicLink()) return;
   const spool = join(realpathSync(gitDir), 'whoprompted');
   const pending = join(spool, 'pending');
   const inflight = join(spool, 'inflight');

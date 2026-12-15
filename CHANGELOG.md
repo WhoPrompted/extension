@@ -8,6 +8,9 @@ The release PR updates this file (see the `release-procedure` skill).
 ### Added
 - **Open session** for every agent: Claude Code, Codex CLI, GitHub Copilot, opencode and pi, on macOS, Linux and Windows. One click resumes the session in a new terminal with the agent's own command, after checking that the agent has it on your machine; nothing opens, and no new session starts, if it does not. Claude Code's terminal is no longer restored after a reload or restart (#97, #87).
 
+### Security
+- Windows: WhoPrompted no longer opens agent hook files or `.agent-trace/` records that a repository commits as symbolic links. A link to a network share could make Windows send your sign-in credentials to that server (GHSA-xxh6-4mq2-r2ph).
+
 ### Fixed
 - Files that are not UTF-8 (Latin-1, UTF-16) are no longer damaged. Setup and Remove leave such a `.gitignore`, `.gitattributes`, `info/exclude`, `pre-commit` or agent settings file unchanged and show a manual step with the reason; Restore writes the backup back byte for byte, and "already matches" now means identical bytes (#58).
 - Sharing works in a sparse checkout that leaves out `.agent-trace/`. Before, every commit there failed to share, silently, and the records piled up on your machine. They go out with your next commit of their file. Teammates' records show only if you include the folder (see the README's known limits) (#50).

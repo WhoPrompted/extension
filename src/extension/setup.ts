@@ -95,6 +95,11 @@ export async function behindSymlink(file: string): Promise<boolean> {
   }
   return false;
 }
+// Windows: opening a repository path that is, or is behind, a committed symlink to \\host\share sends the user's NTLM credentials there, so it is checked
+// before any read. A failure to look counts as linked. Elsewhere there is no such leak, and a linked file is read as before.
+export const linkedOnWindows = async (root: string, file: string) => win && (await escapesRepo(root, file).catch(() => true));
+// How start-up and status read a hook file. `root`: the repository, for a file inside it; none for the user's own files, which may be links.
+export const readHook = async (file: string, root?: string) => (root && (await linkedOnWindows(root, file)) ? undefined : read(file));
 export const symlinkWhy = 'it, or a folder above it, is a symlink or leads outside the repository';
 export const safeNode = (p: string) => !/["$`\\\n]/.test(p); // the path goes inside double quotes in a shell line
 
