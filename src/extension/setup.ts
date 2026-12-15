@@ -23,6 +23,9 @@ export interface Change {
   noLinks?: boolean; // checked again before writing that neither the file nor a folder above it is a symlink (restore)
   root?: string; // a file inside a repository: checked again before writing that it is not, or behind, a symlink
   run?: () => Promise<void>; // custom write (git config); the default writes `after` to `file`
+  beforeBytes?: Buffer; // the file's exact bytes at planning, when `before` is only a lossy reading (not UTF-8); applyChanges compares bytes, `before` is for the preview
+  afterBytes?: Buffer; // written instead of `after` (restore: the backup, byte for byte)
+  needs?: Change; // a repository-only hook names its `info/exclude` change: it is not written if that one was not
 }
 export interface Plan {
   changes: Change[];
@@ -39,6 +42,20 @@ export const read = (f: string) =>
     if (e?.code === 'ENOENT') return undefined;
     throw e;
   });
+export const readBytes = (f: string) =>
+  readFile(f).catch((e) => {
+    if (e?.code === 'ENOENT') return undefined;
+    throw e;
+  });
+// NUL catches UTF-16 without a byte order mark; the round trip catches Latin-1 and other invalid UTF-8. A UTF-8 byte order mark survives both.
+export const notUtf8 = (b: Buffer) => b.includes(0) || !Buffer.from(b.toString('utf8'), 'utf8').equals(b);
+// Thrown by `utf8Only` and by Remove: a file we must not rewrite, because we cannot read it without damaging it.
+export class NotUtf8 extends Error {}
+// Call before an edit: setup and Remove never write a file that is not UTF-8 text (`read` stays lenient, for status and detection).
+export async function utf8Only(file: string): Promise<void> {
+  const b = await readBytes(file);
+  if (b && notUtf8(b)) throw new NotUtf8(`${file} is not UTF-8 text; save it as UTF-8 and set up again`);
+}
 export const isObj = (v: unknown): v is Record<string, any> => typeof v === 'object' && v !== null && !Array.isArray(v);
 export const addLine = (text: string | undefined, line: string) => (text ?? '') + (text && !text.endsWith('\n') ? '\n' : '') + line + '\n';
 export async function git(cwd: string, ...args: string[]): Promise<{ ok: boolean; out: string }> {
@@ -121,6 +138,7 @@ export async function keepOutOfGit(repo: Repo, rel: string, trackedWhy: string):
   if (ex === undefined) return network;
   const before = await read(ex);
   if (before?.split(/\r?\n/).includes('/' + rel)) return {};
+  await utf8Only(ex);
   return { exclude: { label: `Keep ${rel} out of git (info/exclude, not committed)`, file: ex, before, after: addLine(before, '/' + rel) } };
 }
 // Session existence checks (ADR 0035): names only, never a conversation, and only under an agent's own session folder. true: found; false: not

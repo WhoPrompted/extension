@@ -23,13 +23,17 @@ import {
   local,
   type MayRun,
   nodeGone,
+  notUtf8,
+  NotUtf8,
   type Plan,
   read,
+  readBytes,
   type Repo,
   safeNode,
   type Scope,
   type Status,
   symlinkWhy,
+  utf8Only,
   MARK,
   win,
 } from './setup';
@@ -133,7 +137,15 @@ export async function planSharing(node: string, repo: Repo): Promise<Plan> {
         continue;
       }
       const before = await read(file);
-      if (!hasLine(before, text)) plan.changes.push({ label: `${name}: add ${text}`, file, before, after: addLine(before, text), commit: true, root: repo.root });
+      if (hasLine(before, text)) continue;
+      try {
+        await utf8Only(file);
+      } catch (e: any) {
+        if (!(e instanceof NotUtf8)) throw e;
+        plan.manual.push(`### ${name}\n\nNot changed automatically (${e.message}).\n\nAdd to \`${file}\` yourself:\n\n${fence('', text)}`);
+        continue;
+      }
+      plan.changes.push({ label: `${name}: add ${text}`, file, before, after: addLine(before, text), commit: true, root: repo.root });
     }
     if (!safeNode(node)) {
       plan.manual.push(gitManual('the Node.js path has characters a shell line cannot hold safely', line));
@@ -153,13 +165,15 @@ export async function planSharing(node: string, repo: Repo): Promise<Plan> {
     if (inCfg.ok || (b < 0 && v && (+v[1] > 2 || (+v[1] === 2 && +v[2] >= 54)))) {
       // Config hook: runs next to husky, lefthook, pre-commit and core.hooksPath without touching them.
       const cfg = await gitPath(repo.root, 'config');
-      const before = (await read(cfg)) ?? '';
+      const raw = await readBytes(cfg); // git writes this file, so its encoding does not matter; only the bytes are compared at Apply
+      const before = raw?.toString() ?? '';
       const quoted = '"' + line.replace(/[\\"]/g, '\\$&') + '"';
       const section = `[hook "whoprompted"]\n\tcommand = ${quoted}\n\tevent = pre-commit`;
       plan.changes.push({
         label: `Git config: run the share step at commit (this clone only)${inCfg.ok ? ', with the current Node.js' : ''}`,
         file: cfg,
         before,
+        beforeBytes: raw,
         // `git config` below replaces the value; this text is the preview, and the new command is the only line that differs.
         after: inCfg.ok ? replaceCommand(before, quoted) : addLine(before, section),
         run: async () => {
@@ -172,8 +186,14 @@ export async function planSharing(node: string, repo: Repo): Promise<Plan> {
         },
       });
     } else if (b >= 0) {
-      lines.splice(b, e - b + 1, BEGIN, line, END);
-      plan.changes.push({ label: 'Git pre-commit hook (this clone only), with the current Node.js', file: script, before: existing, after: lines.join('\n') });
+      try {
+        await utf8Only(script);
+        lines.splice(b, e - b + 1, BEGIN, line, END);
+        plan.changes.push({ label: 'Git pre-commit hook (this clone only), with the current Node.js', file: script, before: existing, after: lines.join('\n') });
+      } catch (err: any) {
+        if (!(err instanceof NotUtf8)) throw err;
+        plan.manual.push(gitManual(err.message, line));
+      }
     } else if (!(await git(repo.root, 'config', '--get', 'core.hooksPath')).ok && existing === undefined) {
       plan.changes.push({ label: 'Git pre-commit hook (this clone only)', file: script, before: undefined, after: `#!/bin/sh\n${BEGIN}\n${line}\n${END}\n`, mode: 0o755 });
     } else {
@@ -188,7 +208,7 @@ export async function planSharing(node: string, repo: Repo): Promise<Plan> {
 // ---- writing ----
 
 // Temp file in the same folder, then rename: a reader never sees a half-written file. Follows a symlink (dotfile managers).
-async function writeAtomic(file: string, data: string, mode = 0o644): Promise<void> {
+async function writeAtomic(file: string, data: string | Buffer, mode = 0o644): Promise<void> {
   const target = await realpath(file).catch(() => file);
   await mkdir(dirname(target), { recursive: true });
   const m = await stat(target).then(
@@ -239,11 +259,14 @@ export async function applyChanges(changes: Change[]): Promise<Applied> {
     try {
       if (c.root && (await escapesRepo(c.root, c.file))) throw new Error(symlinkWhy);
       if (c.noLinks && (await behindSymlink(c.file))) throw new Error('it, or a folder above it, is a symlink');
-      const now = await read(c.file);
-      if (now !== c.before) throw new Error('it changed since the preview, nothing was written');
+      if (c.needs && !out.done.includes(c.needs)) throw new Error('the line that keeps it out of git was not written, so this was not either');
+      // Bytes, not text: different bytes can read as the same text (Latin-1, a byte order mark, UTF-16), and none of them may be rewritten unseen.
+      const now = await readBytes(c.file);
+      const want = c.beforeBytes ?? (c.before === undefined ? undefined : Buffer.from(c.before));
+      if (now === undefined ? want !== undefined : !want?.equals(now)) throw new Error('it changed since the preview, nothing was written');
       const copy = await backup(c.file, now !== undefined);
       if (copy) out.backups.push(copy);
-      await (c.run ? c.run() : writeAtomic(c.file, c.after, c.mode));
+      await (c.run ? c.run() : writeAtomic(c.file, c.afterBytes ?? c.after, c.mode));
       out.done.push(c);
     } catch (e: any) {
       out.failed.push({ change: c, error: e?.message ?? String(e) });
@@ -311,13 +334,20 @@ function dropSection(text: string): string | undefined {
 
 // What Remove would change in one file, or undefined if our part is not in it. Shared by the Manage view and the uninstall script.
 export async function removeChange(file: string, kind: Kind, root?: string): Promise<Change | undefined> {
-  const before = await read(file);
-  if (before === undefined) return;
+  const raw = await readBytes(file);
+  if (raw === undefined) return;
+  const before = raw.toString();
+  // A file we cannot read without damage is never rewritten. Git config is exempt: git itself edits it. If our part may be in it, say so rather than "nothing to remove".
+  if (kind !== 'gitconfig' && notUtf8(raw)) {
+    if (/whoprompted/i.test(before.replace(/\0/g, ''))) throw new NotUtf8(`${file} is not UTF-8 text and may hold WhoPrompted's part, so it was left unchanged; remove it by hand, or save it as UTF-8 and use Remove again`);
+    return;
+  }
   const part = supported().find((a) => a.setup!.kind === kind)?.setup; // the agent whose file format this is
   const after = (part ? part.strip : kind === 'script' ? stripBlock : dropSection)(before);
   if (after === undefined || after === before) return;
   const change: Change = { label: `Remove WhoPrompted from ${file}`, file, before, after, root };
   if (kind === 'gitconfig') {
+    change.beforeBytes = raw;
     // git owns this file format: let it remove the section. Home as cwd: no repository is involved with --file.
     change.run = () =>
       new Promise((resolve, reject) =>
@@ -347,7 +377,7 @@ export async function planRemoveRecorded(): Promise<{ changes: Change[]; skipped
         const c = await removeChange(file, kind);
         if (c) out.changes.push(c);
       } catch (e: any) {
-        out.skipped.push({ file, why: `could not be read: ${e?.message ?? e}` });
+        out.skipped.push({ file, why: e instanceof NotUtf8 ? 'not UTF-8 text, and it may hold WhoPrompted\'s part; remove it by hand' : `could not be read: ${e?.message ?? e}` });
       }
     }),
   );
@@ -395,6 +425,15 @@ export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
     // Windows: only an agent whose setup is automatic there (Claude Code, Copilot, opencode, pi) is removed here; the rest stays manual.
     winManual = [...supported().map((a) => a.setup!.removeManual()), '- in the pre-commit hook of each clone: the line that runs `hook.js share`'].filter(Boolean).join('\n');
   }
+  // One file that is not UTF-8 gets its manual step; every other removal still goes ahead.
+  const tryRemove = async (file: string, kind: Kind, root?: string) => {
+    try {
+      return await removeChange(file, kind, root);
+    } catch (e: any) {
+      if (!(e instanceof NotUtf8)) throw e;
+      plan.manual.push(`### ${file}\n\nNot changed automatically (${e.message}).`);
+    }
+  };
   try {
     for (const item of items) {
       const t = supported()
@@ -404,7 +443,7 @@ export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
       if (t) {
         if (t.root && (await escapesRepo(t.root, t.file))) plan.manual.push(`### ${t.file}\n\nNot changed automatically (${symlinkWhy}). Remove the WhoPrompted hook entry by hand.`);
         else {
-          const c = await removeChange(t.file, t.kind, t.root);
+          const c = await tryRemove(t.file, t.kind, t.root);
           if (c) plan.changes.push(t.commit ? { ...c, commit: true } : c); // a committed file: the preview says the user will commit this
         }
       } else if (item === 'git' && repo && !win) {
@@ -412,7 +451,7 @@ export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
           [await gitPath(repo.root, 'config'), 'gitconfig'],
           [join(await gitPath(repo.root, 'hooks'), 'pre-commit'), 'script'],
         ] as const) {
-          const c = await removeChange(file, kind);
+          const c = await tryRemove(file, kind);
           if (c) plan.changes.push(c);
         }
       }
@@ -435,12 +474,15 @@ export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
 export async function planRestore(e: BackupEntry): Promise<Change | undefined> {
   if (await behindSymlink(e.original))
     throw new Error(`${e.original}: it, or a folder above it, is a symlink, so it is not restored automatically. Copy it back by hand${e.backup ? ` from ${e.backup}` : ''}.`);
-  const before = await read(e.original);
-  const label = `Restore ${e.original} from ${e.time}`;
-  if (!e.backup) return before === undefined ? undefined : { label, file: e.original, before, after: '', noLinks: true, run: () => rm(e.original) };
-  const after = await readFile(e.backup, 'utf8');
-  if (after === before) return;
-  return { label, file: e.original, before, after, noLinks: true, mode: basename(e.original) === 'pre-commit' ? 0o755 : 0o600 };
+  const beforeBytes = await readBytes(e.original);
+  const afterBytes = e.backup ? await readFile(e.backup) : undefined;
+  // The diff is text, so a file that is not UTF-8 may not show correctly; what is written is the backup's bytes.
+  const warn = (beforeBytes && notUtf8(beforeBytes)) || (afterBytes && notUtf8(afterBytes)) ? ' (not UTF-8: the diff may not show it correctly; the exact backup is written)' : '';
+  const label = `Restore ${e.original} from ${e.time}${warn}`;
+  const before = beforeBytes?.toString();
+  if (!afterBytes) return before === undefined ? undefined : { label, file: e.original, before, beforeBytes, after: '', noLinks: true, run: () => rm(e.original) };
+  if (beforeBytes?.equals(afterBytes)) return;
+  return { label, file: e.original, before, beforeBytes, after: afterBytes.toString(), afterBytes, noLinks: true, mode: basename(e.original) === 'pre-commit' ? 0o755 : 0o600 };
 }
 
 // `mayRun`: whether a Node path read from a hook command may be executed to check its version. The default runs nothing.

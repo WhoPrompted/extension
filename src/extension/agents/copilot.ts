@@ -24,6 +24,7 @@ import {
   type Scope,
   type Status,
   symlinkWhy,
+  utf8Only,
   win,
 } from '../setup';
 
@@ -72,6 +73,7 @@ async function planCopilot(node: string, scope: Scope, repo?: Repo): Promise<Pla
     if (!nodeOk(node)) return refuse(win ? 'the Node.js path is a network or device path' : 'the Node.js path has characters a shell line cannot hold safely');
     // Before the first read: a committed symlink to a network path must not be opened (AC10).
     if (scope !== 'user' && (await escapesRepo(repo!.root, file))) return refuse(symlinkWhy);
+    await utf8Only(file); // a file that is not UTF-8 text is never rewritten: the catch below gives the manual step
     const before = await read(file);
     let data: any = { version: 1 };
     let indent: string | number = 2;
@@ -79,7 +81,7 @@ async function planCopilot(node: string, scope: Scope, repo?: Repo): Promise<Pla
       try {
         data = JSON.parse(before);
       } catch {
-        return refuse('the file is not plain JSON (comments or a syntax error)');
+        return refuse('the file is not plain JSON (comments, a syntax error or a byte order mark)');
       }
       if (!isObj(data)) return refuse('the file is not a JSON object');
       indent = /^[ \t]+(?=")/m.exec(before)?.[0] ?? 2;
@@ -108,6 +110,7 @@ async function planCopilot(node: string, scope: Scope, repo?: Repo): Promise<Pla
       mode: 0o644,
       commit: scope === 'commit' ? true : undefined,
       root: scope === 'user' ? undefined : repo!.root,
+      needs: exclude,
     });
     if (scope === 'commit')
       plan.manual.push(
