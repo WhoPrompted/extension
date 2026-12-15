@@ -44,15 +44,20 @@ export function share(): void {
   const inflight = join(spool, 'inflight');
 
   // The commit's files, read once and only when first needed. --no-renames: a rename shows as D plus A, whatever the user's
-  // diff.renames says. Status A, M and T are staged; D is gone from the commit.
-  let list: { staged: Set<string>; gone: Set<string> } | undefined;
+  // diff.renames says. Status A, M and T are staged; D is gone from the commit. A failed call gives null, and the callers
+  // then leave everything as it is for a later run (an empty list would look like "nothing is staged").
+  let list: { staged: Set<string>; gone: Set<string> } | null | undefined;
   const files = () => {
-    if (!list) {
-      list = { staged: new Set(), gone: new Set() };
-      const out = git(['diff', '--cached', '--no-renames', '--name-status', '-z']).stdout.split('\0');
-      for (let i = 0; i + 1 < out.length; i += 2) {
-        if (out[i] === 'D') list.gone.add(out[i + 1]);
-        else if ('AMT'.includes(out[i])) list.staged.add(out[i + 1]);
+    if (list === undefined) {
+      const r = git(['diff', '--cached', '--no-renames', '--name-status', '-z']);
+      if (r.status !== 0) list = null;
+      else {
+        list = { staged: new Set(), gone: new Set() };
+        const out = r.stdout.split('\0');
+        for (let i = 0; i + 1 < out.length; i += 2) {
+          if (out[i] === 'D') list.gone.add(out[i + 1]);
+          else if ('AMT'.includes(out[i])) list.staged.add(out[i + 1]);
+        }
       }
     }
     return list;
@@ -76,8 +81,8 @@ export function share(): void {
       } else {
         if (git(['ls-files', '--cached', '--', rel]).stdout.trim()) {
           // Staged, its commit is still to come: keep it, unless it names a file that is no longer staged under that name
-          // (aborted commit, then a rename). Then unstage it and pack its records again under the current name. Any failure
-          // leaves everything for a later run.
+          // (aborted commit, then a rename). Then unstage it and pack its records again under the current name. If reading
+          // the pack or the commit's files fails, everything stays for a later run.
           const body = git(['cat-file', '-p', `:${rel}`]);
           if (body.status !== 0) continue;
           let paths: string[];
@@ -86,7 +91,9 @@ export function share(): void {
           } catch {
             continue;
           }
-          if (paths.every((f) => files().staged.has(f))) continue;
+          const now = files();
+          if (!now || paths.every((f) => now.staged.has(f))) continue;
+          // If this fails the pack stays staged and goes into this commit under its older name.
           if (git(['update-index', '--force-remove', '--', rel]).status !== 0) continue;
         }
         mkdirSync(pending, { recursive: true });
@@ -124,7 +131,9 @@ export function share(): void {
     if (!name.endsWith('.json') || name.startsWith('.')) continue;
     try {
       const rec: Pending = JSON.parse(readFileSync(join(pending, name), 'utf8'));
-      const { staged, gone } = files();
+      const f = files();
+      if (!f) return; // the commit's files are unknown: share nothing, keep every record
+      const { staged, gone } = f;
       const path = staged.has(rec.file) ? rec.file : gone.has(rec.file) ? renamed(rec.file) : undefined;
       if (path) mine.push({ name, rec, path });
     } catch {
