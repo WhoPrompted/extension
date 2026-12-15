@@ -44,7 +44,7 @@ const SCHEME = 'whoprompted-preview';
 const NODE_URL = 'https://nodejs.org/en/download';
 const tilde = (p: string) => p.replace(homedir(), '~');
 
-// P0 agents (docs/product.md) are listed in ./agents. Only ones with a complete part can be selected; the rest are listed when detected (#6 adds them; Codex CLI is selectable on macOS and Linux only).
+// P0 agents (docs/product.md) are listed in ./agents. Only ones with a complete part can be selected; the rest are listed when detected (#6 adds them).
 // Files and PATH only: no agent process is started.
 export const detect = () =>
   AGENTS.filter((a) => (a.cli && find(a.cli)) || (a.dir && existsSync(isAbsolute(a.dir) ? a.dir : join(homedir(), a.dir))) || (a.ext && vscode.extensions.getExtension(a.ext)));

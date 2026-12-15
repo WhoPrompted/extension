@@ -107,7 +107,7 @@ const gitManual = (why: string, command: string) =>
 const ignoreManual = (root: string) =>
   `### Ignore and attribute lines\n\nAdd to \`${join(root, '.gitignore')}\`:\n\n${fence('', IGNORE)}\n\nAdd to \`${join(root, '.gitattributes')}\`:\n\n${fence('', ATTR)}`;
 
-// Windows: manual steps for what has no automatic setup there (Codex CLI, the git step); Claude Code, Copilot, opencode and pi write by themselves (ADR 0032).
+// Windows: manual steps for what has no automatic setup there (the git step); Claude Code, Codex CLI, Copilot, opencode and pi write by themselves (ADR 0032).
 // The hook path is the stable copy in ~/.whoprompted, so it survives extension updates.
 export function windowsPlan(node: string, hookPath: string, scope: Scope | undefined, repo: Repo | undefined): Plan {
   const hook = hookPath.replace(/\\/g, '/');

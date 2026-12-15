@@ -65,7 +65,13 @@ export function find(name: string): string | undefined {
 }
 
 export const versionOf = (path: string) =>
-  new Promise<string | undefined>((resolve) => execFile(path, ['--version'], { timeout: 5000, windowsHide: true }, (err, out) => resolve(err ? undefined : out.trim())));
+  new Promise<string | undefined>((resolve) => {
+    try {
+      execFile(path, ['--version'], { timeout: 5000, windowsHide: true }, (err, out) => resolve(err ? undefined : out.trim()));
+    } catch {
+      resolve(undefined); // Windows: Node throws EINVAL at once for a .cmd or .bat without a shell, instead of passing it to the callback
+    }
+  });
 
 export async function findNode(): Promise<NodeInfo | undefined> {
   const seen = new Set<string>();
