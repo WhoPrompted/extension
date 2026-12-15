@@ -26,7 +26,7 @@ Two stages, both in `dist/hook.js`:
    - Starts no process.
 2. **Share.** `hook.js share`, run from the clone's git `pre-commit` hook:
    - Takes the pending records whose file is staged in this commit and completes each one (model: ADR 0004).
-   - Writes them as lines of one new, uniquely named `.agent-trace/<utc-time>-<random>.jsonl`, then stages it with `git add -f`.
+   - Writes them as lines of one new, uniquely named `.agent-trace/<utc-time>-<random>.jsonl`, then stages it with `git add -f`. (Amended by #50: `git update-index --add -- <path>`, which also works when a sparse checkout leaves `.agent-trace/` out.)
    - Always exits 0 and prints nothing.
    - Deletes a pending record only after a commit containing its pack exists. If a pack was unstaged or deleted (aborted commit, reset, clean), the next run stages it again or returns its records to the spool.
    - Duplicates are allowed; readers drop duplicate record ids.
