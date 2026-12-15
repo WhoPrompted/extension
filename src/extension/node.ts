@@ -47,13 +47,14 @@ function versioned(base: string, suffix: string): string[] {
   }
 }
 
-export function searchDirs(): string[] {
+export function searchDirs(tools = false): string[] { // tools: also the folders only an agent's own tool is looked for in (Windows `.local\bin`, not for Node or git)
   const home = homedir();
   const env = process.env;
   // fnm's per-shell folders (fnm_multishells) are temporary: a hook pointing into one would go stale.
   const dirs = (env.PATH ?? '').split(delimiter).filter((d) => !(win && /fnm_multishells/i.test(d)));
   if (win) {
-    dirs.push(join(env.ProgramFiles ?? 'C:\\Program Files', 'nodejs'), join(env.LOCALAPPDATA ?? '', 'Volta', 'bin'), join(home, 'scoop', 'apps', 'nodejs', 'current'), join(home, '.local', 'bin')); // .local\bin: where Claude Code's installer puts claude.exe
+    dirs.push(join(env.ProgramFiles ?? 'C:\\Program Files', 'nodejs'), join(env.LOCALAPPDATA ?? '', 'Volta', 'bin'), join(home, 'scoop', 'apps', 'nodejs', 'current'));
+    if (tools) dirs.push(join(home, '.local', 'bin')); // where Claude Code's installer puts claude.exe
     for (const fnm of [env.FNM_DIR, env.APPDATA && join(env.APPDATA, 'fnm')]) {
       if (fnm) dirs.push(...versioned(join(fnm, 'node-versions'), 'installation')); // node.exe sits at the installation root on Windows
     }
@@ -68,8 +69,8 @@ export function searchDirs(): string[] {
 }
 
 // Absolute path of a program in the search folders, if any.
-export function find(name: string): string | undefined {
-  for (const d of searchDirs()) {
+export function find(name: string, tools = false): string | undefined {
+  for (const d of searchDirs(tools)) {
     for (const ext of win ? ['.exe', '.cmd'] : ['']) {
       const p = join(d, name + ext);
       if (existsSync(p)) return p;
@@ -109,10 +110,13 @@ export interface Launch {
 // inside the package after links are resolved. An .exe runs directly; a script runs with a node.exe that meets the package's `engines`.
 async function fromShim(shim: string, name: string, pkg: string): Promise<Launch | undefined> {
   try {
-    const root = await realpath(join(dirname(shim), 'node_modules', ...pkg.split('/')));
+    const pkgDir = join(dirname(shim), 'node_modules', ...pkg.split('/'));
+    if (!local(pkgDir)) return;
+    const root = await realpath(pkgDir);
+    if (!local(root)) return; // a link to a network path: nothing is read from it
     const meta = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
     const bin = typeof meta.bin === 'string' ? meta.bin : meta.bin?.[name];
-    if (typeof bin !== 'string' || !local(root)) return;
+    if (typeof bin !== 'string' || !local(resolve(root, bin))) return;
     const target = await realpath(resolve(root, bin));
     if (outside(relative(root, target))) return;
     if (/\.exe$/i.test(target)) return { program: target, args: [] };
@@ -127,7 +131,7 @@ async function fromShim(shim: string, name: string, pkg: string): Promise<Launch
 
 export async function launchOf(name: string, pkg: string): Promise<Launch | undefined> {
   if (win) {
-    for (const d of searchDirs()) {
+    for (const d of searchDirs(true)) {
       if (!local(d)) continue;
       const exe = join(d, name + '.exe');
       if (existsSync(exe)) return { program: exe, args: [] };
@@ -136,12 +140,12 @@ export async function launchOf(name: string, pkg: string): Promise<Launch | unde
     }
     return;
   }
-  const program = find(name);
+  const program = find(name, true);
   if (!program) return;
   // A script may start with `#!/usr/bin/env node`: if its folder is not on the editor's PATH (nvm), the terminal could not find Node.
   const path = process.env.PATH ?? '';
   const dir = dirname(program);
-  return { program, args: [], env: path.split(delimiter).includes(dir) ? undefined : { PATH: dir + delimiter + path } };
+  return { program, args: [], env: path.split(delimiter).includes(dir) ? undefined : { PATH: path ? dir + delimiter + path : dir } };
 }
 
 // Runs a Launch with extra arguments and no shell; the answer is the exit code (-1: could not run or timed out) and the output text.

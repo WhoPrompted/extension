@@ -136,8 +136,10 @@ export async function hasFile(base: string, depth: number, match: (name: string)
       if (e?.code !== 'ENOENT') incomplete = true;
       return false;
     }
-    if (list.some((d) => d.isFile() && match(d.name))) return true;
-    if (left > 0) for (const d of list) if (d.isDirectory() && (await walk(join(dir, d.name), left - 1))) return true; // links are not followed
+    // A link counts as what it points to; a broken or unreadable link is no match (one bad link must not block every lookup).
+    const kinds = await Promise.all(list.map((d) => (d.isSymbolicLink() ? stat(join(dir, d.name)).catch(() => undefined) : d)));
+    if (list.some((d, i) => kinds[i]?.isFile() && match(d.name))) return true;
+    if (left > 0) for (const [i, d] of list.entries()) if (kinds[i]?.isDirectory() && (await walk(join(dir, d.name), left - 1))) return true;
     return false;
   };
   return (await walk(base, depth)) || (incomplete ? undefined : false);
