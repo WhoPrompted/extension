@@ -27,6 +27,7 @@ import {
   type Scope,
   type Status,
   symlinkWhy,
+  utf8Only,
   win,
 } from '../setup';
 import { claudeHasHook, stripClaude, UUID } from './claude-code';
@@ -114,6 +115,7 @@ export async function planCodex(node: string, scope: Scope, repo?: Repo): Promis
       if ('why' in k) return refuse(k.why);
       exclude = k.exclude;
     }
+    await utf8Only(file); // a file that is not UTF-8 text is never rewritten: the catch below gives the manual step
     const before = await read(file);
     let data: any = {};
     let indent: string | number = 2;
@@ -121,7 +123,7 @@ export async function planCodex(node: string, scope: Scope, repo?: Repo): Promis
       try {
         data = JSON.parse(before);
       } catch {
-        return refuse('the file is not plain JSON (comments or a syntax error)');
+        return refuse('the file is not plain JSON (comments, a syntax error or a byte order mark)');
       }
       if (!isObj(data)) return refuse('the file is not a JSON object');
       indent = /^[ \t]+(?=")/m.exec(before)?.[0] ?? 2; // keep the file's own indent
@@ -149,6 +151,7 @@ export async function planCodex(node: string, scope: Scope, repo?: Repo): Promis
       after: JSON.stringify(data, null, indent) + '\n',
       mode: 0o600,
       root: scope === 'repo' ? repo!.root : undefined,
+      needs: exclude,
     });
     plan.manual.push(trustNote(scope));
     if (win && !v) plan.manual.push(`### Codex CLI version\n\nWhoPrompted could not read the Codex CLI version. On Windows, hooks need Codex ${MIN_CODEX_WIN.join('.')} or newer.`);

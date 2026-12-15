@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { UUID } from './claude-code';
-import { addLine, type Change, type EditorAgent, escapesRepo, fence, git, gitPath, hasFile, HOOK_HOME, type Item, read, type Plan, type Repo, type Scope, type Status, symlinkWhy, win } from '../setup';
+import { addLine, type Change, type EditorAgent, escapesRepo, fence, git, gitPath, hasFile, HOOK_HOME, type Item, read, type Plan, type Repo, type Scope, type Status, symlinkWhy, utf8Only, win } from '../setup';
 
 export const LOADER_MARK = 'Written by WhoPrompted';
 // pi loads every .ts or .js file in its extensions folder with jiti and calls the default export with its API. A native require of the CJS bundle works under
@@ -46,6 +46,7 @@ async function planPi(_node: string, scope: Scope, repo?: Repo): Promise<Plan> {
       }
       if (!(await git(repo!.root, 'check-ignore', '-q', '--', REPO_FILE)).ok) {
         const ex = await gitPath(repo!.root, 'info/exclude');
+        await utf8Only(ex);
         const exBefore = await read(ex);
         exclude = { label: `Keep ${REPO_FILE} out of git (info/exclude, not committed)`, file: ex, before: exBefore, after: addLine(exBefore, '/' + REPO_FILE) };
       }
@@ -55,7 +56,7 @@ async function planPi(_node: string, scope: Scope, repo?: Repo): Promise<Plan> {
     if (before !== undefined && !before.includes(LOADER_MARK)) return refuse('a file with this name is already there and WhoPrompted did not write it');
     if (exclude) plan.changes.push(exclude);
     if (before === LOADER) return plan; // already set up
-    plan.changes.push({ label: `pi extension loader ${file}`, file, before, after: LOADER, mode: 0o644, root: scope === 'repo' ? repo!.root : undefined });
+    plan.changes.push({ label: `pi extension loader ${file}`, file, before, after: LOADER, mode: 0o644, root: scope === 'repo' ? repo!.root : undefined, needs: exclude });
   } catch (e: any) {
     plan.changes = [];
     plan.manual = [];

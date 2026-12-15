@@ -28,6 +28,7 @@ import {
   type Scope,
   type Status,
   symlinkWhy,
+  utf8Only,
   win,
 } from '../setup';
 
@@ -112,6 +113,7 @@ export async function planClaude(node: string, scope: Scope, repo?: Repo): Promi
       exclude = k.exclude;
     }
     if (scope === 'repo' && (await escapesRepo(repo!.root, file))) return refuse(symlinkWhy);
+    await utf8Only(file); // a file that is not UTF-8 text is never rewritten: the catch below gives the manual step
     const before = await read(file);
     let data: any = {};
     let indent: string | number = 2;
@@ -119,7 +121,7 @@ export async function planClaude(node: string, scope: Scope, repo?: Repo): Promi
       try {
         data = JSON.parse(before);
       } catch {
-        return refuse('the file is not plain JSON (comments or a syntax error)');
+        return refuse('the file is not plain JSON (comments, a syntax error or a byte order mark)');
       }
       if (!isObj(data)) return refuse('the file is not a JSON object');
       indent = /^[ \t]+(?=")/m.exec(before)?.[0] ?? 2; // keep the file's own indent
@@ -147,6 +149,7 @@ export async function planClaude(node: string, scope: Scope, repo?: Repo): Promi
       after: JSON.stringify(data, null, indent) + '\n',
       mode: 0o600,
       root: scope === 'repo' ? repo!.root : undefined,
+      needs: exclude,
     });
   } catch (e: any) {
     plan.changes = [];
