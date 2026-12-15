@@ -56,7 +56,7 @@ export function share(): void {
         // there and the records stay until a later run; a stale or busy lock does the same.
         const real = { GIT_INDEX_FILE: join(gitDir, 'index') };
         const missing = !git(['ls-files', '--cached', '--', rel], real).stdout.trim() && existsSync(join(root, rel));
-        if (missing && git(['add', '-f', '--', rel], real).status !== 0) continue;
+        if (missing && git(['update-index', '--add', '--', rel], real).status !== 0) continue;
         rmSync(dir, { recursive: true, force: true });
       } else if (git(['ls-files', '--cached', '--', rel]).stdout.trim())
         continue; // staged, its commit is still to come
@@ -87,8 +87,9 @@ export function share(): void {
   const rel = `${PACK_DIR}/${pack}.jsonl`;
   mkdirSync(join(root, PACK_DIR), { recursive: true });
   writeFileSync(join(root, rel), mine.map((m) => JSON.stringify(toRecord(m.rec))).join('\n') + '\n', { flag: 'wx' });
-  // -f: the folder is gitignored on purpose (keeps it out of git status).
-  if (git(['add', '-f', '--', rel]).status !== 0) return rmSync(join(root, rel), { force: true });
+  // update-index stages this one path as is: unlike `add`, it ignores both the gitignore on the folder (on purpose, keeps it
+  // out of git status) and the sparse definition, which may leave the folder out (#50).
+  if (git(['update-index', '--add', '--', rel]).status !== 0) return rmSync(join(root, rel), { force: true });
   mkdirSync(join(inflight, pack), { recursive: true });
   for (const m of mine) {
     try {
