@@ -2,7 +2,7 @@
 // into one new write-once .agent-trace/<time>-<rand>.jsonl pack and stages it. Runs git, so it lives outside capture's 50 ms.
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { find } from '../extension/node';
 import { agentOf, hookAgent } from './agents';
@@ -12,9 +12,9 @@ import { META_KEY, PACK_DIR, type Pending } from './spool';
 // is run only by an absolute path found in absolute PATH entries. No git found: share does nothing.
 export const gitPath = (win = process.platform === 'win32') => (win ? find('git') : 'git');
 let GIT = 'git';
-const git = (args: string[], env?: NodeJS.ProcessEnv) => spawnSync(GIT, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, ...env } });
+const git = (args: string[], env?: NodeJS.ProcessEnv) => spawnSync(GIT, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: Infinity, env: { ...process.env, ...env } });
 
-function toRecord(p: Pending) {
+function toRecord(p: Pending, path: string) {
   const tool = agentOf(p);
   const m = hookAgent(tool)?.model?.(p) ?? {}; // only the agent's own part finds its model; none means unknown, never another agent's
   return {
@@ -24,7 +24,7 @@ function toRecord(p: Pending) {
     tool: { name: tool, version: m.version ?? 'unknown' },
     files: [
       {
-        path: p.file,
+        path,
         conversations: [{ contributor: { type: 'ai', ...(m.model_id ? { model_id: m.model_id } : {}) }, ranges: p.ranges }],
       },
     ],
@@ -43,6 +43,21 @@ export function share(): void {
   const pending = join(spool, 'pending');
   const inflight = join(spool, 'inflight');
 
+  // The commit's files, read once and only when first needed. --no-renames: a rename shows as D plus A, whatever the user's
+  // diff.renames says. Status A, M and T are staged; D is gone from the commit.
+  let list: { staged: Set<string>; gone: Set<string> } | undefined;
+  const files = () => {
+    if (!list) {
+      list = { staged: new Set(), gone: new Set() };
+      const out = git(['diff', '--cached', '--no-renames', '--name-status', '-z']).stdout.split('\0');
+      for (let i = 0; i + 1 < out.length; i += 2) {
+        if (out[i] === 'D') list.gone.add(out[i + 1]);
+        else if ('AMT'.includes(out[i])) list.staged.add(out[i + 1]);
+      }
+    }
+    return list;
+  };
+
   // Records in an earlier pack are deleted only once a commit holds that pack. If the pack is neither committed
   // nor staged (aborted commit, reset, clean), the records go back to the spool.
   if (existsSync(inflight)) {
@@ -58,9 +73,22 @@ export function share(): void {
         const missing = !git(['ls-files', '--cached', '--', rel], real).stdout.trim() && existsSync(join(root, rel));
         if (missing && git(['update-index', '--add', '--', rel], real).status !== 0) continue;
         rmSync(dir, { recursive: true, force: true });
-      } else if (git(['ls-files', '--cached', '--', rel]).stdout.trim())
-        continue; // staged, its commit is still to come
-      else {
+      } else {
+        if (git(['ls-files', '--cached', '--', rel]).stdout.trim()) {
+          // Staged, its commit is still to come: keep it, unless it names a file that is no longer staged under that name
+          // (aborted commit, then a rename). Then unstage it and pack its records again under the current name. Any failure
+          // leaves everything for a later run.
+          const body = git(['cat-file', '-p', `:${rel}`]);
+          if (body.status !== 0) continue;
+          let paths: string[];
+          try {
+            paths = body.stdout.split('\n').filter(Boolean).flatMap((l) => JSON.parse(l).files.map((f: { path: string }) => f.path));
+          } catch {
+            continue;
+          }
+          if (paths.every((f) => files().staged.has(f))) continue;
+          if (git(['update-index', '--force-remove', '--', rel]).status !== 0) continue;
+        }
         mkdirSync(pending, { recursive: true });
         for (const f of readdirSync(dir)) renameSync(join(dir, f), join(pending, f));
         rmSync(dir, { recursive: true, force: true });
@@ -70,13 +98,35 @@ export function share(): void {
   }
 
   if (!existsSync(pending)) return;
-  const staged = new Set(git(['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMRT']).stdout.split('\0'));
-  const mine: { name: string; rec: Pending }[] = [];
+  let renames: Map<string, string> | undefined;
+  // New name of a file git reports as renamed in this commit, if it is gone under its old name. -M and -l1000 override the
+  // user's diff.renames and diff.renameLimit; only R counts, never a copy.
+  const renamed = (old: string) => {
+    if (!renames) {
+      renames = new Map();
+      const out = git(['diff', '--cached', '--name-status', '-z', '-M', '-l1000', '--diff-filter=R']).stdout.split('\0');
+      for (let i = 0; i + 2 < out.length; i += 3) renames.set(out[i + 1], out[i + 2]);
+    }
+    const to = renames.get(old);
+    if (!to) return;
+    // A case-insensitive disk finds the new file under the old name, so that test is skipped for a case-only rename.
+    if (to.toLowerCase() !== old.toLowerCase()) {
+      try {
+        if (lstatSync(join(root, old)).isFile()) return; // the old name exists again: its records stay with it
+      } catch {
+        // not on disk
+      }
+    }
+    return to;
+  };
+  const mine: { name: string; rec: Pending; path: string }[] = [];
   for (const name of readdirSync(pending)) {
     if (!name.endsWith('.json') || name.startsWith('.')) continue;
     try {
       const rec: Pending = JSON.parse(readFileSync(join(pending, name), 'utf8'));
-      if (staged.has(rec.file)) mine.push({ name, rec });
+      const { staged, gone } = files();
+      const path = staged.has(rec.file) ? rec.file : gone.has(rec.file) ? renamed(rec.file) : undefined;
+      if (path) mine.push({ name, rec, path });
     } catch {
       // malformed record: leave it alone
     }
@@ -86,7 +136,7 @@ export function share(): void {
   const pack = new Date().toISOString().replace(/[-:]|\.\d+/g, '') + '-' + randomBytes(4).toString('hex');
   const rel = `${PACK_DIR}/${pack}.jsonl`;
   mkdirSync(join(root, PACK_DIR), { recursive: true });
-  writeFileSync(join(root, rel), mine.map((m) => JSON.stringify(toRecord(m.rec))).join('\n') + '\n', { flag: 'wx' });
+  writeFileSync(join(root, rel), mine.map((m) => JSON.stringify(toRecord(m.rec, m.path))).join('\n') + '\n', { flag: 'wx' });
   // update-index stages this one path as is: unlike `add`, it ignores both the gitignore on the folder (on purpose, keeps it
   // out of git status) and the sparse definition, which may leave the folder out (#50).
   if (git(['update-index', '--add', '--', rel]).status !== 0) return rmSync(join(root, rel), { force: true });
