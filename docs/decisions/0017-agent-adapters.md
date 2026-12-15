@@ -1,6 +1,6 @@
 # 0017. One adapter per agent, in a hook part and an editor part; the hook command names its agent, and none means Claude Code
 
-- Status: accepted
+- Status: accepted (decision 5, the hover's session action, amended by [0035](0035-open-session-for-every-agent.md): `resume` replaces `openCommand`)
 - Date: 2026-12-12
 - Issue: #54
 

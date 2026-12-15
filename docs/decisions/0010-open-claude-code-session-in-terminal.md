@@ -1,6 +1,6 @@
 # 0010. Open a Claude Code session by starting the CLI directly with a checked UUID, in a VS Code terminal
 
-- Status: accepted
+- Status: accepted (decisions 1 to 4 and the Windows position amended by [0035](0035-open-session-for-every-agent.md): every agent, Windows, a transient terminal)
 - Date: 2026-12-10
 - Issue: #11
 
