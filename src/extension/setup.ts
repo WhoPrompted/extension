@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process';
 import { accessSync, constants, existsSync } from 'node:fs';
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { isAbsolute, join, parse, relative, sep } from 'node:path';
+import { isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import { MIN_NODE, versionOf } from './node';
 
 export const HOOK_HOME = join(homedir(), '.whoprompted');
@@ -102,6 +102,28 @@ export function nodeGone(command: string): boolean {
   } catch {
     return true;
   }
+}
+// Keeps a repository-only hook file out of git, for every agent that offers that scope (ADR 0032 decision 7). `rel` is the file's path from the repository root.
+// Windows runs no git (docs/security.md): "tracked" is a byte search of the index, and a false positive only refuses. On Windows Repo.commonDir is the
+// git dir itself (no git process to ask for the common one); a linked worktree's `commondir` file names the folder that holds info/exclude.
+// The git dir comes from a `.git` file the repository controls: a UNC or device path would make Windows open an SMB connection (NTLM leak), so it is refused.
+// Returns the reason to refuse, or the exclude change to offer (none if the file is already ignored).
+export async function keepOutOfGit(repo: Repo, rel: string, trackedWhy: string): Promise<{ why: string } | { exclude?: Change }> {
+  const network = { why: 'the repository points at a network or device path for its git folder' };
+  if (win && !local(repo.commonDir)) return network;
+  const tracked = win ? ((await readFile(join(repo.commonDir, 'index')).catch(() => undefined))?.includes(rel) ?? false) : (await git(repo.root, 'ls-files', '--error-unmatch', '--', rel)).ok;
+  if (tracked) return { why: trackedWhy };
+  if (!win && (await git(repo.root, 'check-ignore', '-q', '--', rel)).ok) return {};
+  let ex: string | undefined;
+  if (win) {
+    const common = (await read(join(repo.commonDir, 'commondir')))?.trim();
+    const dir = common ? resolve(repo.commonDir, common) : repo.commonDir;
+    ex = local(dir) && join(dir, 'info', 'exclude');
+  } else ex = await gitPath(repo.root, 'info/exclude');
+  if (ex === undefined) return network;
+  const before = await read(ex);
+  if (before?.split(/\r?\n/).includes('/' + rel)) return {};
+  return { exclude: { label: `Keep ${rel} out of git (info/exclude, not committed)`, file: ex, before, after: addLine(before, '/' + rel) } };
 }
 export const fence = (lang: string, body: string) => '```' + lang + '\n' + body + '\n```';
 
