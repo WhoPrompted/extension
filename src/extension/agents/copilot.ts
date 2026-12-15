@@ -68,6 +68,8 @@ async function planCopilot(node: string, scope: Scope, repo?: Repo): Promise<Pla
   const refuse = (why: string) => ((plan.changes = []), plan.manual.push(copilotManual(file, why)), plan);
   try {
     if (!nodeOk(node)) return refuse(win ? 'the Node.js path is a network or device path' : 'the Node.js path has characters a shell line cannot hold safely');
+    // Before the first read: a committed symlink to a network path must not be opened (AC10).
+    if (scope !== 'user' && (await escapesRepo(repo!.root, file))) return refuse(symlinkWhy);
     const before = await read(file);
     let data: any = { version: 1 };
     let indent: string | number = 2;
@@ -91,7 +93,6 @@ async function planCopilot(node: string, scope: Scope, repo?: Repo): Promise<Pla
       if ('why' in k) return refuse(k.why);
       exclude = k.exclude;
     }
-    if (scope !== 'user' && (await escapesRepo(repo!.root, file))) return refuse(symlinkWhy);
     if (exclude) plan.changes.push(exclude);
     const list: any[] = (data.hooks.postToolUse ??= []);
     if (list.some(hasOurs) && list.filter(hasOurs).every(current)) return plan; // already set up (a teammate's pulled entry: the launcher is all they need)
