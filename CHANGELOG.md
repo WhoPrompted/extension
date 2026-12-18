@@ -18,7 +18,7 @@ The release PR updates this file (see the `release-procedure` skill).
 - The edits of a file you rename or move before committing are shared under its new name, in the commit that renames it, as long as git reports a rename (it does not for a file never committed before or one rewritten almost entirely). Before, they were never shared. Edits committed before the rename still show only under the old name (#56).
 - Codex CLI and GitHub Copilot no longer record an edit to a file over 4 MB, the limit opencode and pi already had. The size is measured when the hook runs, after the edit; the other files of the same edit are still recorded. Claude Code has no limit (#123).
 - Remove all data lists the hooks it removes, and shows their diffs, in the same order every time (sorted by file). On Windows its list of things to delete by hand no longer depends on another screen's wording. If its result document cannot be opened, the final notification still appears with the counts and the uninstall advice (#123).
-- The sharing setup's preview of the clone's git config now shows it exactly as git writes it. Before, the hook command was shown in quotes that git does not write, so the file after Apply differed from the diff you approved (#83).
+- The sharing setup's preview of the clone's git config now shows it exactly as git writes it. Before, the hook command was shown in quotes that git does not write, so the file after Apply differed from the diff you approved (#83). Remove's and Remove all data's preview of it is now git's own output too: before, it dropped the final newline when WhoPrompted's section was the last one in the file, so the file differed by one byte from the diff you approved (#142).
 
 ## [1.1.0] - 2026-12-13
 

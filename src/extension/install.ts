@@ -353,18 +353,10 @@ export function stripBlock(text: string): string | undefined {
   return lines.join('\n');
 }
 const SECTION = '[hook "whoprompted"]';
-function dropSection(text: string): string | undefined {
-  const lines = text.split('\n');
-  const i = lines.findIndex((l) => l.trim() === SECTION);
-  if (i < 0) return;
-  let j = i + 1;
-  while (j < lines.length && !lines[j].trim().startsWith('[')) j++;
-  lines.splice(i, j - i);
-  return lines.join('\n');
-}
 
 // What Remove would change in one file, or undefined if our part is not in it. Shared by the Manage view and the uninstall script.
-export async function removeChange(file: string, kind: Kind, root?: string): Promise<Change | undefined> {
+// `preview` false (the uninstall script): no diff is shown and `run` does the write, so no copy of the file is made (ADR 0036 decision 5).
+export async function removeChange(file: string, kind: Kind, root?: string, preview = true): Promise<Change | undefined> {
   const raw = await readBytes(file);
   if (raw === undefined) return;
   const before = raw.toString();
@@ -374,8 +366,16 @@ export async function removeChange(file: string, kind: Kind, root?: string): Pro
     return;
   }
   const part = supported().find((a) => a.setup!.kind === kind)?.setup; // the agent whose file format this is
-  const after = (part ? part.strip : kind === 'script' ? stripBlock : dropSection)(before);
-  if (after === undefined || after === before) return;
+  // Git config: we only decide by our exact header; the file after Remove is git's own output on a copy (ADR 0036). The uninstall shows no diff, so `after` is not read there.
+  const after =
+    kind === 'gitconfig'
+      ? hasLine(before, SECTION)
+        ? preview
+          ? await gitConfigOnCopy(raw, [['--remove-section', 'hook.whoprompted']])
+          : before
+        : undefined
+      : (part ? part.strip : stripBlock)(before);
+  if (after === undefined || (kind !== 'gitconfig' && after === before)) return;
   const change: Change = { label: `Remove WhoPrompted from ${file}`, file, before, after, root };
   if (kind === 'gitconfig') {
     change.beforeBytes = raw;
@@ -395,7 +395,7 @@ export async function removeChange(file: string, kind: Kind, root?: string): Pro
 // Every hook the backup index records, in every clone: each distinct `original`, typed by `kindOf` (which skips the committed Copilot file and
 // the ignore lines). Shared by the uninstall script and Remove all data (ADR 0011 decision 3, ADR 0031).
 // `skipped`: recorded files left alone, named with why (behind a symlink, or unreadable). The uninstall script ignores them; Remove all data names them.
-export async function planRemoveRecorded(): Promise<{ changes: Change[]; skipped: { file: string; why: string }[] }> {
+export async function planRemoveRecorded(preview = true): Promise<{ changes: Change[]; skipped: { file: string; why: string }[] }> {
   const files = [...new Set((await readIndex()).map((e) => e.original))];
   const out = { changes: [] as Change[], skipped: [] as { file: string; why: string }[] };
   await Promise.all(
@@ -405,10 +405,10 @@ export async function planRemoveRecorded(): Promise<{ changes: Change[]; skipped
       // A symlinked file or any symlinked folder above it (a clone could swap in one) is skipped.
       if (await behindSymlink(file)) return void out.skipped.push({ file, why: 'a symlink is, or is above, the file' });
       try {
-        const c = await removeChange(file, kind);
+        const c = await removeChange(file, kind, undefined, preview);
         if (c) out.changes.push(c);
       } catch (e: any) {
-        out.skipped.push({ file, why: e instanceof NotUtf8 ? 'not UTF-8 text, and it may hold WhoPrompted\'s part; remove it by hand' : `could not be read: ${e?.message ?? e}` });
+        out.skipped.push({ file, why: e instanceof NotUtf8 ? 'not UTF-8 text, and it may hold WhoPrompted\'s part; remove it by hand' : e instanceof GitCopyFailed ? `${e.message}; remove the [hook "whoprompted"] section by hand` : `could not be read: ${e?.message ?? e}` });
       }
     }),
   );
@@ -465,7 +465,7 @@ export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
     try {
       return await removeChange(file, kind, root);
     } catch (e: any) {
-      if (!(e instanceof NotUtf8)) throw e;
+      if (!(e instanceof NotUtf8 || e instanceof GitCopyFailed)) throw e;
       plan.manual.push(`### ${file}\n\nNot changed automatically (${e.message}).`);
     }
   };
