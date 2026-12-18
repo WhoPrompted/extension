@@ -10,6 +10,7 @@ The release PR updates this file (see the `release-procedure` skill).
 
 ### Security
 - Windows: WhoPrompted no longer opens agent hook files or `.agent-trace/` records that a repository commits as symbolic links. A link to a network share could make Windows send your sign-in credentials to that server (GHSA-xxh6-4mq2-r2ph).
+- Repairing or removing WhoPrompted's block in the `pre-commit` hook no longer writes through a link the repository commits. A hook file that is a symbolic link, or sits behind one, or leads outside the repository gets a manual step instead (#72).
 
 ### Fixed
 - Files that are not UTF-8 (Latin-1, UTF-16) are no longer damaged. Setup and Remove leave such a `.gitignore`, `.gitattributes`, `info/exclude`, `pre-commit` or agent settings file unchanged and show a manual step with the reason; Restore writes the backup back byte for byte, and "already matches" now means identical bytes (#58).
