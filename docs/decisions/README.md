@@ -38,3 +38,4 @@ One file per decision: `NNNN-kebab-title.md`. Write them with the `adr` skill. A
 | [0033](0033-copilot-windows-command-without-a-script.md) | On Windows, Copilot's hook is one fixed PowerShell command that reads the Node path from a local file, with no script file (amends 0029) | accepted |
 | [0034](0034-codex-windows-command-through-cmd.md) | On Windows, Codex's hook is one `commandWindows` line through `cmd.exe` that works in PowerShell and cmd; Codex 0.131.0+ (amends 0027) | accepted |
 | [0035](0035-open-session-for-every-agent.md) | Open a session with each agent's own resume command, started without a shell after a local check that the session exists; a Windows `.cmd` shim is never started (amends 0010, 0017) | accepted |
+| [0036](0036-git-config-preview-from-git.md) | Every git config preview is what git itself writes to a copy of the file (amends 0007) | accepted |
