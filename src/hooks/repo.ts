@@ -51,3 +51,15 @@ export function isRegular(p: string): boolean {
     return false;
   }
 }
+
+// Not read above this size: the edit is then not recorded (a missing record, never a wrong one). Shared by opencode and pi (snapshots), Codex and Copilot (after the edit); never Claude Code.
+export const MAX_BYTES = 4_000_000;
+
+// A file over MAX_BYTES. A file that cannot be stat'ed counts as not too big, so a missing file behaves as before. Call it only after `safePath`.
+export function tooBig(p: string): boolean {
+  try {
+    return statSync(p).size > MAX_BYTES;
+  } catch {
+    return false;
+  }
+}

@@ -381,6 +381,10 @@ export async function planRemoveRecorded(): Promise<{ changes: Change[]; skipped
       }
     }),
   );
+  // The checks above finish in any order; sort so the preview and the document list the same hooks the same way every run.
+  const byFile = (a: { file: string }, b: { file: string }) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0);
+  out.changes.sort(byFile);
+  out.skipped.sort(byFile);
   return out;
 }
 
@@ -418,13 +422,13 @@ export async function findSpools(repo?: Repo): Promise<{ spools: string[]; skipp
   return out;
 }
 
+// Windows: only an agent whose setup is automatic there (Claude Code, Copilot, opencode, pi) is removed by Remove; the rest stays manual. The list, without Remove's lead-in.
+export const windowsManual = (): string =>
+  [...supported().map((a) => a.setup!.removeManual()), '- in the pre-commit hook of each clone: the line that runs `hook.js share`'].filter(Boolean).join('\n');
+
 export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
   const plan: Plan = { changes: [], manual: [] };
-  let winManual = '';
-  if (win) {
-    // Windows: only an agent whose setup is automatic there (Claude Code, Copilot, opencode, pi) is removed here; the rest stays manual.
-    winManual = [...supported().map((a) => a.setup!.removeManual()), '- in the pre-commit hook of each clone: the line that runs `hook.js share`'].filter(Boolean).join('\n');
-  }
+  const winManual = win ? windowsManual() : '';
   // One file that is not UTF-8 gets its manual step; every other removal still goes ahead.
   const tryRemove = async (file: string, kind: Kind, root?: string) => {
     try {
