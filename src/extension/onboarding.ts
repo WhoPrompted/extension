@@ -15,6 +15,7 @@ import {
   type Item,
   planRemove,
   planRemoveRecorded,
+  windowsManual,
   planRestore,
   planSharing,
   type Plan,
@@ -341,9 +342,9 @@ async function restoreFlow(ctx: vscode.ExtensionContext): Promise<void> {
 
 // #115, ADR 0031: every recorded hook, the uncommitted records (spools) it can find, ~/.whoprompted and this editor's saved state. Never a committed file.
 async function removeAllFlow(ctx: vscode.ExtensionContext, repo: Repo | undefined): Promise<void> {
-  const [{ changes, skipped: skippedHooks }, { spools, skipped }, winManual] = await Promise.all([planRemoveRecorded(), findSpools(repo), isWindows ? planRemove([], repo).then((p) => p.manual) : []]);
-  // Drop planRemove's "nothing was changed" lead-in: it describes a Remove, not this action, which does delete the loader files listed above.
-  const manual = winManual.length ? [`### Windows: delete these by hand\n\n${winManual.join('\n\n').replace(/^> (?:The changes listed above|Automatic removal on Windows)[^\n]*\n\n/, '')}`] : [];
+  const [{ changes, skipped: skippedHooks }, { spools, skipped }] = await Promise.all([planRemoveRecorded(), findSpools(repo)]);
+  // Not planRemove's output: its lead-in ("nothing was changed") describes a Remove, not this action, which does delete the loader files listed above.
+  const manual = isWindows ? [`### Windows: delete these by hand\n\n${windowsManual()}`] : [];
   const skipList = [...skippedHooks.map((s) => `${s.file} (${s.why})`), ...skipped];
   const list = (items: string[]) => (items.length ? items.map((i) => `- \`${i}\``).join('\n') : '- none found');
   await openManual([
@@ -386,15 +387,19 @@ async function removeAllFlow(ctx: vscode.ExtensionContext, repo: Repo | undefine
   }
   // Names go in the document (it can be long); the notification stays short.
   const names = (items: string[]) => items.map((i) => `- \`${i}\``).join('\n');
-  await openManual(
+  // If the document cannot open, the deletions already ran: the notification must still appear, and must not point at it.
+  const opened = await openManual(
     [
       removed.length ? `**Removed**\n\n${names(removed)}` : '',
       skippedNow.length ? `**Skipped (left in place)**\n\n${names(skippedNow)}` : '',
       failed.length ? `**NOT removed (failed)**\n\n${names(failed)}` : '',
     ].filter(Boolean),
     'Remove all data: result',
+  ).then(
+    () => true,
+    () => false,
   );
-  const text = `WhoPrompted: removed ${removed.length} item(s)${skippedNow.length ? `, skipped ${skippedNow.length}` : ''}${failed.length ? `, ${failed.length} NOT removed` : ''} (names in the open document). Uninstall the extension now, before reloading: a reload, or another editor with WhoPrompted starting, recreates ${tilde(HOOK_HOME)}/ and offers setup again.`;
+  const text = `WhoPrompted: removed ${removed.length} item(s)${skippedNow.length ? `, skipped ${skippedNow.length}` : ''}${failed.length ? `, ${failed.length} NOT removed` : ''}${opened ? ' (names in the open document)' : ''}. Uninstall the extension now, before reloading: a reload, or another editor with WhoPrompted starting, recreates ${tilde(HOOK_HOME)}/ and offers setup again.`;
   if (skippedNow.length || failed.length) vscode.window.showWarningMessage(text);
   else vscode.window.showInformationMessage(text);
 }
