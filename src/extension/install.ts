@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { constants } from 'node:fs';
 import { chmod, copyFile, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { supported } from './agents';
 import {
   addLine,
@@ -25,6 +25,7 @@ import {
   nodeGone,
   notUtf8,
   NotUtf8,
+  outside,
   type Plan,
   read,
   readBytes,
@@ -108,6 +109,14 @@ export async function recordEditor(extensionPath: string): Promise<void> {
 const gitManual = (why: string, command: string) =>
   `### Git hook (this clone)\n\nNot changed automatically (${why}).\n\nAdd this line to your pre-commit hook, after the commands already there. Keep \`|| true\`; do not use \`exit 0\`:\n\n` +
   fence('sh', command);
+// True if the clone's pre-commit hook file may not be written (#72). `gitPath` resolves links, so a committed hooks folder linked elsewhere would look like
+// any outside folder: judge git's unresolved path. Inside the worktree's folder (as text) the repository decides the file, so it gets the repository rule;
+// outside it (the clone's own .git/hooks, a shared worktree hooks folder, a core.hooksPath of the user's) only the file's own links count.
+// `escapesRepo` must never run on a path outside `root`: it would call a worktree's shared hooks an escape.
+async function hookRefused(root: string, script: string): Promise<boolean> {
+  const raw = join(resolve(root, (await git(root, 'rev-parse', '--git-path', 'hooks')).out), 'pre-commit');
+  return outside(relative(root, raw)) ? behindSymlink(script) : escapesRepo(root, raw);
+}
 const ignoreManual = (root: string) =>
   `### Ignore and attribute lines\n\nAdd to \`${join(root, '.gitignore')}\`:\n\n${fence('', IGNORE)}\n\nAdd to \`${join(root, '.gitattributes')}\`:\n\n${fence('', ATTR)}`;
 
@@ -187,9 +196,14 @@ export async function planSharing(node: string, repo: Repo): Promise<Plan> {
       });
     } else if (b >= 0) {
       try {
+        if (await hookRefused(repo.root, script)) {
+          plan.manual.push(gitManual(symlinkWhy, line));
+          return plan;
+        }
         await utf8Only(script);
         lines.splice(b, e - b + 1, BEGIN, line, END);
-        plan.changes.push({ label: 'Git pre-commit hook (this clone only), with the current Node.js', file: script, before: existing, after: lines.join('\n') });
+        // No `root`: `script` is git's resolved form, `root` the workspace's, so escapesRepo would refuse ordinary hooks. noLinks rechecks it at Apply.
+        plan.changes.push({ label: 'Git pre-commit hook (this clone only), with the current Node.js', file: script, before: existing, after: lines.join('\n'), noLinks: true });
       } catch (err: any) {
         if (!(err instanceof NotUtf8)) throw err;
         plan.manual.push(gitManual(err.message, line));
@@ -456,7 +470,10 @@ export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
           [join(await gitPath(repo.root, 'hooks'), 'pre-commit'), 'script'],
         ] as const) {
           const c = await tryRemove(file, kind);
-          if (c) plan.changes.push(c);
+          if (!c) continue;
+          if (kind !== 'script') plan.changes.push(c);
+          else if (await hookRefused(repo.root, file)) plan.manual.push(`### ${file}\n\nNot changed automatically (${symlinkWhy}). Remove the WhoPrompted block by hand.`);
+          else plan.changes.push({ ...c, noLinks: true });
         }
       }
     }
