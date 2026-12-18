@@ -3,7 +3,7 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { constants } from 'node:fs';
-import { chmod, copyFile, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { supported } from './agents';
@@ -106,6 +106,25 @@ export async function recordEditor(extensionPath: string): Promise<void> {
   }
 }
 
+// Thrown by `gitConfigOnCopy` when git refuses the change (for example the key is set twice: exit code 5); the message says why.
+export class GitCopyFailed extends Error {}
+// Runs `git config` on a private copy of a config file and returns the copy's text: git's own write, so a preview is never our guess at its format (ADR 0036).
+// The copy can hold tokens (remote URLs), so it lives in a 700 folder under ~/.whoprompted and is deleted before this returns. The home folder is the cwd: --file needs no repository.
+export async function gitConfigOnCopy(bytes: Buffer | undefined, argLists: string[][]): Promise<string> {
+  await mkdir(HOOK_HOME, { recursive: true, mode: 0o700 });
+  const dir = await mkdtemp(join(HOOK_HOME, 'preview-'));
+  try {
+    const copy = join(dir, 'config');
+    await writeFile(copy, bytes ?? '', { mode: 0o600 });
+    for (const args of argLists) {
+      if (!(await git(homedir(), 'config', '--file', copy, ...args)).ok) throw new GitCopyFailed(`git could not change a copy of the git config (${args[0]})`);
+    }
+    return await readFile(copy, 'utf8');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 const gitManual = (why: string, command: string) =>
   `### Git hook (this clone)\n\nNot changed automatically (${why}).\n\nAdd this line to your pre-commit hook, after the commands already there. Keep \`|| true\`; do not use \`exit 0\`:\n\n` +
   fence('sh', command);
@@ -176,20 +195,27 @@ export async function planSharing(node: string, repo: Repo): Promise<Plan> {
       const cfg = await gitPath(repo.root, 'config');
       const raw = await readBytes(cfg); // git writes this file, so its encoding does not matter; only the bytes are compared at Apply
       const before = raw?.toString() ?? '';
-      const quoted = '"' + line.replace(/[\\"]/g, '\\$&') + '"';
-      const section = `[hook "whoprompted"]\n\tcommand = ${quoted}\n\tevent = pre-commit`;
+      // Both the preview (on a copy) and Apply run these, so what is shown is what git writes (ADR 0036).
+      const pairs = [
+        ['hook.whoprompted.command', line],
+        ['hook.whoprompted.event', 'pre-commit'],
+      ];
+      let after: string;
+      try {
+        after = await gitConfigOnCopy(raw, pairs);
+      } catch (err: any) {
+        if (!(err instanceof GitCopyFailed)) throw err;
+        plan.manual.push(gitManual(err.message, line));
+        return plan;
+      }
       plan.changes.push({
         label: `Git config: run the share step at commit (this clone only)${inCfg.ok ? ', with the current Node.js' : ''}`,
         file: cfg,
         before,
         beforeBytes: raw,
-        // `git config` below replaces the value; this text is the preview, and the new command is the only line that differs.
-        after: inCfg.ok ? replaceCommand(before, quoted) : addLine(before, section),
+        after,
         run: async () => {
-          for (const args of [
-            ['hook.whoprompted.command', line],
-            ['hook.whoprompted.event', 'pre-commit'],
-          ]) {
+          for (const args of pairs) {
             if (!(await git(repo.root, 'config', '--local', ...args)).ok) throw new Error('git config failed');
           }
         },
@@ -327,15 +353,6 @@ export function stripBlock(text: string): string | undefined {
   return lines.join('\n');
 }
 const SECTION = '[hook "whoprompted"]';
-// The text of a git config with the `command` line of our section replaced (the preview of what `git config` will write).
-function replaceCommand(text: string, quoted: string): string {
-  const lines = text.split('\n');
-  const i = lines.findIndex((l) => l.trim() === SECTION);
-  for (let j = i + 1; i >= 0 && j < lines.length && !lines[j].trim().startsWith('['); j++) {
-    if (/^\s*command\s*=/.test(lines[j])) lines[j] = `\tcommand = ${quoted}`;
-  }
-  return lines.join('\n');
-}
 function dropSection(text: string): string | undefined {
   const lines = text.split('\n');
   const i = lines.findIndex((l) => l.trim() === SECTION);
