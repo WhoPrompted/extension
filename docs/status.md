@@ -17,7 +17,7 @@
 Approved at G2 on 2026-12-18, built one at a time (owner's request), WIP 1 of 2 in `stage:building`:
 1. **#83** (built, PR #143, AC1 to AC8; H1 waits for harden; next `/review 83`) Sharing setup preview quotes the git hook command differently from what git writes (`type:bug`, `sev:low`). First: it adds the shared `gitConfigOnCopy` function that #142 reuses, and its PR carries ADR 0036 (accepted) and the `docs/decisions/README.md` index row.
 2. **#72** Repair of a gone-Node pre-commit block writes through a symlink under an in-repo `core.hooksPath` (`type:security`, `sev:low`; AC6 folds in Remove's `pre-commit` step). Independent. It edits `src/extension/install.ts` like #83 and #142, so it starts after #83's PR is open and reviewed, not in parallel.
-3. **#142** Remove's git config preview drops the last newline when the hook section ends the file (`type:bug`, `sev:low`). Depends on #83: build only after #83 is merged into `dev`.
+3. **#142** (`stage:building`, PR PRNUM, AC1 to AC9; H1 waits for harden) Remove's git config preview drops the last newline when the hook section ends the file (`type:bug`, `sev:low`). Built on `dev` after #83 merged.
 
 Next: `/review 83`, then you merge; then `/build 72`. Then `/harden`, the #127 owner checks on the built 1.2, and `/release`.
 
