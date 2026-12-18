@@ -15,6 +15,8 @@ The release PR updates this file (see the `release-procedure` skill).
 - Files that are not UTF-8 (Latin-1, UTF-16) are no longer damaged. Setup and Remove leave such a `.gitignore`, `.gitattributes`, `info/exclude`, `pre-commit` or agent settings file unchanged and show a manual step with the reason; Restore writes the backup back byte for byte, and "already matches" now means identical bytes (#58).
 - Sharing works in a sparse checkout that leaves out `.agent-trace/`. Before, every commit there failed to share, silently, and the records piled up on your machine. They go out with your next commit of their file. Teammates' records show only if you include the folder (see the README's known limits) (#50).
 - The edits of a file you rename or move before committing are shared under its new name, in the commit that renames it, as long as git reports a rename (it does not for a file never committed before or one rewritten almost entirely). Before, they were never shared. Edits committed before the rename still show only under the old name (#56).
+- Codex CLI and GitHub Copilot no longer record an edit to a file over 4 MB, the limit opencode and pi already had. The size is measured when the hook runs, after the edit; the other files of the same edit are still recorded. Claude Code has no limit (#123).
+- Remove all data lists the hooks it removes, and shows their diffs, in the same order every time (sorted by file). On Windows its list of things to delete by hand no longer depends on another screen's wording. If its result document cannot be opened, the final notification still appears with the counts and the uninstall advice (#123).
 
 ## [1.1.0] - 2026-12-13
 
