@@ -6,7 +6,7 @@ See which AI agent, model and session wrote each line of code, on hover in VS Co
 
 ## Install
 
-**Requires Node.js 18 or newer** on the machine where your agent runs: the capture hooks of Claude Code, Codex CLI and GitHub Copilot are a Node script, and WhoPrompted looks for Node before it sets up any agent, opencode and pi included (they capture inside their own process and need no Node while they run). Without Node.js, WhoPrompted shows an error on every window load (it cannot be hidden) and sets up nothing. Setup is automatic on macOS and Linux. On Windows it is automatic for Claude Code, Copilot, opencode and pi; Codex CLI is not captured there, and sharing records with commits (the git hook) is a manual step.
+**Requires Node.js 18 or newer** on the machine where your agent runs: the capture hooks of Claude Code, Codex CLI and GitHub Copilot are a Node script, and WhoPrompted looks for Node before it sets up any agent, opencode and pi included (they capture inside their own process and need no Node while they run). Without Node.js, WhoPrompted shows an error on every window load (it cannot be hidden) and sets up nothing. Setup is automatic on macOS and Linux. On Windows it is automatic for Claude Code, Codex CLI, Copilot, opencode and pi, and sharing records with commits (the git hook) is a manual step.
 
 Install **WhoPrompted** (`PrakashSewani.whoprompted`) from the Extensions view in VS Code, from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=PrakashSewani.whoprompted), or from [Open VSX](https://open-vsx.org/extension/PrakashSewani/whoprompted) for VSCodium, Cursor and Windsurf (now Devin Desktop). Only VS Code is tested by the maintainer; the forks are best-effort.
 
@@ -128,7 +128,7 @@ written to one new `.agent-trace/<time>-<random>.jsonl` and added to the commit,
 Edits you never commit stay local. Records hold a hash of each range (taken from the file as saved, right after the edit), never source text, prompts or machine paths. `find` and `ls -a` can
 still list the pack files; content searches and `git status` do not.
 
-**Turn it off.** Run **WhoPrompted: Manage agent hooks** and choose **Remove** (macOS and Linux; it shows a diff first), or do it by hand: remove the Claude Code hook entry (stops new records) and the git hook lines (stops sharing). Delete `<git-dir>/whoprompted/`
+**Turn it off.** Run **WhoPrompted: Manage agent hooks** and choose **Remove** (it shows a diff first; on Windows the git hook line is a manual step), or do it by hand: remove the Claude Code hook entry (stops new records) and the git hook lines (stops sharing). Delete `<git-dir>/whoprompted/`
 to drop records not yet committed.
 
 Not captured yet: changes made by shell commands (`sed`, formatters), notebooks, and agents other than Claude Code, Codex CLI, opencode, pi and GitHub Copilot (the manual steps above are for Claude Code).

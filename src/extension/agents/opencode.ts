@@ -5,7 +5,26 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { runTool } from '../node';
-import { addLine, type Change, type EditorAgent, escapesRepo, fence, git, gitPath, HOOK_HOME, type Item, read, readHook, type Plan, type Repo, type Scope, type Status, symlinkWhy, utf8Only, win } from '../setup';
+import {
+  addLine,
+  type Change,
+  type EditorAgent,
+  escapesRepo,
+  fence,
+  git,
+  gitPath,
+  HOOK_HOME,
+  type Item,
+  read,
+  readHook,
+  type Plan,
+  type Repo,
+  type Scope,
+  type Status,
+  symlinkWhy,
+  utf8Only,
+  win,
+} from '../setup';
 
 export const LOADER_MARK = 'Written by WhoPrompted';
 // Imports the bundle if it is there and returns its plugin; any failure leaves opencode with no WhoPrompted plugin and nothing else changed.

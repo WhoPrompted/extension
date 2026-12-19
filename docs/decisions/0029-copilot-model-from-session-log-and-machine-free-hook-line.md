@@ -1,6 +1,6 @@
 # 0029. Copilot: capture reads the model from the tail of Copilot's session log; every Copilot hook entry calls a per-machine launcher (amends 0017)
 
-- Status: accepted (G2 2026-12-13; AC1 deferred by the owner, see Confirmation)
+- Status: accepted (G2 2026-12-13; AC1 deferred by the owner, see Confirmation; the Windows command is added by [ADR 0033](0033-copilot-windows-command-without-a-script.md))
 - Date: 2026-12-13
 - Issue: #92 (spike #91)
 

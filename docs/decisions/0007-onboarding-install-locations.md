@@ -1,6 +1,6 @@
 # 0007. Install hooks from one stable per-user folder, and mark every line onboarding adds
 
-- Status: accepted; the uninstall consequence is amended by [ADR 0011](0011-uninstall-removes-recorded-hooks.md); decision 2 is amended for Claude Code on Windows by [ADR 0032](0032-windows-claude-code-hook-and-no-capture-budget.md)
+- Status: accepted; the uninstall consequence is amended by [ADR 0011](0011-uninstall-removes-recorded-hooks.md); decision 2 is amended for Claude Code on Windows by [ADR 0032](0032-windows-claude-code-hook-and-no-capture-budget.md); the preview of the git config in decision 5 is amended by [ADR 0036](0036-git-config-preview-from-git.md)
 - Date: 2026-12-10
 - Issue: #4
 

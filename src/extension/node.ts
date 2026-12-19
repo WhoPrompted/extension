@@ -47,7 +47,8 @@ function versioned(base: string, suffix: string): string[] {
   }
 }
 
-export function searchDirs(tools = false): string[] { // tools: also the folders only an agent's own tool is looked for in (Windows `.local\bin`, not for Node or git)
+export function searchDirs(tools = false): string[] {
+  // tools: also the folders only an agent's own tool is looked for in (Windows `.local\bin`, not for Node or git)
   const home = homedir();
   const env = process.env;
   // fnm's per-shell folders (fnm_multishells) are temporary: a hook pointing into one would go stale.

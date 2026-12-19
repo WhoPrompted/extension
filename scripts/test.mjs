@@ -25,6 +25,21 @@ await build({
   logLevel: 'warning',
 });
 
+// test/win/windows-cases.ts runs in its own process with `process.platform` set to 'win32' from its first line (the code decides `win` once, at import).
+// test/v12-windows.test.ts starts it. Built here, not there: esbuild cannot be bundled into the test bundle.
+await build({
+  entryPoints: ['test/win/windows-cases.ts'],
+  outfile: `${out}/windows-cases.js`,
+  bundle: true,
+  platform: 'node',
+  format: 'cjs',
+  target: 'node22',
+  sourcemap: 'inline',
+  banner: { js: "Object.defineProperty(process, 'platform', { value: 'win32' });" },
+  alias: { vscode: './test/vscode-stub.ts' },
+  logLevel: 'warning',
+});
+
 // Source maps map the bundle back to src/*.ts. Left out of the numbers: the tests themselves, and the built dist/ and ~/.whoprompted copies
 // that the e2e child processes run (they have no source map, so they would show up as separate bundle files).
 const excludes = ['test/**', 'dist/**', '**/.whoprompted/**'].map((g) => `--test-coverage-exclude=${g}`);

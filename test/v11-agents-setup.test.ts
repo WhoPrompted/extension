@@ -6,7 +6,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, symli
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, test } from 'node:test';
 import { AGENTS, agentFor, supported } from '../src/extension/agents';
-import { LAUNCHER, launcher, COPILOT_LINE, personalFile } from '../src/extension/agents/copilot';
+import { LAUNCHER, launcher, COPILOT_LINE, COPILOT_PS_LINE, personalFile } from '../src/extension/agents/copilot';
 import { LOADER as OPENCODE_LOADER } from '../src/extension/agents/opencode';
 import { LOADER as PI_LOADER } from '../src/extension/agents/pi';
 import {
@@ -76,12 +76,12 @@ describe('1.1 editor parts', () => {
       for (const a of AGENTS) assert.ok(a.resume, a.slug);
     });
 
-    test('opencode and pi set up without a shell, git or Node, so they also run on Windows; Codex and Copilot do not (#89 AC2, #90)', () => {
+    test('every agent sets up without a shell or git on Windows: Claude Code (#96), Codex (#132), Copilot (#131), opencode (#89) and pi (#90)', () => {
       assert.deepEqual(
         supported()
           .filter((a) => a.setup!.windows)
           .map((a) => a.slug),
-        ['opencode', 'pi'],
+        ['claude-code', 'codex', 'opencode', 'copilot', 'pi'],
       );
     });
   });
@@ -316,7 +316,8 @@ describe('1.1 editor parts', () => {
       assert.deepEqual(files(plan), [LAUNCHER, join(HOME, '.copilot', 'hooks', 'whoprompted.json')]);
       assert.equal(plan.changes[0].mode, 0o755);
       assert.equal(plan.changes[0].after, launcherFor());
-      assert.deepEqual(JSON.parse(plan.changes[1].after), { version: 1, hooks: { postToolUse: [{ type: 'command', bash: COPILOT_LINE, timeoutSec: 10 }] } });
+      // both commands on every system, so a file written anywhere works for teammates on Windows, macOS and Linux (#131 AC5, ADR 0033)
+      assert.deepEqual(JSON.parse(plan.changes[1].after), { version: 1, hooks: { postToolUse: [{ type: 'command', bash: COPILOT_LINE, powershell: COPILOT_PS_LINE, timeoutSec: 10 }] } });
       assert.match(COPILOT_LINE, /\|\| true$/);
       const dir = tmp('copilot-home');
       process.env.COPILOT_HOME = dir;

@@ -89,7 +89,10 @@ export function share(): void {
           if (body.status !== 0) continue;
           let paths: string[];
           try {
-            paths = body.stdout.split('\n').filter(Boolean).flatMap((l) => JSON.parse(l).files.map((f: { path: string }) => f.path));
+            paths = body.stdout
+              .split('\n')
+              .filter(Boolean)
+              .flatMap((l) => JSON.parse(l).files.map((f: { path: string }) => f.path));
           } catch {
             continue;
           }

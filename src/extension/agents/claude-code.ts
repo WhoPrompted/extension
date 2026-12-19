@@ -17,7 +17,6 @@ import {
   isObj,
   type Item,
   keepOutOfGit,
-  local,
   MARK,
   type MayRun,
   nodeGone,
@@ -191,11 +190,7 @@ async function status(repo: Repo | undefined, mayRun: MayRun): Promise<Status[]>
     let command: string | undefined;
     try {
       const list = JSON.parse((await readHook(file, id.endsWith('-user') ? undefined : repo?.root)) ?? '').hooks?.PostToolUse;
-      command = Array.isArray(list)
-        ? list
-            .flatMap((e: any) => (Array.isArray(e?.hooks) ? e.hooks : []))
-            .find(ours)?.command
-        : undefined;
+      command = Array.isArray(list) ? list.flatMap((e: any) => (Array.isArray(e?.hooks) ? e.hooks : [])).find(ours)?.command : undefined;
     } catch {}
     out.push(await entryStatus(id, label, command, 'hook script', mayRun));
   }

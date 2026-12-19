@@ -6,7 +6,11 @@ The release PR updates this file (see the `release-procedure` skill).
 ## [Unreleased]
 
 ### Added
+- **Windows setup for Claude Code, GitHub Copilot and Codex CLI**, as opencode and pi already had. Setup, the hook status, Remove, Restore and the clean-up on uninstall work for them on Windows too. Claude Code runs the hook without a shell on Claude Code 2.1.139 or newer (older ones get a line through Git Bash), from the stable `~/.whoprompted/` copy, so capture no longer stops when the extension updates; a hook you pasted by hand under the old manual steps is listed, and setup replaces it. Codex needs 0.131.0 or newer on Windows. The git commit hook (sharing records) stays a manual step there. This was built from the agents' documentation and tested with a simulated platform: it is not yet confirmed on a real Windows machine (#96, #131, #132).
 - **Open session** for every agent: Claude Code, Codex CLI, GitHub Copilot, opencode and pi, on macOS, Linux and Windows. One click resumes the session in a new terminal with the agent's own command, after checking that the agent has it on your machine; nothing opens, and no new session starts, if it does not. Claude Code's terminal is no longer restored after a reload or restart (#97, #87).
+
+### Changed
+- Without Node.js 18 or newer, WhoPrompted shows an error on every window load, with no way to hide it, and sets up nothing. Before, it was a warning you could hide (#96).
 
 ### Security
 - Windows: WhoPrompted no longer opens agent hook files or `.agent-trace/` records that a repository commits as symbolic links. A link to a network share could make Windows send your sign-in credentials to that server (GHSA-xxh6-4mq2-r2ph).
@@ -18,6 +22,9 @@ The release PR updates this file (see the `release-procedure` skill).
 - The edits of a file you rename or move before committing are shared under its new name, in the commit that renames it, as long as git reports a rename (it does not for a file never committed before or one rewritten almost entirely). Before, they were never shared. Edits committed before the rename still show only under the old name (#56).
 - Codex CLI and GitHub Copilot no longer record an edit to a file over 4 MB, the limit opencode and pi already had. The size is measured when the hook runs, after the edit; the other files of the same edit are still recorded. Claude Code has no limit (#123).
 - Remove all data lists the hooks it removes, and shows their diffs, in the same order every time (sorted by file). On Windows its list of things to delete by hand no longer depends on another screen's wording. If its result document cannot be opened, the final notification still appears with the counts and the uninstall advice (#123).
+- A commit made through a scratch git index (a `GIT_INDEX_FILE` not named `index`) no longer leaves its records in WhoPrompted's local store on every later run (#69).
+- Capturing a Write of a very large file (over 20,000 lines) skips the slower whitespace-insensitive comparison for every line that landed in the file unchanged (#70).
+- A failed `git` call while sharing no longer looks like "nothing is staged": WhoPrompted leaves everything as it is and shares with a later commit (#56).
 - The sharing setup's preview of the clone's git config now shows it exactly as git writes it. Before, the hook command was shown in quotes that git does not write, so the file after Apply differed from the diff you approved (#83). Remove's and Remove all data's preview of it is now git's own output too: before, it dropped the final newline when WhoPrompted's section was the last one in the file, so the file differed by one byte from the diff you approved (#142).
 
 ## [1.1.0] - 2026-12-13
