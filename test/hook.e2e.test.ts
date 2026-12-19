@@ -219,7 +219,7 @@ test('a linked worktree: git commit <path> then a plain commit keeps the pack, i
   assert.deepEqual(inflight(wt), []); // records cleared once the pack was safely staged
 });
 
-test('a custom GIT_INDEX_FILE: the commit still carries the pack, nothing is lost, a later default-index commit heals (#46 review note)', () => {
+test('a custom GIT_INDEX_FILE: the commit still carries the pack, nothing is lost, the next commit in that environment clears the records (#46 review note, #69)', () => {
   const root = sharingRepo();
   put(join(root, 'a.ts'), 'old\n');
   git(root, 'add', 'a.ts');
@@ -234,11 +234,11 @@ test('a custom GIT_INDEX_FILE: the commit still carries the pack, nothing is los
   run('commit', '-q', '-m', 'custom');
   const pack = packIn(root, 'HEAD');
   assert.match(pack, /\.agent-trace\/.+\.jsonl$/);
-  // the next hook run sees HEAD holding a pack the real index lacks and cannot re-stage it through a non-default index:
-  // it keeps the records (unusual setup, small leak) instead of dropping them
+  // since 1.2 (#69) the next hook run stages the pack into the real index whatever the scratch index is called, and then drops the records
   run('commit', '-q', '--allow-empty', '-m', 'custom 2');
+  assert.deepEqual(inflight(root), []);
   assert.equal(packIn(root, 'HEAD'), pack);
-  // a plain commit with the default index re-stages the pack and clears the records
+  // and a plain commit with the default index is no different
   git(root, 'commit', '-q', '--allow-empty', '-m', 'plain');
   assert.equal(packIn(root, 'HEAD'), pack);
   assert.deepEqual(inflight(root), []);
