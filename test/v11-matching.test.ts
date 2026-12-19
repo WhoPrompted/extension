@@ -118,7 +118,7 @@ describe('matching and labels (1.1)', () => {
       setup(entry(t, { tool, model: undefined, pending: pend(model, { call: 'tc-none' }) }));
       const v = hover(doc(t), 0)!;
       assert.match(v, want, tool);
-      assert.ok(v.includes('](command:whoprompted.copySessionId'), `${tool}: Copy session ID, never Open session`);
+      assert.ok(v.includes('](command:whoprompted.copySessionId'), `${tool}: a session ID that is not in the agent's resume format keeps Copy session ID`);
     }
     setup(entry(t, { tool: 'someagent', model: undefined, pending: undefined }));
     assert.match(hover(doc(t), 0)!, /^someagent · model unknown/, 'an agent with no part: its bare name');
