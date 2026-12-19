@@ -5,7 +5,27 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { UUID } from './claude-code';
-import { addLine, type Change, type EditorAgent, escapesRepo, fence, git, gitPath, hasFile, HOOK_HOME, type Item, read, readHook, type Plan, type Repo, type Scope, type Status, symlinkWhy, utf8Only, win } from '../setup';
+import {
+  addLine,
+  type Change,
+  type EditorAgent,
+  escapesRepo,
+  fence,
+  git,
+  gitPath,
+  hasFile,
+  HOOK_HOME,
+  type Item,
+  read,
+  readHook,
+  type Plan,
+  type Repo,
+  type Scope,
+  type Status,
+  symlinkWhy,
+  utf8Only,
+  win,
+} from '../setup';
 
 export const LOADER_MARK = 'Written by WhoPrompted';
 // pi loads every .ts or .js file in its extensions folder with jiti and calls the default export with its API. A native require of the CJS bundle works under

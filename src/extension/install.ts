@@ -145,7 +145,9 @@ export function windowsPlan(node: string, hookPath: string, scope: Scope | undef
   const hook = hookPath.replace(/\\/g, '/');
   const line = (share: boolean) => `"${node.replace(/\\/g, '/')}" "${hook}"${share ? ' share' : ''}`;
   if (!scope && !repo) return { changes: [], manual: [] }; // only agents that set up by themselves on Windows were chosen
-  const manual = ['> WhoPrompted does not set these up automatically on Windows. Copy them by hand. They point at the stable copy of `hook.js` in your home folder, so an extension update does not break them.'];
+  const manual = [
+    '> WhoPrompted does not set these up automatically on Windows. Copy them by hand. They point at the stable copy of `hook.js` in your home folder, so an extension update does not break them.',
+  ];
   if (scope) for (const a of supported()) manual.push(...[a.setup!.manual(scope, repo, line(false))].filter(Boolean));
   if (repo) manual.push(gitManual('Windows', `${line(true)} || true`), ignoreManual(repo.root)); // never block a commit
   return { changes: [], manual };
@@ -362,7 +364,8 @@ export async function removeChange(file: string, kind: Kind, root?: string, prev
   const before = raw.toString();
   // A file we cannot read without damage is never rewritten. Git config is exempt: git itself edits it. If our part may be in it, say so rather than "nothing to remove".
   if (kind !== 'gitconfig' && notUtf8(raw)) {
-    if (/whoprompted/i.test(before.replace(/\0/g, ''))) throw new NotUtf8(`${file} is not UTF-8 text and may hold WhoPrompted's part, so it was left unchanged; remove it by hand, or save it as UTF-8 and use Remove again`);
+    if (/whoprompted/i.test(before.replace(/\0/g, '')))
+      throw new NotUtf8(`${file} is not UTF-8 text and may hold WhoPrompted's part, so it was left unchanged; remove it by hand, or save it as UTF-8 and use Remove again`);
     return;
   }
   const part = supported().find((a) => a.setup!.kind === kind)?.setup; // the agent whose file format this is
@@ -408,7 +411,15 @@ export async function planRemoveRecorded(preview = true): Promise<{ changes: Cha
         const c = await removeChange(file, kind, undefined, preview);
         if (c) out.changes.push(c);
       } catch (e: any) {
-        out.skipped.push({ file, why: e instanceof NotUtf8 ? 'not UTF-8 text, and it may hold WhoPrompted\'s part; remove it by hand' : e instanceof GitCopyFailed ? `${e.message}; remove the [hook "whoprompted"] section by hand` : `could not be read: ${e?.message ?? e}` });
+        out.skipped.push({
+          file,
+          why:
+            e instanceof NotUtf8
+              ? "not UTF-8 text, and it may hold WhoPrompted's part; remove it by hand"
+              : e instanceof GitCopyFailed
+                ? `${e.message}; remove the [hook "whoprompted"] section by hand`
+                : `could not be read: ${e?.message ?? e}`,
+        });
       }
     }),
   );

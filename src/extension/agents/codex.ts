@@ -216,9 +216,7 @@ export const codex: EditorAgent = {
     hasHook: claudeHasHook, // same hooks.json shape: a PostToolUse entry whose command holds our marker
     choices: (repo) => [
       { label: 'All projects', description: codexFiles()[0], scope: 'user' },
-      ...(repo
-        ? [{ label: 'This repository only', description: join(basename(repo.root), REPO_FILE) + ' (not committed; Codex loads it only in a trusted project)', scope: 'repo' as Scope }]
-        : []),
+      ...(repo ? [{ label: 'This repository only', description: join(basename(repo.root), REPO_FILE) + ' (not committed; Codex loads it only in a trusted project)', scope: 'repo' as Scope }] : []),
     ],
     plan: planCodex,
     manual: () => '',

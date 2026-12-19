@@ -110,8 +110,7 @@ export function hookLine(node: string, share: boolean, hook = '$HOME/.whoprompte
 }
 // The Node a hook command points to: the shell guard's `[ -x "..." ]`, or on Windows the exec form's `command` itself (an absolute .exe path, ADR 0032).
 // `local` (node.ts) never returns a UNC or device path from it.
-export const nodeIn = (command: string) =>
-  local(/\[ -x "([^"]+)" \]/.exec(command)?.[1] ?? (win && isAbsolute(command) && /\.exe$/i.test(command) ? command : undefined));
+export const nodeIn = (command: string) => local(/\[ -x "([^"]+)" \]/.exec(command)?.[1] ?? (win && isAbsolute(command) && /\.exe$/i.test(command) ? command : undefined));
 // True if that Node is no longer executable (#47).
 export function nodeGone(command: string): boolean {
   const node = nodeIn(command);
