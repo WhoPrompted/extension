@@ -46,7 +46,8 @@ describe('Windows, simulated (#96, #131, #132)', () => {
     delete env.NODE_TEST_CONTEXT; // or the child would report to this runner instead of printing
     env.TEMP = env.TMP = tmpdir(); // os.tmpdir() reads these once it believes it is on Windows
     const r = spawnSync(process.execPath, [outfile], { encoding: 'utf8', timeout: 120_000, env });
-    const passed = Number(/^ℹ pass (\d+)/m.exec(r.stdout)?.[1] ?? 0);
+    // `ℹ` from the spec reporter, `#` from TAP, which Node 22 prints when the output is not a terminal (CI).
+    const passed = Number(/^(?:ℹ|#) pass (\d+)/m.exec(r.stdout)?.[1] ?? 0);
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.ok(passed >= 15, `the child ran its tests (${passed})\n${r.stdout}`);
   });
