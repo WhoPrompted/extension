@@ -1,6 +1,6 @@
 # 0027. Codex CLI hooks go in hooks.json only; Codex's hook trust stays the user's step
 
-- Status: accepted
+- Status: accepted (the Windows command is added by [ADR 0034](0034-codex-windows-command-through-cmd.md))
 - Date: 2026-12-12
 - Issue: #6 (the Codex CLI issue split from it)
 
