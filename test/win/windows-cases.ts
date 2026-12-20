@@ -5,7 +5,7 @@ import '../setup';
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { beforeEach, describe, test } from 'node:test';
 import { agentFor } from '../../src/extension/agents';
 import { claudeHasHook, stripClaude } from '../../src/extension/agents/claude-code';
@@ -622,4 +622,123 @@ describe('Claude Code on Windows, unsafe home folder (#146)', () => {
       assert.equal(passed, 3, r.stdout);
     });
   }
+});
+
+// #150, ADR 0040: a Node path in a repository's own hook entry is judged by a walk that never follows a link inside the repository. Host paths here (POSIX links); short
+// 8.3 names, junctions and substituted drives are confirmed on a real Windows machine under #127.
+describe('a repository hook entry whose Node.js path leads into the repository is never touched (#150)', () => {
+  beforeEach(resetHome);
+  const exe = (p: string) => (put(p, '#!/bin/sh\n'), chmodSync(p, 0o755), p);
+  const entry = (node: string) => ({ matcher: 'Edit|Write', hooks: [{ type: 'command', command: node, args: [HOOK] }] });
+  const claudeRepo = (root: string, node: string) => put(join(root, '.claude', 'settings.local.json'), JSON.stringify({ hooks: { PostToolUse: [entry(node)] } }));
+  const row = async (root: string, id = 'claude-repo') => (await status(winRepo(root), () => false)).find((r) => r.id === id)!;
+
+  test('a path inside the repository, or behind a link the repository commits, is "check by hand" with a reason, never installed or broken (AC1, AC2)', async () => {
+    put(HOOK, '//');
+    const root = repo();
+    const elsewhere = tmp('elsewhere');
+    exe(join(elsewhere, 'node.exe')); // it would be "installed" if the link were followed
+    symlinkSync(elsewhere, join(root, 'tools'));
+    for (const node of [join(root, 'portable', 'node.exe'), join(root, 'tools', 'node.exe'), join(root, 'dangling', 'node.exe')]) {
+      claudeRepo(root, node);
+      const r = await row(root);
+      assert.equal(r.state, 'check by hand', node);
+      assert.match(r.detail, /inside the repository, or behind a link in it/);
+    }
+    assert.equal((await status(winRepo(root), () => assert.fail('never run'))).find((r) => r.id === 'claude-repo')!.state, 'check by hand', 'mayRun is not asked');
+  });
+
+  test('another spelling of the repository folder: letter case, and a link outside the repository that leads into it (AC1)', async () => {
+    put(HOOK, '//');
+    const root = repo();
+    const into = join(tmp('links'), 'clone');
+    symlinkSync(root, into);
+    for (const node of [join(dirname(root), basename(root).toUpperCase(), 'x', 'node.exe'), join(into, 'tools', 'node.exe')]) {
+      claudeRepo(root, node);
+      assert.equal((await row(root)).state, 'check by hand', node);
+    }
+  });
+
+  test('a path that is not a full drive path is "check by hand" with a different reason (AC1, AC2)', async () => {
+    const root = repo();
+    put(
+      join(root, '.claude', 'settings.local.json'),
+      JSON.stringify({ hooks: { PostToolUse: [{ matcher: 'Edit|Write', hooks: [{ type: 'command', command: `[ -x "tools/node" ] && true` + ' .whoprompted/' }] }] } }),
+    );
+    const r = await row(root);
+    assert.equal(r.state, 'check by hand');
+    assert.match(r.detail, /not a full drive path/);
+    assert.ok(!/inside the repository/.test(r.detail));
+  });
+
+  test('a link chain outside the repository stays installed, and a gone Node.js stays broken (AC4)', async () => {
+    put(HOOK, '//');
+    const root = repo();
+    const real = tmp('real');
+    exe(join(real, 'node.exe'));
+    const hop = join(tmp('hop'), 'current');
+    symlinkSync(real, hop);
+    const top = join(tmp('top'), 'nodejs');
+    symlinkSync(hop, top);
+    claudeRepo(root, join(top, 'node.exe'));
+    assert.equal((await row(root)).state, 'installed');
+    claudeRepo(root, join(top, 'gone.exe'));
+    assert.equal((await row(root)).state, 'broken');
+    assert.match((await row(root)).detail, /is gone/);
+  });
+
+  test("user-level entries keep today's behaviour: a path inside a folder with that name is checked as before (AC5)", async () => {
+    put(HOOK, '//');
+    const root = repo();
+    put(settings(), JSON.stringify({ hooks: { PostToolUse: [entry(join(root, 'tools', 'node.exe'))] } }));
+    const r = (await status(winRepo(root), () => false)).find((x) => x.id === 'claude-user')!;
+    assert.equal(r.state, 'broken');
+  });
+
+  test('setup refuses an entry it must not check, with a manual step that says why; a gone Node.js outside the repository is still replaced (AC3, AC4)', async () => {
+    claudeVersion('2.1.150');
+    const root = repo();
+    claudeRepo(root, join(root, 'tools', 'node.exe'));
+    const plan = await planClaude(NODE, 'repo', winRepo(root));
+    assert.deepEqual(plan.changes, []);
+    assert.equal(plan.manual.length, 1);
+    assert.match(plan.manual[0], /inside the repository, or behind a link in it/);
+    claudeRepo(root, join(tmp('gone'), 'node.exe'));
+    const fixed = await planClaude(NODE, 'repo', winRepo(root));
+    assert.deepEqual(fixed.manual, []);
+    assert.ok(fixed.changes.some((c) => c.file === join(root, '.claude', 'settings.local.json')));
+  });
+
+  test('Codex CLI: status follows the same rule for .codex/hooks.json (AC1, AC2; the setup refusal needs a real drive path, #127)', async () => {
+    put(HOOK, '//');
+    const root = repo();
+    const codex = agentFor('codex')!.setup!;
+    const command = hookLine(join(root, 'tools', 'node'), false, undefined, 'codex');
+    put(join(root, '.codex', 'hooks.json'), JSON.stringify({ hooks: { PostToolUse: [{ matcher: 'apply_patch', hooks: [{ type: 'command', command, commandWindows: 'x' }] }] } }));
+    const rows = await codex.status(winRepo(root), () => false);
+    assert.equal(rows.find((r) => r.id === 'codex-repo')!.state, 'check by hand');
+  });
+
+  test('Remove still takes out such an entry, and only edits the settings file (AC9)', async () => {
+    const root = repo();
+    claudeRepo(root, join(root, 'tools', 'node.exe'));
+    const plan = await planRemove(['claude-repo'], winRepo(root));
+    assert.equal(plan.changes.length, 1);
+    assert.ok(!JSON.stringify(JSON.parse(plan.changes[0].after)).includes('node.exe'));
+  });
+
+  test('doubt fails closed: a link to a network path, or a loop of links, is never followed (AC1)', async () => {
+    put(HOOK, '//');
+    const root = repo();
+    const base = tmp('loop');
+    symlinkSync('//host/share/nodejs', join(base, 'net'));
+    symlinkSync(join(base, 'b'), join(base, 'a'));
+    symlinkSync(join(base, 'a'), join(base, 'b'));
+    for (const node of [join(base, 'net', 'node.exe'), join(base, 'a', 'node.exe')]) {
+      claudeRepo(root, node);
+      const r = await row(root);
+      assert.equal(r.state, 'check by hand', node);
+      assert.match(r.detail, /could not be checked safely/);
+    }
+  });
 });

@@ -20,6 +20,8 @@ import {
   MARK,
   type MayRun,
   nodeGone,
+  nodeIn,
+  repoNodeWhy,
   type Plan,
   read,
   readHook,
@@ -90,7 +92,17 @@ export function claudeDir(): string {
 export const claudeFiles = (repo?: Repo) => [join(claudeDir(), 'settings.json'), ...(repo ? [join(repo.root, LOCAL_SETTINGS)] : [])];
 
 // Stale: the old manual Windows line (it points into a versioned folder that goes away), or one whose Node is gone (#47).
-const staleHook = (h: any) => ours(h) && typeof h?.command === 'string' && (LEGACY.test(h.command) || nodeGone(h.command));
+const staleHook = (h: any, root?: string) => ours(h) && typeof h?.command === 'string' && (LEGACY.test(h.command) || nodeGone(h.command, root));
+// Repository scope (#150, Windows only): why one of our entries names a Node path that must not be touched, or undefined.
+const handWhy = (list: any[], root: string) =>
+  list
+    .flatMap((e) => (Array.isArray(e?.hooks) ? e.hooks : []))
+    .filter(ours)
+    .map((h: any) => {
+      const node = typeof h.command === 'string' ? nodeIn(h.command) : undefined;
+      return node && repoNodeWhy(node, root);
+    })
+    .find(Boolean);
 
 // No entry (#153): the refusal is the Node.js path itself, so the step names the reason and the fix and shows nothing to paste.
 const claudeManual = (file: string, why: string, e?: object | null) =>
@@ -151,12 +163,15 @@ export async function planClaude(node: string, scope: Scope, repo?: Repo): Promi
       return refuse('its "hooks" section has an unexpected shape');
     }
     const list: any[] = (data.hooks.PostToolUse ??= []);
+    const rr = scope === 'repo' ? repo!.root : undefined;
+    const hand = rr && handWhy(list, rr);
+    if (hand) return refuse(`the Node.js path in the hook already there was not checked: ${hand}. Check it, or remove that entry, then run setup again`, null);
     if (exclude) plan.changes.push(exclude);
-    if (list.some(hasOurs) && !list.some((e) => hasOurs(e) && e.hooks.some(staleHook))) return plan; // already set up, and its Node still exists
+    if (list.some(hasOurs) && !list.some((e) => hasOurs(e) && e.hooks.some((h: any) => staleHook(h, rr)))) return plan; // already set up, and its Node still exists
     // Replace our entry whose Node is gone (#47); the user's own hooks, in the same entry or beside it, stay.
     const kept = list.flatMap((e: any) => {
       if (!hasOurs(e)) return [e];
-      const hooks = e.hooks.filter((h: any) => !staleHook(h));
+      const hooks = e.hooks.filter((h: any) => !staleHook(h, rr));
       return hooks.length ? [{ ...e, hooks }] : [];
     });
     data.hooks.PostToolUse = kept.some(hasOurs) ? kept : [...kept, mine];
@@ -212,7 +227,7 @@ async function status(repo: Repo | undefined, mayRun: MayRun): Promise<Status[]>
       const list = JSON.parse((await readHook(file, id.endsWith('-user') ? undefined : repo?.root)) ?? '').hooks?.PostToolUse;
       command = Array.isArray(list) ? list.flatMap((e: any) => (Array.isArray(e?.hooks) ? e.hooks : [])).find(ours)?.command : undefined;
     } catch {}
-    out.push(await entryStatus(id, label, command, 'hook script', mayRun));
+    out.push(await entryStatus(id, label, command, 'hook script', mayRun, id.endsWith('-user') ? undefined : repo?.root));
   }
   return out;
 }

@@ -1,10 +1,10 @@
 // Building blocks shared by install.ts and every agent's editor part (ADR 0017): plan types, file and git helpers, the hook line and status checks.
 // No vscode import: plain Node, so dist/uninstall.js can use it. Parts import from here, never from install.ts.
 import { execFile } from 'node:child_process';
-import { accessSync, constants, type Dirent, existsSync } from 'node:fs';
+import { accessSync, constants, type Dirent, existsSync, lstatSync, readlinkSync, statSync } from 'node:fs';
 import { lstat, open, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import { type Launch, local, MIN_NODE, outside, versionOf } from './node';
 
 export { local, outside }; // defined in node.ts (the launch code needs them); parts and install code keep importing them from here
@@ -143,12 +143,73 @@ export function hookLine(node: string, share: boolean, hook = '$HOME/.whoprompte
 // The Node a hook command points to: the shell guard's `[ -x "..." ]`, or on Windows the exec form's `command` itself (an absolute .exe path, ADR 0032).
 // `local` (node.ts) never returns a UNC or device path from it.
 export const nodeIn = (command: string) => local(/\[ -x "([^"]+)" \]/.exec(command)?.[1] ?? (win && isAbsolute(command) && /\.exe$/i.test(command) ? command : undefined));
-// True if that Node is no longer executable (#47).
-export function nodeGone(command: string): boolean {
+// Windows, a Node path read from a repository's own hook entry (#150, ADR 0040): why that path must not be touched, or undefined if it may be.
+// Opening a path that runs through a link the repository commits can send the user's credentials to a host the author chose, and even `access` or `realpath` opens it.
+// So the resolved path is walked from the drive root one component at a time with `lstat` and `readlink` only. A link is followed inside its target (the user's
+// own nvm-windows or Scoop links stay fine), and the walk stops the moment a component is the repository root, by text or by device and inode, so nothing
+// inside the repository is ever looked at. Any doubt (not a drive path, a network or device link, too many links, an unreadable folder) is a reason too.
+// Not Windows, or no repository root (a user-level entry): no check. The drive-path rule keys off the separator so the faked-Windows tests can use host paths.
+const WALK_LINKS = 40;
+export function repoNodeWhy(node: string, root: string | undefined): string | undefined {
+  if (!win || !root) return;
+  const inside = 'the Node.js path is inside the repository, or behind a link in it';
+  const drive = sep === '\\' ? /^[A-Za-z]:[\\/]/.test(node) && !node.slice(2).includes(':') : isAbsolute(node);
+  if (!drive || /^[\\/]{2}/.test(node)) return 'the Node.js path is not a full drive path (relative, or without a drive letter)';
+  const unsure = 'the Node.js path could not be checked safely (a network or device link, too many links, or a folder that could not be read)';
+  const key = (p: string) =>
+    resolve(p)
+      .replace(/[\\/]+$/, '')
+      .toLowerCase();
+  const rootKey = key(root);
+  let rootId: { dev: bigint; ino: bigint } | undefined;
+  try {
+    rootId = statSync(root, { bigint: true });
+  } catch {} // text is the fallback
+  let cur = parse(resolve(node)).root;
+  let parts = relative(cur, resolve(node)).split(sep).filter(Boolean);
+  let links = 0;
+  let first = true; // the start of a walk (the drive root, or a link's target root) is looked at before any part is taken
+  for (;;) {
+    if (first) first = false;
+    else {
+      const part = parts.shift();
+      if (part === undefined) return;
+      cur = join(cur, part);
+    }
+    if (key(cur) === rootKey) return inside;
+    let st;
+    try {
+      st = lstatSync(cur, { bigint: true });
+    } catch (e: any) {
+      return e?.code === 'ENOENT' || e?.code === 'ENOTDIR' ? undefined : unsure;
+    }
+    if (st.isSymbolicLink()) {
+      if (++links > WALK_LINKS) return unsure;
+      let target: string;
+      try {
+        target = readlinkSync(cur);
+      } catch {
+        return unsure;
+      }
+      if (/^[\\/]{2}/.test(target) || /^[\\/]{2}/.test(resolve(dirname(cur), target))) return unsure;
+      const next = resolve(dirname(cur), target);
+      cur = parse(next).root;
+      parts = [...relative(cur, next).split(sep).filter(Boolean), ...parts];
+      first = true;
+      continue;
+    }
+    if (rootId && rootId.ino !== 0n && st.ino === rootId.ino && st.dev === rootId.dev) return inside;
+  }
+}
+// The Node path as every later check must see it: for a repository entry on Windows, the same resolved string the walk judged.
+const nodeAt = (node: string, root?: string) => (win && root ? resolve(node) : node);
+// True if that Node is no longer executable (#47). `root`: the repository, for an entry read from one of its files.
+export function nodeGone(command: string, root?: string): boolean {
   const node = nodeIn(command);
   if (!node) return false;
+  if (repoNodeWhy(node, root)) return false; // never touched; status shows it as check by hand
   try {
-    accessSync(node, constants.X_OK);
+    accessSync(nodeAt(node, root), constants.X_OK);
     return false;
   } catch {
     return true;
@@ -236,8 +297,9 @@ export interface Status {
 }
 
 // Why an installed hook command cannot run, or undefined.
-export async function broken(command: string, mayRun: MayRun): Promise<string | undefined> {
-  const node = nodeIn(command);
+export async function broken(command: string, mayRun: MayRun, root?: string): Promise<string | undefined> {
+  const found = nodeIn(command);
+  const node = found && nodeAt(found, root); // a repository entry's path: the string repoNodeWhy judged, which the caller has already cleared
   if (node) {
     try {
       accessSync(node, constants.X_OK);
@@ -256,9 +318,13 @@ export async function broken(command: string, mayRun: MayRun): Promise<string | 
 export type MayRun = (nodePath: string) => boolean | Promise<boolean>;
 
 // One status row for a hook command found in a config file (or none): installed, not installed, or broken with the reason.
-export async function entryStatus(id: Item, label: string, command: string | undefined, form: string, mayRun: MayRun): Promise<Status> {
+// `root`: the repository, for an entry read from one of its files (#150): a Node path that leads into it is never checked, run or opened.
+export async function entryStatus(id: Item, label: string, command: string | undefined, form: string, mayRun: MayRun, root?: string): Promise<Status> {
   if (!command) return { id, label, state: 'not installed', detail: '' };
-  const why = await broken(command, mayRun);
+  const node = nodeIn(command);
+  const hand = node && repoNodeWhy(node, root);
+  if (hand) return { id, label, state: 'check by hand', detail: `${form}; ${hand}` };
+  const why = await broken(command, mayRun, root);
   return why ? { id, label, state: 'broken', detail: `${form}; ${why}` } : { id, label, state: 'installed', detail: form };
 }
 

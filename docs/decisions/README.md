@@ -41,3 +41,4 @@ One file per decision: `NNNN-kebab-title.md`. Write them with the `adr` skill. A
 | [0036](0036-git-config-preview-from-git.md) | Every git config preview is what git itself writes to a copy of the file (amends 0007) | accepted |
 | [0037](0037-one-capped-reader-for-hook-files.md) | Setup, status and detection read hook and settings files through one capped reader that accepts only regular files (4 MB); a refusal is an error, never "absent" | accepted |
 | [0038](0038-split-wide-edits-into-bounded-records.md) | Capture splits a wide edit into several records, each under 500,000 bytes of ranges and line hashes; a range is never split (amends 0008) | accepted |
+| [0040](0040-windows-repo-node-path-no-follow-walk.md) | On Windows, a Node path from a repository hook entry is judged by a walk that never follows a link inside the repository; one that leads into it is never accessed (amends 0018) | accepted |
