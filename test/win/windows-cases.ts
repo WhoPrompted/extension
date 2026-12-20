@@ -4,6 +4,7 @@
 import '../setup';
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { beforeEach, describe, test } from 'node:test';
 import { agentFor } from '../../src/extension/agents';
@@ -20,6 +21,7 @@ import { HOME } from '../setup';
 
 assert.equal(process.platform, 'win32', 'this file must run with the platform faked');
 const HOOK = join(HOOK_HOME, 'hook.js');
+const SYSTEM_ROOT = process.env.SystemRoot; // other cases here unset it; a child Node on a real Windows host needs it
 const NODE = 'C:\\Program Files\\nodejs\\node.exe';
 const claudeVersion = (v: string) => mkdirSync(join(HOME, '.local', 'share', 'claude', 'versions', v), { recursive: true });
 const settings = () => claudeFiles()[0];
@@ -81,6 +83,13 @@ describe('Claude Code on Windows (#96, ADR 0032)', () => {
     const plan = await planClaude('C:\\odd"dir\\node.exe', 'user');
     assert.deepEqual(plan.changes, []);
     assert.match(plan.manual.join('\n'), /the Node\.js path has characters a shell line cannot hold safely/);
+  });
+
+  test('a plain home folder: the Git Bash line is written for an older Claude Code, no manual step (AC4)', async () => {
+    claudeVersion('2.1.100');
+    const plan = await planClaude(NODE, 'user');
+    assert.deepEqual(plan.manual, []);
+    assert.equal(plan.changes.length, 1);
   });
 
   test('a hook whose Node.js is gone (an absolute .exe that does not exist) is replaced, and status says it cannot run (AC7)', async () => {
@@ -535,4 +544,56 @@ describe('Node.js is found on Windows the way it is elsewhere (#96 AC6)', () => 
       restore();
     }
   });
+});
+
+// The hook path is fixed at import, so a home folder with `$` needs its own process: this file runs again with that home, only the cases named `unsafe home` (#146).
+describe('Claude Code on Windows, unsafe home folder (#146)', () => {
+  if (process.env.WP_TEST_HOME_NAME) {
+    beforeEach(resetHome);
+    const text = (p: { manual: string[] }) => p.manual.join('\n');
+    const OLD = ['2.1.100', undefined]; // an older version, and an unknown one
+
+    test('unsafe home: the Git Bash form is refused for both scopes with one manual step that holds no shell line (AC1, AC2)', async () => {
+      assert.ok(HOME.includes('$'), HOME);
+      for (const v of OLD) {
+        resetHome();
+        if (v) claudeVersion(v);
+        for (const scope of ['user', 'repo'] as const) {
+          const plan = await planClaude(NODE, scope, scope === 'repo' ? winRepo(repo()) : undefined);
+          assert.deepEqual(plan.changes, [], `${v} ${scope}`);
+          assert.equal(plan.manual.length, 1);
+          const t = text(plan);
+          assert.match(t, /the home folder path has characters a shell line cannot hold safely/);
+          assert.match(t, /Update Claude Code to 2\.1\.139 or later and run setup again/);
+          assert.ok(!t.includes('[ -f'), 'no guard line');
+          assert.ok(!t.includes('$HOME'), 'no shell line');
+          assert.ok(t.includes('"args"'), 'the no-shell entry');
+        }
+      }
+    });
+
+    test('unsafe home: both paths unsafe gives the home folder step only, once (AC6)', async () => {
+      const plan = await planClaude('C:\\odd"dir\\node.exe', 'user');
+      assert.equal(plan.manual.length, 1);
+      assert.match(text(plan), /home folder path/);
+      assert.ok(!/Node\.js path/.test(text(plan)));
+    });
+
+    test('unsafe home: Claude Code 2.1.139 or later is set up automatically, as today (AC3)', async () => {
+      claudeVersion('2.1.150');
+      const plan = await planClaude(NODE, 'user');
+      assert.deepEqual(plan.manual, []);
+      assert.equal(plan.changes.length, 1);
+    });
+  } else {
+    test('the cases for a home folder with a dollar sign pass in their own process', () => {
+      const env: NodeJS.ProcessEnv = { ...process.env, WP_TEST_HOME_NAME: 'ho$me1' };
+      if (SYSTEM_ROOT) env.SystemRoot = SYSTEM_ROOT;
+      delete env.NODE_TEST_CONTEXT;
+      const r = spawnSync(process.execPath, ['--test-name-pattern=unsafe home', process.argv[1]], { encoding: 'utf8', timeout: 120_000, env });
+      const passed = Number(/^(?:ℹ|#) pass (\d+)/m.exec(r.stdout)?.[1] ?? 0);
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.equal(passed, 3, r.stdout);
+    });
+  }
 });
