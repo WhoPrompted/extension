@@ -439,6 +439,11 @@ async function hooksInstalled(repo?: Repo): Promise<boolean> {
   return false;
 }
 
+const lacksHook = async (repo?: Repo) => {
+  for (const a of detect()) if (a.setup && a.slug && !(await hasHookIn(a, repo))) return true;
+  return false;
+};
+
 // ADR 0039: the first-run offer is made once per machine. Agents already set up are claimed silently; with none left, nothing is shown
 // and no marker is spent. Only the window that creates `.setup` shows the offer. Returns true when this load is done (the offer ran or could not be claimed).
 async function firstRun(ctx: vscode.ExtensionContext, node: NodeInfo): Promise<boolean> {
@@ -475,12 +480,14 @@ async function startup(ctx: vscode.ExtensionContext): Promise<void> {
   // Read before anything here can create ~/.whoprompted/offered (ADR 0039). The home folder is the machine's, unlike `globalState`, which belongs to the editor on the user's computer.
   const first = !offeredAtStart || (!!vscode.env.remoteName && !hasSetupMarker());
   if (wasMissing) {
-    await g.update(K.nodeMissing, false);
     // AC2c: Node is back and hooks are already there: they resume on their own, no re-offer.
-    if (!(await hooksInstalled(await currentRepo()))) {
+    const repo = await currentRepo();
+    if (await hooksInstalled(repo)) await g.update(K.nodeMissing, false);
+    else if (await lacksHook(repo)) {
+      await g.update(K.nodeMissing, false);
       await offerOnboarding(ctx, node); // the onboarding flow itself asks about this repository's sharing
       return;
-    }
+    } // else no supported agent is detected: nothing to offer, no .setup spent. The flag stays set, so the load where an agent appears offers (AC8, AC7)
   } else if (first) {
     if (await firstRun(ctx, node)) return;
   } else if (!hasSetupMarker() && hasOfferedFolder()) await claim(SETUP); // a local 1.1 machine: already offered, written silently

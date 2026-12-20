@@ -2,7 +2,7 @@
 // the editor's saved state (`globalState`) belongs to the user's computer and says nothing about a remote. A remote window is simulated with `env.remoteName`.
 import './setup';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, test } from 'node:test';
 import { AGENTS } from '../src/extension/agents';
@@ -160,7 +160,7 @@ describe('setup is offered once per machine (#59, ADR 0039)', () => {
       if (r) remote();
       await Promise.all([load(), load(), load()]);
       assert.equal(messages(OFFER).length, 1, r ? 'remote' : 'local');
-      // A window that starts between the winner's .setup and its agent claims may still name a leftover agent in a notice: accepted (ADR 0030, ADR 0039). Never a second offer, never two for one agent.
+      // Accepted race (ADR 0030, ADR 0039): a window that starts between the winner's .setup and its agent claims may show one notice for an agent the winner's offer also covers. Never a second offer.
       assert.ok(messages(NOTICE).length <= 1);
       assert.ok(existsSync(join(OFFERED, '.setup')));
       ui.log.length = 0;
@@ -267,5 +267,80 @@ describe('setup is offered once per machine (#59, ADR 0039)', () => {
     remote();
     await load();
     assert.equal(messages(OFFER).length, 0);
+  });
+
+  const nodeBack = { 'whoprompted.nodeMissing': true }; // what a load without Node.js leaves; CI has a Node.js in a fixed folder, and findNode has no seam to hide it
+
+  test('AC8, AC7: Node.js returns with no agent detected: nothing is shown, .setup is not spent, and the offer comes once an agent is found', async () => {
+    rmSync(join(HOME, '.claude'), { recursive: true, force: true });
+    const ctx = await load({ ...nodeBack });
+    assert.deepEqual(shown(), []);
+    assert.equal(existsSync(join(OFFERED, '.setup')), false);
+    assert.equal(ctx.store.get('whoprompted.nodeMissing'), true, 'still owed an offer');
+    claude();
+    await load(Object.fromEntries(ctx.store));
+    assert.equal(messages(OFFER).length, 1);
+    assert.ok(existsSync(join(OFFERED, '.setup')));
+  });
+
+  test('AC8, AC6: Node.js returns with every agent hooked: nothing is shown, .setup is not spent, and a later unhooked agent gets the offer on a remote', async () => {
+    remote();
+    claudeHooked();
+    const ctx = await load({ ...nodeBack });
+    assert.deepEqual(shown(), []);
+    assert.equal(existsSync(join(OFFERED, '.setup')), false);
+    assert.equal(ctx.store.get('whoprompted.nodeMissing'), false);
+    codex();
+    await load(Object.fromEntries(ctx.store));
+    assert.equal(messages(OFFER).length, 1);
+  });
+
+  test('AC6: after a load where every agent was hooked, a newly installed agent gets the notice on a local machine and the offer on a remote', async () => {
+    for (const r of [false, true]) {
+      resetHome();
+      reset();
+      answer();
+      claude();
+      claudeHooked();
+      if (r) remote();
+      await load();
+      assert.deepEqual(shown(), []);
+      codex();
+      await load();
+      if (r) {
+        assert.equal(messages(OFFER).length, 1, 'remote');
+        assert.equal(messages(NOTICE).length, 0);
+      } else {
+        assert.equal(messages(OFFER).length, 0, 'local');
+        assert.equal(messages(NOTICE).length, 1);
+        assert.ok((messages(NOTICE)[0] as { message: string }).message.includes('Codex CLI'));
+      }
+    }
+  });
+
+  test('AC9: a local machine with offered/ and no .setup whose .setup cannot be written is not offered again', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, async () => {
+    claimAll();
+    chmodSync(OFFERED, 0o500);
+    try {
+      await load({ 'whoprompted.onboardingOffered': true });
+      assert.deepEqual(shown(), []);
+      assert.equal(existsSync(join(OFFERED, '.setup')), false);
+    } finally {
+      chmodSync(OFFERED, 0o700);
+    }
+  });
+
+  test('Remove all data, then a real reload: setup is offered again (README)', async () => {
+    await load();
+    assert.equal(messages(OFFER).length, 1);
+    ui.log.length = 0;
+    ui.answer = (c: UiCall) =>
+      c.type === 'pick' && /agent hooks/.test(c.title) ? c.items.find((i: any) => i.act === 'wipe') : 'message' in c && /remove ALL data/.test(c.message) ? 'Apply' : undefined;
+    await state.commands.get('whoprompted.manageHooks')!();
+    assert.equal(existsSync(HOOK_HOME), false);
+    answer();
+    ui.log.length = 0;
+    await load(); // the editor's saved state was cleared too
+    assert.equal(messages(OFFER).length, 1);
   });
 });
