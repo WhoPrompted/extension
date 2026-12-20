@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { capture, MAX_HASHED_LINES } from '../src/hooks/capture';
+import { capture, MAX_HASHED_LINES, MAX_RECORD_BYTES } from '../src/hooks/capture';
 import { findRepo } from '../src/hooks/repo';
 import { hash, isStrong, lineHash } from '../src/hooks/spool';
 import { event, git, put, repo, tmp } from './helpers';
@@ -256,4 +256,57 @@ test('isStrong: letters and digits are strong, punctuation and blanks are weak (
   assert.equal(isStrong('   '), false);
   assert.equal(isStrong('x = 1'), true);
   assert.equal(isStrong('名前'), true);
+});
+
+// #26 (ADR 0038): a wide edit becomes several ordinary records, each far under the reader's 1,000,000-character line cap.
+const wide = (ranges: number, toolUseId: string) => {
+  const root = repo();
+  const file = join(root, 'wide.txt');
+  const text = Array.from({ length: ranges * 2 }, (_, i) => `line number ${i}`).join('\n') + '\n';
+  put(file, text);
+  const patch = Array.from({ length: ranges }, (_, i) => ({ newStart: 2 * i + 1, lines: [`+line number ${2 * i}`] }));
+  capture(event({ tool: 'Edit', file, patch, toolUseId }));
+  const files = readdirSync(pendingDir(root)).filter((n) => n.endsWith('.json'));
+  return { files, recs: files.map((n) => JSON.parse(readFileSync(join(pendingDir(root), n), 'utf8'))), raw: files.map((n) => readFileSync(join(pendingDir(root), n), 'utf8')) };
+};
+
+test('an edit of 5,000 separate ranges becomes two records that keep every range, hash and order (#26 AC1, AC5)', () => {
+  const { files, recs, raw } = wide(5000, 'toolu_five');
+  assert.equal(recs.length, 2);
+  assert.ok(files.includes('toolu_five.json') && files.includes('toolu_five-c1.json'));
+  assert.ok(raw.every((s) => s.length < 1_000_000));
+  assert.equal(new Set(recs.map((r) => r.id)).size, 2);
+  assert.equal(new Set(recs.map((r) => r.timestamp)).size, 1);
+  assert.equal(new Set(recs.map((r) => r.session_id)).size, 1);
+  const ordered = [...recs].sort((a, b) => a.ranges[0].start_line - b.ranges[0].start_line);
+  const all = ordered.flatMap((r) => r.ranges);
+  assert.deepEqual(
+    all.map((x: any) => x.start_line),
+    Array.from({ length: 5000 }, (_, i) => 2 * i + 1),
+  );
+  for (const r of ordered) {
+    assert.equal(r.line_hashes.length, r.ranges.length);
+    assert.ok(JSON.stringify(r.ranges).length + JSON.stringify(r.line_hashes).length <= MAX_RECORD_BYTES);
+  }
+  assert.deepEqual(
+    ordered.flatMap((r) => r.line_hashes),
+    Array.from({ length: 5000 }, (_, i) => [lineHash(`line number ${2 * i}`)]),
+  );
+});
+
+test('an edit of 40,000 separate ranges loads as records under the cap; none has line_hashes above the per-edit rule (#26 AC2)', () => {
+  const { recs, raw } = wide(40_000, 'toolu_forty');
+  assert.ok(recs.length > 1);
+  assert.ok(raw.every((s) => s.length < 1_000_000));
+  assert.equal(
+    recs.reduce((n, r) => n + r.ranges.length, 0),
+    40_000,
+  );
+  assert.ok(recs.every((r) => r.line_hashes === undefined));
+});
+
+test("an edit that fits one chunk keeps today's single record and file name (#26 AC4)", () => {
+  const { files, recs } = wide(10, 'toolu_small');
+  assert.deepEqual(files, ['toolu_small.json']);
+  assert.equal(recs.length, 1);
 });
