@@ -33,7 +33,7 @@ import {
 import { AGENTS, supported } from './agents';
 import { type EditorAgent, readHook } from './setup';
 import { find, findNode, MIN_NODE, type NodeInfo } from './node';
-import { claim, hasOfferedFolder } from './offered';
+import { claim, hasOfferedFolder, hasSetupMarker, SETUP } from './offered';
 
 const K = {
   offered: 'whoprompted.onboardingOffered',
@@ -209,6 +209,7 @@ async function offerSharing(ctx: vscode.ExtensionContext, node: NodeInfo): Promi
 }
 
 async function offerOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo): Promise<void> {
+  await claim(SETUP); // also the Node-returned re-offer: a later window is not a first run (ADR 0039)
   for (const a of detect()) if (a.setup && a.slug) await claim(a.slug); // the first-run offer covers what is found now (ADR 0030, decision 3)
   const a = await vscode.window.showInformationMessage('WhoPrompted can set up capture for your AI coding agents. Every change is shown and backed up before it is applied.', 'Set up', 'Not now');
   if (a === 'Set up') await runOnboarding(ctx, node);
@@ -221,9 +222,8 @@ async function hasHookIn(a: EditorAgent, repo?: Repo): Promise<boolean> {
   return false;
 }
 
-// #18, ADR 0030: one notice for supported agents that are installed, not set up, and never offered to this user. Claimed before it shows, so closing it counts.
-async function offerNewAgents(ctx: vscode.ExtensionContext, node: NodeInfo, v1Offered: boolean): Promise<void> {
-  if (v1Offered && !hasOfferedFolder()) await claim('claude-code'); // v1.0 offered Claude Code only
+// #18, ADR 0030: one notice for supported agents that are installed, not set up, and never offered on this machine. Claimed before it shows, so closing it counts.
+async function offerNewAgents(ctx: vscode.ExtensionContext, node: NodeInfo): Promise<void> {
   const repo = await currentRepo();
   const fresh: EditorAgent[] = [];
   for (const a of detect()) {
@@ -439,8 +439,27 @@ async function hooksInstalled(repo?: Repo): Promise<boolean> {
   return false;
 }
 
+// ADR 0039: the first-run offer is made once per machine. Agents already set up are claimed silently; with none left, nothing is shown
+// and no marker is spent. Only the window that creates `.setup` shows the offer. Returns true when this load is done (the offer ran or could not be claimed).
+async function firstRun(ctx: vscode.ExtensionContext, node: NodeInfo): Promise<boolean> {
+  const repo = await currentRepo();
+  let lacking = false;
+  for (const a of detect()) {
+    if (!a.setup || !a.slug) continue;
+    if (await hasHookIn(a, repo)) await claim(a.slug);
+    else lacking = true;
+  }
+  if (!lacking) return false;
+  const won = await claim(SETUP);
+  if (won === undefined) return true; // the home cannot be written: show nothing this load
+  if (!won) return false; // another window made the offer: carry on to the notice
+  await offerOnboarding(ctx, node);
+  return true;
+}
+
 async function startup(ctx: vscode.ExtensionContext): Promise<void> {
   const g = ctx.globalState;
+  const offeredAtStart = hasOfferedFolder();
   // Keep the stable hook copy current (ADR 0007, decision 1), on every OS: Windows hooks point at it too (ADR 0032).
   await syncHook(ctx.extension.extensionPath, ctx.extension.packageJSON.version).catch(() => {});
   await recordEditor(ctx.extension.extensionPath).catch(() => {}); // ADR 0011: lets the uninstall script find the last editor
@@ -453,17 +472,19 @@ async function startup(ctx: vscode.ExtensionContext): Promise<void> {
   }
   ctx.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => void offerSharing(ctx, node)));
   const wasMissing = g.get<boolean>(K.nodeMissing, false);
-  const v1Offered = g.get<boolean>(K.offered, false);
-  if (!g.get<boolean>(K.offered, false) || wasMissing) {
-    await g.update(K.offered, true);
+  // Read before anything here can create ~/.whoprompted/offered (ADR 0039). The home folder is the machine's, unlike `globalState`, which belongs to the editor on the user's computer.
+  const first = !offeredAtStart || (!!vscode.env.remoteName && !hasSetupMarker());
+  if (wasMissing) {
     await g.update(K.nodeMissing, false);
     // AC2c: Node is back and hooks are already there: they resume on their own, no re-offer.
-    if (!wasMissing || !(await hooksInstalled(await currentRepo()))) {
+    if (!(await hooksInstalled(await currentRepo()))) {
       await offerOnboarding(ctx, node); // the onboarding flow itself asks about this repository's sharing
       return;
     }
-  }
-  await offerNewAgents(ctx, node, v1Offered).catch(() => {}); // a failure here must not hide the sharing offer
+  } else if (first) {
+    if (await firstRun(ctx, node)) return;
+  } else if (!hasSetupMarker() && hasOfferedFolder()) await claim(SETUP); // a local 1.1 machine: already offered, written silently
+  await offerNewAgents(ctx, node).catch(() => {}); // a failure here must not hide the sharing offer
   await offerSharing(ctx, node);
 }
 

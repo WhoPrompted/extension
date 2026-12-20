@@ -53,7 +53,7 @@ Two or more lines you type that repeat, in order, adjacent lines an agent wrote 
 
 ### Set up capture (Claude Code, Codex CLI, GitHub Copilot, opencode and pi)
 
-On first start (and any time via the Command Palette: **WhoPrompted: Manage agent hooks**) the extension finds your agents and asks whether capture should run for all projects or this repository only. It also offers to set up sharing for the current repository. It shows every change as a diff first and writes nothing until you click Apply.
+On the first start on each machine (and any time via the Command Palette: **WhoPrompted: Manage agent hooks**) the extension finds your agents and asks whether capture should run for all projects or this repository only. It also offers to set up sharing for the current repository. It shows every change as a diff first and writes nothing until you click Apply. "Each machine" means the computer the extension runs on: your own, each SSH host, WSL distribution or dev container, and a rebuilt container counts as a new machine. Setup is offered once per machine (per user account on it), in any window or editor, when at least one supported agent is found without a hook; if none is found, or all of them are already set up, nothing is shown.
 
 Four things are kept current on every start, before you click anything, all in `~/.whoprompted/`: the extension's own copy of `hook.js` (with a small `package.json` that marks it CommonJS, so a `"type": "module"` package.json in a parent folder cannot break it), a `version` file, the `editors.json` list of editors that have WhoPrompted, and `plugin.cjs`, the code opencode's and pi's loaders run. If you set up Copilot, its launcher `copilot.sh` is also kept pointing at the current Node.js. No setting, hook or repository file is touched before Apply.
 
@@ -77,7 +77,7 @@ A pi line shows pi, the model pi used (as `provider/model`; "model unknown" when
 
 An opencode line shows opencode, the model opencode used for the session (as `provider/model`), the session ID and the time; the version is shown as unknown. WhoPrompted compares each file before and after opencode's edit, so a whole-file write over an existing file credits only the lines that changed, and a created file credits all its lines. A change that touches several files gets one record per file.
 
-When a later version of WhoPrompted supports an agent that is installed on your machine and not set up, it shows one notice at start-up naming it, with Set up and Don't ask again. Each agent is offered once per user account, across windows and editors: closing the notice counts, and an agent you already set up, or set up and removed, is never offered. Manage agent hooks still sets any agent up.
+When a later version of WhoPrompted supports an agent that is installed on your machine and not set up, it shows one notice at start-up naming it, with Set up and Don't ask again. Each agent is offered once per user account on each machine, across windows and editors: closing the notice counts, and an agent you already set up, or set up and removed, is never offered. Manage agent hooks still sets any agent up.
 
 ### Check, remove or restore hooks
 
