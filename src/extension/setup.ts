@@ -2,7 +2,7 @@
 // No vscode import: plain Node, so dist/uninstall.js can use it. Parts import from here, never from install.ts.
 import { execFile } from 'node:child_process';
 import { accessSync, constants, type Dirent, existsSync } from 'node:fs';
-import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
+import { lstat, open, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import { type Launch, local, MIN_NODE, outside, versionOf } from './node';
@@ -37,16 +37,48 @@ export interface Repo {
 }
 export type Scope = 'user' | 'repo' | 'commit'; // 'commit': a repository file the user will commit and share (Copilot only, ADR 0029)
 
-export const read = (f: string) =>
-  readFile(f, 'utf8').catch((e) => {
+// The most a hook-related file may hold. Matches the hook side (#89, #119); the largest file WhoPrompted reads here is plugin.cjs, about 30 KB. ADR 0037.
+export const MAX_READ = 4 * 1024 * 1024;
+// Thrown when a file is not a regular file or is over MAX_READ. Never `undefined`: setup reads that as "create this file", and the write would follow the link.
+export class RefusedFile extends Error {}
+// A file setup and Remove must leave alone: not UTF-8 text, or refused by the capped reader.
+export const isRefusal = (e: unknown): e is NotUtf8 | RefusedFile => e instanceof NotUtf8 || e instanceof RefusedFile;
+const refuse = (f: string, why: string) => new RefusedFile(`${f} ${why}, so it was not read`);
+// stat follows links (a dotfile manager's link to a regular file works). O_NONBLOCK stops open() blocking on a FIFO swapped in after the stat;
+// fstat on the handle and a read of at most MAX_READ + 1 bytes cover that swap and files that grow or misreport their size.
+export async function readBytes(f: string): Promise<Buffer | undefined> {
+  try {
+    const st = await stat(f);
+    if (!st.isFile()) throw refuse(f, 'is not a regular file');
+    if (st.size > MAX_READ) throw refuse(f, 'is over 4 MB');
+  } catch (e: any) {
+    if (e?.code === 'ENOENT') return undefined;
+    throw e;
+  }
+  const h = await open(f, constants.O_RDONLY | ((constants as any).O_NONBLOCK ?? 0)).catch((e) => {
     if (e?.code === 'ENOENT') return undefined;
     throw e;
   });
-export const readBytes = (f: string) =>
-  readFile(f).catch((e) => {
-    if (e?.code === 'ENOENT') return undefined;
-    throw e;
-  });
+  if (!h) return undefined;
+  try {
+    const st = await h.stat();
+    if (!st.isFile() || st.size > MAX_READ) throw refuse(f, st.isFile() ? 'is over 4 MB' : 'is not a regular file');
+    const parts: Buffer[] = [];
+    let n = 0;
+    for (;;) {
+      const chunk = Buffer.alloc(Math.min(65536, MAX_READ + 1 - n));
+      const { bytesRead } = await h.read(chunk, 0, chunk.length, null);
+      if (!bytesRead) break;
+      n += bytesRead;
+      if (n > MAX_READ) throw refuse(f, 'is over 4 MB');
+      parts.push(chunk.subarray(0, bytesRead));
+    }
+    return Buffer.concat(parts);
+  } finally {
+    await h.close();
+  }
+}
+export const read = async (f: string) => (await readBytes(f))?.toString('utf8');
 // NUL catches UTF-16 without a byte order mark; the round trip catches Latin-1 and other invalid UTF-8. A UTF-8 byte order mark survives both.
 export const notUtf8 = (b: Buffer) => b.includes(0) || !Buffer.from(b.toString('utf8'), 'utf8').equals(b);
 // Thrown by `utf8Only` and by Remove: a file we must not rewrite, because we cannot read it without damaging it.

@@ -24,7 +24,9 @@ import {
   type MayRun,
   nodeGone,
   notUtf8,
+  isRefusal,
   NotUtf8,
+  RefusedFile,
   outside,
   type Plan,
   read,
@@ -166,12 +168,13 @@ export async function planSharing(node: string, repo: Repo): Promise<Plan> {
         plan.manual.push(`### ${name}\n\nNot changed automatically (${symlinkWhy}).\n\nAdd to \`${file}\` yourself:\n\n${fence('', text)}`);
         continue;
       }
-      const before = await read(file);
-      if (hasLine(before, text)) continue;
+      let before: string | undefined;
       try {
+        before = await read(file);
+        if (hasLine(before, text)) continue;
         await utf8Only(file);
       } catch (e: any) {
-        if (!(e instanceof NotUtf8)) throw e;
+        if (!isRefusal(e)) throw e;
         plan.manual.push(`### ${name}\n\nNot changed automatically (${e.message}).\n\nAdd to \`${file}\` yourself:\n\n${fence('', text)}`);
         continue;
       }
@@ -233,7 +236,7 @@ export async function planSharing(node: string, repo: Repo): Promise<Plan> {
         // No `root`: `script` is git's resolved form, `root` the workspace's, so escapesRepo would refuse ordinary hooks. noLinks rechecks it at Apply.
         plan.changes.push({ label: 'Git pre-commit hook (this clone only), with the current Node.js', file: script, before: existing, after: lines.join('\n'), noLinks: true });
       } catch (err: any) {
-        if (!(err instanceof NotUtf8)) throw err;
+        if (!isRefusal(err)) throw err;
         plan.manual.push(gitManual(err.message, line));
       }
     } else if (!(await git(repo.root, 'config', '--get', 'core.hooksPath')).ok && existing === undefined) {
@@ -416,9 +419,11 @@ export async function planRemoveRecorded(preview = true): Promise<{ changes: Cha
           why:
             e instanceof NotUtf8
               ? "not UTF-8 text, and it may hold WhoPrompted's part; remove it by hand"
-              : e instanceof GitCopyFailed
-                ? `${e.message}; remove the [hook "whoprompted"] section by hand`
-                : `could not be read: ${e?.message ?? e}`,
+              : e instanceof RefusedFile
+                ? `${e.message}; if WhoPrompted's part is in it, remove it by hand`
+                : e instanceof GitCopyFailed
+                  ? `${e.message}; remove the [hook "whoprompted"] section by hand`
+                  : `could not be read: ${e?.message ?? e}`,
         });
       }
     }),
@@ -476,7 +481,7 @@ export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
     try {
       return await removeChange(file, kind, root);
     } catch (e: any) {
-      if (!(e instanceof NotUtf8 || e instanceof GitCopyFailed)) throw e;
+      if (!(isRefusal(e) || e instanceof GitCopyFailed)) throw e;
       plan.manual.push(`### ${file}\n\nNot changed automatically (${e.message}).`);
     }
   };
@@ -543,7 +548,7 @@ export async function status(repo?: Repo, mayRun: MayRun = () => false): Promise
     if (win) out.push({ id: 'git', label, state: 'check by hand', detail: 'WhoPrompted does not run git on Windows' });
     else {
       const cfg = await git(repo.root, 'config', '--local', '--get', 'hook.whoprompted.command');
-      const script = await read(join(await gitPath(repo.root, 'hooks'), 'pre-commit'));
+      const script = await read(join(await gitPath(repo.root, 'hooks'), 'pre-commit')).catch(() => undefined); // refused or unreadable: no script
       const inScript = script && stripBlock(script) !== undefined ? script.split('\n').find((l) => l.includes(MARK)) : undefined;
       out.push(cfg.ok ? await entryStatus('git', label, cfg.out, 'git config hook', mayRun) : await entryStatus('git', label, inScript, 'hook script', mayRun));
     }
