@@ -57,7 +57,7 @@ On first start (and any time via the Command Palette: **WhoPrompted: Manage agen
 
 Four things are kept current on every start, before you click anything, all in `~/.whoprompted/`: the extension's own copy of `hook.js` (with a small `package.json` that marks it CommonJS, so a `"type": "module"` package.json in a parent folder cannot break it), a `version` file, the `editors.json` list of editors that have WhoPrompted, and `plugin.cjs`, the code opencode's and pi's loaders run. If you set up Copilot, its launcher `copilot.sh` is also kept pointing at the current Node.js. No setting, hook or repository file is touched before Apply.
 
-Files it changes are backed up to `~/.whoprompted/backups/` first (with an `index.json` log), and writes are atomic. It never edits a settings file that git tracks, a husky/lefthook/pre-commit-framework file, or anything it cannot parse. In those cases it shows manual steps instead.
+Files it changes are backed up to `~/.whoprompted/backups/` first (with an `index.json` log), and writes are atomic. It never edits a settings file that git tracks (or, on Windows, one whose tracking it cannot check), a husky/lefthook/pre-commit-framework file, or anything it cannot parse. In those cases it shows manual steps instead.
 
 Hooks run from the copy of `hook.js` in `~/.whoprompted/`, so updating the extension never breaks them. Claude Code's settings are read from `$CLAUDE_CONFIG_DIR` when that is set to an absolute path, otherwise from `~/.claude`. Setting up again replaces a WhoPrompted hook whose Node.js was removed or moved.
 

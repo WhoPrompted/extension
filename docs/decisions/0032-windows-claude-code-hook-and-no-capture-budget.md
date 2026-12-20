@@ -19,7 +19,7 @@
 4. **Amends ADR 0007 decision 2 for the exec form only.** A missing Node or `hook.js` makes Claude Code show a non-blocking hook error on each edit until setup or Remove fixes it. The owner accepts this because Node.js is a stated requirement. Every other hook line keeps the guard.
 5. **Missing Node is an error, every OS.** When Node.js 18+ is not found, the extension shows an error message (not a warning) on every window load, in VS Code and Open VSX editors, with no "Don't show again".
 6. **Old hand-added entries.** One predicate, `ours(hook)`, marks WhoPrompted's Claude Code entries: `command` or any `args` item contains `.whoprompted/`, or matches the old manual Windows path `/\.whoprompted-\d[^\\/"]*[\\/]dist[\\/]hook\.js/i` (the versioned extension folder, as in `holdsWhoPrompted` in `uninstall.ts`). Status, Remove, uninstall and setup all use it; setup replaces such an entry like a stale one, so two never run side by side.
-7. **No git process on Windows.** Repository scope finds `info/exclude` from the git dir (`commondir` for a linked worktree) and decides "git tracks this file" by a byte search for `.claude/settings.local.json` in `<gitdir>/index`. A false positive refuses and shows the manual step.
+7. **No git process on Windows.** Repository scope finds `info/exclude` from the git dir (`commondir` for a linked worktree) and decides "git tracks this file" by a byte search for `.claude/settings.local.json` in `<gitdir>/index`, only for index versions 2 and 3 (read from the header; version 4 stores paths without their shared prefix, so the full path is not in the file). A version 4 index, one that cannot be read (anything but a missing file), one without the `DIRC` signature or with any other version refuses with a "could not check" manual step, whether or not the file is tracked (#147); a missing index means nothing is tracked. A false positive refuses and shows the manual step.
 
 ## Alternatives considered
 - Git Bash line whenever Git Bash is found, exec form only without it: keeps the guard, but adds Git Bash detection and a slower shell start on the common path. The owner chose exec form (2026-12-14).
@@ -31,7 +31,7 @@
 - Windows Claude Code setup gets the macOS/Linux flow (preview, backup, markers, status, Remove, Restore, uninstall), and capture survives extension updates.
 - A leftover exec-form entry is not inert: deleting `hook.js` (uninstall, ADR 0011; Remove all data, ADR 0031) no longer silences it. Both remove the entry first; status flags an entry whose Node or `hook.js` is gone, and startup restores `hook.js`.
 - Known limit: if version detection misses a newer Claude Code and Git Bash is absent, the Git Bash line runs in PowerShell and fails. The owner's hands-on Windows check (#127) covers it.
-- Known limit: the index byte search misses split-index and sparse checkouts; the result is a missed refusal, and the preview still shows the file.
+- Known limit: the index byte search still misses split-index and sparse checkouts (version 4, an unreadable or an unknown-version index refuse instead, #147); the result is a missed refusal, and the preview still shows the file.
 - Re-plan if Windows shows exec form rejected or `args` ignored, if Windows setup needs a git process, or if Claude Code's settings schema changes what `strip` can round-trip.
 - Users see no capture-time promise in the docs; a slow-hook report reopens #95.
 
