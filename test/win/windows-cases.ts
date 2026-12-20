@@ -5,7 +5,7 @@ import '../setup';
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { beforeEach, describe, test } from 'node:test';
 import { agentFor } from '../../src/extension/agents';
 import { claudeHasHook, stripClaude } from '../../src/extension/agents/claude-code';
@@ -653,7 +653,7 @@ describe('a repository hook entry whose Node.js path leads into the repository i
     const root = repo();
     const into = join(tmp('links'), 'clone');
     symlinkSync(root, into);
-    for (const node of [join(root.toUpperCase(), 'x', 'node.exe'), join(into, 'tools', 'node.exe')]) {
+    for (const node of [join(dirname(root), basename(root).toUpperCase(), 'x', 'node.exe'), join(into, 'tools', 'node.exe')]) {
       claudeRepo(root, node);
       assert.equal((await row(root)).state, 'check by hand', node);
     }
@@ -709,7 +709,7 @@ describe('a repository hook entry whose Node.js path leads into the repository i
     assert.ok(fixed.changes.some((c) => c.file === join(root, '.claude', 'settings.local.json')));
   });
 
-  test('Codex CLI: status and setup follow the same rule for .codex/hooks.json (AC1 to AC3)', async () => {
+  test('Codex CLI: status follows the same rule for .codex/hooks.json (AC1, AC2; the setup refusal needs a real drive path, #127)', async () => {
     put(HOOK, '//');
     const root = repo();
     const codex = agentFor('codex')!.setup!;
@@ -717,9 +717,6 @@ describe('a repository hook entry whose Node.js path leads into the repository i
     put(join(root, '.codex', 'hooks.json'), JSON.stringify({ hooks: { PostToolUse: [{ matcher: 'apply_patch', hooks: [{ type: 'command', command, commandWindows: 'x' }] }] } }));
     const rows = await codex.status(winRepo(root), () => false);
     assert.equal(rows.find((r) => r.id === 'codex-repo')!.state, 'check by hand');
-    const plan = await codex.plan(NODE, 'repo', winRepo(root));
-    assert.deepEqual(plan.changes, []);
-    assert.match(plan.manual.join('\n'), /inside the repository, or behind a link in it/);
   });
 
   test('Remove still takes out such an entry, and only edits the settings file (AC9)', async () => {
