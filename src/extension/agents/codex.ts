@@ -20,6 +20,8 @@ import {
   MARK,
   type MayRun,
   nodeGone,
+  repoNodeWhy,
+  nodeIn,
   type Plan,
   read,
   readHook,
@@ -54,7 +56,17 @@ export function codexWindowsLine(node: string, hook: string, systemRoot: string 
 const entry = (command: string, commandWindows?: string) => ({ matcher: 'apply_patch', hooks: [{ type: 'command', command, ...(commandWindows ? { commandWindows } : {}) }] });
 const hasOurs = (e: any) => Array.isArray(e?.hooks) && e.hooks.some((h: any) => typeof h?.command === 'string' && h.command.includes(MARK));
 // Windows: our entry without `commandWindows` runs nothing there, so it counts as stale (ADR 0034 decision 2).
-const staleHook = (h: any) => typeof h?.command === 'string' && h.command.includes(MARK) && (nodeGone(h.command) || (win && typeof h.commandWindows !== 'string'));
+const staleHook = (h: any, root?: string) => typeof h?.command === 'string' && h.command.includes(MARK) && (nodeGone(h.command, root) || (win && typeof h.commandWindows !== 'string'));
+// Repository scope (#150, Windows only): why one of our entries names a Node path that must not be touched, or undefined.
+const handWhy = (list: any[], root: string) =>
+  list
+    .flatMap((e) => (Array.isArray(e?.hooks) ? e.hooks : []))
+    .filter((h) => typeof h?.command === 'string' && h.command.includes(MARK))
+    .map((h: any) => {
+      const node = nodeIn(h.command);
+      return node && repoNodeWhy(node, root);
+    })
+    .find(Boolean);
 
 // Codex's folder: $CODEX_HOME when absolute (a relative one would resolve against the cwd), else ~/.codex. Read on every call.
 export function codexDir(): string {
@@ -135,12 +147,15 @@ export async function planCodex(node: string, scope: Scope, repo?: Repo): Promis
       return refuse('its "hooks" section has an unexpected shape');
     }
     const list: any[] = (data.hooks.PostToolUse ??= []);
+    const rr = scope === 'repo' ? repo!.root : undefined;
+    const hand = rr && handWhy(list, rr);
+    if (hand) return refuse(`the Node.js path in the hook already there was not checked: ${hand}. Check it, or remove that entry, then run setup again`, true);
     if (exclude) plan.changes.push(exclude);
-    if (list.some(hasOurs) && !list.some((e) => hasOurs(e) && e.hooks.some(staleHook))) return plan; // already set up, and its Node still exists
+    if (list.some(hasOurs) && !list.some((e) => hasOurs(e) && e.hooks.some((h: any) => staleHook(h, rr)))) return plan; // already set up, and its Node still exists
     // Replace our entry whose Node is gone (#47); the user's own hooks, in the same entry or beside it, stay.
     const kept = list.flatMap((e: any) => {
       if (!hasOurs(e)) return [e];
-      const hooks = e.hooks.filter((h: any) => !staleHook(h));
+      const hooks = e.hooks.filter((h: any) => !staleHook(h, rr));
       return hooks.length ? [{ ...e, hooks }] : [];
     });
     data.hooks.PostToolUse = kept.some(hasOurs) ? kept : [...kept, entry(command, commandWindows)];
@@ -191,7 +206,7 @@ async function status(repo: Repo | undefined, mayRun: MayRun): Promise<Status[]>
     const command: string | undefined = ours?.command;
     if (win && ours && typeof ours.commandWindows !== 'string') {
       out.push({ id, label, state: 'broken', detail: `${form}; it has no Windows command, so Codex on Windows runs nothing from it. Set up Codex again to add it` });
-    } else if (command || detected) out.push(await entryStatus(id, label, command, form, mayRun)); // no Codex here and no hook: no row to show
+    } else if (command || detected) out.push(await entryStatus(id, label, command, form, mayRun, id.endsWith('-user') ? undefined : repo?.root)); // no Codex here and no hook: no row to show
   }
   return out;
 }
