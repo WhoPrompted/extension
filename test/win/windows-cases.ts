@@ -239,6 +239,31 @@ describe('Claude Code on Windows (#96, ADR 0032)', () => {
     }
   });
 
+  test('Git Bash form with a Node.js path holding `$`: reason, both fixes, the no-shell entry only for 2.1.139 or later, no shell line (#153 AC3, AC5)', async () => {
+    for (const v of ['2.1.100', undefined]) {
+      resetHome();
+      if (v) claudeVersion(v);
+      for (const scope of ['user', 'repo'] as const) {
+        const plan = await planClaude('C:\\a$b\\node.exe', scope, scope === 'repo' ? winRepo(repo()) : undefined);
+        assert.deepEqual(plan.changes, []);
+        assert.equal(plan.manual.length, 1);
+        const t = plan.manual[0];
+        assert.match(t, /Node\.js path has characters a shell line cannot hold safely: `\$` or a backtick/);
+        assert.match(t, /Install Node\.js at a path without them, or update Claude Code to 2\.1\.139 or later, then run setup again/);
+        assert.match(t, /works only with Claude Code 2\.1\.139 or later/);
+        assert.ok(t.includes('"args"') && !t.includes('[ -f'), 'the no-shell entry, no guard line');
+      }
+    }
+  });
+
+  test('a normal Node.js path is not refused in the Git Bash form (#153 AC6)', async () => {
+    claudeVersion('2.1.100');
+    const plan = await planClaude(NODE, 'user');
+    assert.deepEqual(plan.manual, []);
+    assert.equal(plan.changes.length, 1);
+    assert.ok(hooksOf(plan.changes[0].after)[0].hooks[0].command.includes('"C:/Program Files/nodejs/node.exe"'));
+  });
+
   test('windowsPlan is only the git step and the ignore lines now: Claude Code is no manual step (ADR 0032)', () => {
     const plan = windowsPlan('C:/node.exe', HOOK, undefined, winRepo(tmp('r')));
     assert.ok(!plan.manual.join('\n').includes('Claude Code hook'));
