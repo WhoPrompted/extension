@@ -13,7 +13,7 @@ import { COPILOT_PS_LINE, LAUNCHER, launcher } from '../../src/extension/agents/
 import { findNode, launchOf, searchDirs } from '../../src/extension/node';
 import { OPEN_COMMAND, registerOpenSession } from '../../src/extension/session';
 import { reset, state } from '../vscode-stub';
-import { fileThere, hasFile, keepOutOfGit } from '../../src/extension/setup';
+import { fileThere, hasFile, keepOutOfGit, mergeAdds } from '../../src/extension/setup';
 import { applyChanges, HOOK_HOME, hookLine, planClaude, planRemove, status, syncLauncher, windowsPlan, type Repo } from '../../src/extension/install';
 import { claudeFiles } from '../../src/extension/agents/claude-code';
 import { git, put, repo, resetHome, tmp } from '../helpers';
@@ -740,5 +740,44 @@ describe('a repository hook entry whose Node.js path leads into the repository i
       assert.equal(r.state, 'check by hand', node);
       assert.match(r.detail, /could not be checked safely/);
     }
+  });
+});
+
+// Codex CLI on Windows is not covered here: its plan refuses early on a POSIX host (see the index-check case above), so this case uses Claude Code and Copilot.
+describe('two repository-only agents in one Windows run share one edit of info/exclude (#136 AC8)', () => {
+  beforeEach(resetHome);
+
+  test('both hook files and both lines are written, the file is one entry in the preview, git status is clean, and a later outside edit refuses every dependent', async () => {
+    claudeVersion('2.1.150');
+    const copilotNode = join(HOME, 'Program Files', 'nodejs', 'node.exe'); // host-absolute: Copilot refuses a `C:\...` path on this host
+    const run = async (root: string) => {
+      const r = winRepo(root);
+      const plans = [await planClaude(NODE, 'repo', r), await agentFor('copilot')!.setup!.plan(copilotNode, 'repo', r)];
+      assert.deepEqual(
+        plans.flatMap((p) => p.manual),
+        [],
+      );
+      return mergeAdds(plans.flatMap((p) => p.changes));
+    };
+    const root = repo({ 'a.txt': 'a\n' });
+    const exclude = join(root, '.git', 'info', 'exclude');
+    const changes = await run(root);
+    assert.equal(changes.filter((c) => c.file === exclude).length, 1, 'shown once');
+    const r = await applyChanges(changes);
+    assert.deepEqual(r.failed, [], 'no "changed since the preview"');
+    const lines = readFileSync(exclude, 'utf8').split('\n');
+    for (const f of ['.claude/settings.local.json', '.github/hooks/whoprompted.local.json']) {
+      assert.equal(lines.filter((l) => l === '/' + f).length, 1, f);
+      assert.ok(existsSync(join(root, f)), f);
+    }
+    assert.equal(git(root, 'status', '--porcelain'), '');
+
+    const other = repo({ 'a.txt': 'a\n' });
+    const later = await run(other);
+    writeFileSync(join(other, '.git', 'info', 'exclude'), '# outside\n');
+    const refused = await applyChanges(later);
+    assert.equal(refused.failed.length, 3, 'the exclude file, and both hook files that depend on it');
+    assert.equal(existsSync(join(other, '.claude', 'settings.local.json')), false);
+    assert.equal(existsSync(join(other, '.github', 'hooks', 'whoprompted.local.json')), false);
   });
 });

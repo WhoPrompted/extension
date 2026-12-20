@@ -63,7 +63,7 @@ async function planOpencode(_node: string, scope: Scope, repo?: Repo): Promise<P
         const ex = await gitPath(repo!.root, 'info/exclude');
         await utf8Only(ex);
         const exBefore = await read(ex);
-        exclude = { label: `Keep ${REPO_FILE} out of git (info/exclude, not committed)`, file: ex, before: exBefore, after: addLine(exBefore, '/' + REPO_FILE) };
+        exclude = { label: `Keep ${REPO_FILE} out of git (info/exclude, not committed)`, file: ex, before: exBefore, after: addLine(exBefore, '/' + REPO_FILE), adds: '/' + REPO_FILE };
       }
       if (await escapesRepo(repo!.root, file)) return refuse(symlinkWhy);
     }

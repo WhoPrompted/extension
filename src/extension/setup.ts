@@ -25,6 +25,7 @@ export interface Change {
   run?: () => Promise<void>; // custom write (git config); the default writes `after` to `file`
   beforeBytes?: Buffer; // the file's exact bytes at planning, when `before` is only a lossy reading (not UTF-8); applyChanges compares bytes, `before` is for the preview
   afterBytes?: Buffer; // written instead of `after` (restore: the backup, byte for byte)
+  adds?: string; // one line this change appends to `file` (an info/exclude line): mergeAdds combines changes that add to the same file from the same text
   needs?: Change; // a repository-only hook names its `info/exclude` change: it is not written if that one was not
 }
 export interface Plan {
@@ -253,7 +254,33 @@ export async function keepOutOfGit(repo: Repo, rel: string, trackedWhy: string):
   const before = await read(ex);
   if (before?.split(/\r?\n/).includes('/' + rel)) return {};
   await utf8Only(ex);
-  return { exclude: { label: `Keep ${rel} out of git (info/exclude, not committed)`, file: ex, before, after: addLine(before, '/' + rel) } };
+  return { exclude: { label: `Keep ${rel} out of git (info/exclude, not committed)`, file: ex, before, after: addLine(before, '/' + rel), adds: '/' + rel } };
+}
+// Several repository-only agents in one run each plan an edit of the same info/exclude from the same text; the second would be refused as "changed since the
+// preview" (#136). Changes that add a line to the same file from the same starting text become one change with every line (once), at the place of the first;
+// every hook that needed one of them needs the merged change. A lone change, and one prepared from different text, is left as it is.
+export function mergeAdds(changes: Change[]): Change[] {
+  const key = (c: Change) => JSON.stringify([c.file, c.before]); // JSON keeps "no file yet" apart from an empty one
+  const groups = new Map<string, Change[]>();
+  for (const c of changes) if (c.adds !== undefined) groups.set(key(c), [...(groups.get(key(c)) ?? []), c]);
+  const into = new Map<Change, Change>(); // every member of a merged group -> the merged change
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    const lines = [...new Set(g.map((c) => c.adds!))].filter((l) => !(g[0].before ?? '').split(/\r?\n/).includes(l));
+    let after = g[0].before;
+    for (const l of lines) after = addLine(after, l);
+    const one: Change = { ...g[0], label: `Keep ${lines.length} hook files out of git (info/exclude, not committed)`, after: after ?? '', adds: undefined };
+    for (const c of g) into.set(c, one);
+  }
+  if (!into.size) return changes;
+  const out: Change[] = [];
+  for (const c of changes) {
+    const m = into.get(c);
+    if (m) {
+      if (!out.includes(m)) out.push(m);
+    } else out.push(c.needs && into.has(c.needs) ? { ...c, needs: into.get(c.needs) } : c);
+  }
+  return out;
 }
 // Session existence checks (ADR 0035): names only, never a conversation, and only under an agent's own session folder. true: found; false: not
 // there (a missing folder counts); undefined: could not look (unreadable, or a Windows network or device path), and then nothing may open.
