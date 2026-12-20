@@ -30,4 +30,4 @@
 - `MAX_LINE` must never drop below `MAX_RECORD_BYTES` plus the envelope (path, ids, model). The 500 KB margin covers that.
 
 ## Confirmation
-Pending: confirmed when the human approves the plan on #26 (`/approve 26`).
+Confirmed: the human approved the plan on #26 on 2026-12-20 (G2). `test/trace-to-hover.test.ts` checks the 7,000, 10,000 and 20,000-range repros end to end, from the spool and from the committed pack.
