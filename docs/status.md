@@ -14,17 +14,17 @@
 **1.0.1 is released** (2026-12-11, `patch`; PR #76, GitHub release `v1.0.1`, `publish.yml` run 48817446312 green). Branch protection on `main` is on: `checks` and `hook-node18` required, no admin bypass (ADR 0014). 1.0.0: 2026-12-10, `major`. #9 (website, separate repo) is built, live and closed (reported by the owner on 2026-12-15).
 
 ## Queue (ordered)
-Empty. Nothing is approved and waiting, WIP 0 of 2 in `stage:building`, and nothing waits to merge into `dev`.
+1. [#149](https://github.com/WhoPrompted/extension/issues/149) A repository file linked to an endless device uses up memory at start-up (`type:security`, `sev:medium`, v1.2; approved 2026-12-20, ADR 0037 accepted; a blocking finding of the 1.2 pass). No dependencies. WIP 0 of 2 in `stage:building`.
 
 Not queued, in v2 (since 2026-12-19 every open issue has a milestone, owner's decision): #30, #39, #40, #98, #82, #17, #23, #79, #31 (parked), #84 (waits for a stable `@vscode/vsce` that declares minimatch 11) and #95 (parked for votes). In v1.2, waiting for a plan: #146, #147, #136, #59, #26.
 
 ## Blocked
-- Nothing is `blocked`. `/release` for 1.2 waits for the owner's #127 checks on the final build (they never block a PR merge) and for any blocking finding of this pass.
+- Nothing is `blocked`. `/release` for 1.2 waits for the owner's #127 checks on the final build (they never block a PR merge) and for #149 (the one blocking finding of this pass) to be fixed and merged.
 - Open VSX and the Marketplace list 1.1.0 (verified 2026-12-13).
 
 ## Handoff
 The 1.2 hardening pass (QA, Security, Docs) is done on `chore/harden-1.2`; see the report below. Next, by order:
-1. Fix any blocking finding and plan, approve and build the five low bugs added to v1.2 on 2026-12-19 (#146, #147, #136, #59, #26).
+1. Build #149 (`/build 149`, branch `fix/149-capped-reader`; ADR 0037 and its index row are uncommitted on `dev` and ship in that PR), then review and merge. After it, plan, approve and build the five low bugs added to v1.2 on 2026-12-19 (#146, #147, #136, #59, #26).
 2. The owner's checks on the final build, [#127](https://github.com/WhoPrompted/extension/issues/127) (assigned to the owner; close it when every item is ticked, before `/release`): the Windows checks for #96 (AC2 to AC9 and AC12, with Claude Code installed on Windows), #131 (Copilot) and #132 (Codex), and the Open session checks for #97 (every agent, on Windows and on macOS or Linux). Windows support for Claude Code, Copilot and Codex was built from the agents' documentation and tested only with a simulated platform; nothing has run on a real Windows machine. The unconfirmed points are #131 A1 to A3 (how Copilot and Windows PowerShell 5.1 treat the `powershell` command and an older `bash`-only entry) and #132 A1 to A3 (the `commandWindows` line in PowerShell 7, Windows PowerShell and cmd; silence when a file is missing; an empty hook environment).
 3. `/release` (G4), when the above is done.
 4. Also pending, by the owner: one look at the live store page (title, icon, banner, links, tags); optionally verify `main` protection with a failing test PR into `main` (close it unmerged).

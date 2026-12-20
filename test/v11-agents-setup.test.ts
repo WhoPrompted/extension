@@ -491,7 +491,7 @@ describe('1.1 editor parts', () => {
       put(join(real, 'hooks.json'), (await planRemove(['codex-user'])).changes[0].before!);
       mkdirSync(join(HOME, 'linked', '.codex'), { recursive: true });
       symlinkSync(join(real, 'hooks.json'), join(HOME, 'linked', '.codex', 'hooks.json'));
-      mkdirSync(join(root, 'dir', 'hooks.json'), { recursive: true }); // reading it fails with EISDIR
+      mkdirSync(join(root, 'dir', 'hooks.json'), { recursive: true }); // not a regular file: refused before any read (#149)
       const committed = join(root, '.github', 'hooks', 'whoprompted.json');
       put(committed, '{}');
       put(
@@ -511,7 +511,7 @@ describe('1.1 editor parts', () => {
       );
       const why = Object.fromEntries(skipped.map((s) => [s.file, s.why]));
       assert.match(why[join(HOME, 'linked', '.codex', 'hooks.json')], /symlink/);
-      assert.match(why[join(root, 'dir', 'hooks.json')], /could not be read/);
+      assert.match(why[join(root, 'dir', 'hooks.json')], /not a regular file, so it was not read/);
       assert.equal(Object.keys(why).length, 2);
       assert.equal(text(committed), '{}', 'a committed file is never planned');
     });
