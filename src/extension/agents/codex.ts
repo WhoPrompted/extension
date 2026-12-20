@@ -68,9 +68,9 @@ const trustNote = (scope: Scope) =>
   (scope === 'repo' ? ' Codex loads a repository hook only in a project you have trusted.' : '') +
   ' If WhoPrompted later changes the hook (a different Node.js, for example), trust it again.';
 
-const codexManual = (file: string, why: string, command: string, commandWindows?: string) =>
+const codexManual = (file: string, why: string, command: string, commandWindows?: string, noEntry = false) =>
   `### Codex CLI hook\n\nNot changed automatically (${why}).` +
-  (win && !commandWindows // Windows with no safe line: nothing to copy
+  (noEntry || (win && !commandWindows) // an unsafe Node.js path (#153), or Windows with no safe line: nothing to copy
     ? ''
     : `\n\nAdd this to \`${file}\`, merging with any existing \`hooks\` entry:\n\n` + fence('json', JSON.stringify({ hooks: { PostToolUse: [entry(command, commandWindows)] } }, null, 2)));
 
@@ -96,10 +96,11 @@ export async function planCodex(node: string, scope: Scope, repo?: Repo): Promis
   const command = hookLine(node, false, undefined, 'codex');
   const w = win ? codexWindowsLine(node, join(HOOK_HOME, 'hook.js'), process.env.SystemRoot) : undefined;
   const commandWindows = w && 'line' in w ? w.line : undefined;
-  const refuse = (why: string) => (plan.manual.push(codexManual(file, why, command, commandWindows)), plan);
+  const refuse = (why: string, noEntry = false) => (plan.manual.push(codexManual(file, why, command, commandWindows, noEntry)), plan);
   try {
     if (w && 'why' in w) return refuse(w.why);
-    if (!win && !safeNode(node)) return refuse('the Node.js path has characters a shell line cannot hold safely');
+    if (!win && !safeNode(node))
+      return refuse('the Node.js path has characters a shell line cannot hold safely: `"`, `$`, a backtick, `\\` or a line break. Install Node.js at a path without them, then run setup again', true);
     // Before anything opens a repository file: a committed symlink to a network path must not be followed.
     if (scope === 'repo' && (await escapesRepo(repo!.root, file))) return refuse(symlinkWhy);
     // No shell: `codex --version` through execFile, or the npm package's own file for a `.cmd` shim. Not found or unreadable: go on, and on Windows say which version is needed.
