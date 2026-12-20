@@ -4,7 +4,7 @@
 import './setup';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, test } from 'node:test';
 import { capture } from '../src/hooks/capture';
@@ -211,6 +211,22 @@ describe('a record follows a rename git recognises in the same commit (#56)', ()
     inRepo(root, share);
     assert.deepEqual(packPaths(root), ['a.ts']);
   });
+
+  // The old name's parent folder is replaced by a link to a folder outside the repository (a junction on Windows, so no skip is needed).
+  for (const [label, outsideHasFile] of [['holds the same name', true], ['does not hold the name', false]] as const) {
+    test(`the parent folder of the old name becomes a link to an outside folder that ${label}: the records follow the rename (#151)`, () => {
+      const root = renameRepo({ 'dir/file.ts': 'one\ntwo\n' });
+      edit(root, 'dir/file.ts', 'one\ntwo\nagent\n');
+      git(root, 'mv', 'dir/file.ts', 'moved.ts');
+      rmSync(join(root, 'dir'), { recursive: true, force: true });
+      const outside = tmp('outside');
+      if (outsideHasFile) put(join(outside, 'file.ts'), 'outside\n');
+      symlinkSync(outside, join(root, 'dir'), 'junction');
+      inRepo(root, share);
+      assert.deepEqual(packPaths(root), ['moved.ts']);
+      assert.deepEqual(spoolOf(root, 'pending'), []);
+    });
+  }
 
   test('a deleted file, a removal and an addition in separate commits, and a mostly rewritten file keep their records (AC5, AC7)', () => {
     const root = renameRepo();
