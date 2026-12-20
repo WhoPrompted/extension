@@ -92,9 +92,10 @@ export const claudeFiles = (repo?: Repo) => [join(claudeDir(), 'settings.json'),
 // Stale: the old manual Windows line (it points into a versioned folder that goes away), or one whose Node is gone (#47).
 const staleHook = (h: any) => ours(h) && typeof h?.command === 'string' && (LEGACY.test(h.command) || nodeGone(h.command));
 
-const claudeManual = (file: string, why: string, e: object) =>
-  `### Claude Code hook\n\nNot changed automatically (${why}).\n\nAdd this to \`${file}\`, merging with any existing \`hooks\` entry:\n\n` +
-  fence('json', JSON.stringify({ hooks: { PostToolUse: [e] } }, null, 2));
+// No entry (#153): the refusal is the Node.js path itself, so the step names the reason and the fix and shows nothing to paste.
+const claudeManual = (file: string, why: string, e?: object | null) =>
+  `### Claude Code hook\n\nNot changed automatically (${why}).` +
+  (e ? `\n\nAdd this to \`${file}\`, merging with any existing \`hooks\` entry:\n\n` + fence('json', JSON.stringify({ hooks: { PostToolUse: [e] } }, null, 2)) : '');
 
 export async function planClaude(node: string, scope: Scope, repo?: Repo): Promise<Plan> {
   const plan: Plan = { changes: [], manual: [] };
@@ -103,7 +104,7 @@ export async function planClaude(node: string, scope: Scope, repo?: Repo): Promi
   const exec = win && execFormOk();
   const hook = fwd(join(HOOK_HOME, 'hook.js'));
   const mine = win ? (exec ? entry(fwd(node), [hook]) : entry(hookLine(fwd(node), false, hook))) : entry(hookLine(node, false));
-  const refuse = (why: string, e: object = mine) => (plan.manual.push(claudeManual(file, why, e)), plan);
+  const refuse = (why: string, e: object | null = mine) => (plan.manual.push(claudeManual(file, why, e)), plan);
   try {
     // The Git Bash line holds the home folder path in double quotes; a `$` or backtick there would be expanded and capture would silently do nothing (#146).
     // So that one manual step never shows that line (it would fail the same way): it shows the exec form, which has no shell, and says which Claude Code takes it.
@@ -113,7 +114,18 @@ export async function planClaude(node: string, scope: Scope, repo?: Repo): Promi
         entry(fwd(node), [hook]),
       );
     }
-    if (!exec && !safeNode(win ? fwd(node) : node)) return refuse('the Node.js path has characters a shell line cannot hold safely');
+    // An unsafe Node.js path (#153): a line built from it would fail silently, so no step shows it. Windows has no `"`, `\` or line break after `fwd`.
+    if (!exec && !safeNode(win ? fwd(node) : node)) {
+      return win
+        ? refuse(
+            'the Node.js path has characters a shell line cannot hold safely: `$` or a backtick. Install Node.js at a path without them, or update Claude Code to 2.1.139 or later, then run setup again. The entry below has no shell line, and works only with Claude Code 2.1.139 or later',
+            entry(fwd(node), [hook]),
+          )
+        : refuse(
+            'the Node.js path has characters a shell line cannot hold safely: `"`, `$`, a backtick, `\\` or a line break. Install Node.js at a path without them, then run setup again',
+            null, // no entry: it would hold the unsafe path
+          );
+    }
     let exclude: Change | undefined; // offered only once the settings file itself passes every check below
     if (scope === 'repo') {
       const k = await keepOutOfGit(repo!, LOCAL_SETTINGS, 'git tracks this file, so teammates without WhoPrompted would get the hook');

@@ -127,9 +127,10 @@ export async function gitConfigOnCopy(bytes: Buffer | undefined, argLists: strin
   }
 }
 
-const gitManual = (why: string, command: string) =>
-  `### Git hook (this clone)\n\nNot changed automatically (${why}).\n\nAdd this line to your pre-commit hook, after the commands already there. Keep \`|| true\`; do not use \`exit 0\`:\n\n` +
-  fence('sh', command);
+// No command (#153): the refusal is a path the line would hold, so the step names the reason and the fix and shows nothing to paste.
+const gitManual = (why: string, command?: string) =>
+  `### Git hook (this clone)\n\nNot changed automatically (${why}).` +
+  (command === undefined ? '' : `\n\nAdd this line to your pre-commit hook, after the commands already there. Keep \`|| true\`; do not use \`exit 0\`:\n\n` + fence('sh', command));
 // True if the clone's pre-commit hook file may not be written (#72). `gitPath` resolves links, so a committed hooks folder linked elsewhere would look like
 // any outside folder: judge git's unresolved path. Inside the worktree's folder (as text) the repository decides the file, so it gets the repository rule;
 // outside it (the clone's own .git/hooks, a shared worktree hooks folder, a core.hooksPath of the user's) only the file's own links count.
@@ -151,7 +152,15 @@ export function windowsPlan(node: string, hookPath: string, scope: Scope | undef
     '> WhoPrompted does not set these up automatically on Windows. Copy them by hand. They point at the stable copy of `hook.js` in your home folder, so an extension update does not break them.',
   ];
   if (scope) for (const a of supported()) manual.push(...[a.setup!.manual(scope, repo, line(false))].filter(Boolean));
-  if (repo) manual.push(gitManual('Windows', `${line(true)} || true`), ignoreManual(repo.root)); // never block a commit
+  if (repo) {
+    // The line holds both paths in double quotes (forward slashes, so only `$` and a backtick can remain): refuse rather than show a line that silently records nothing (#153).
+    const why = !safeNode(node.replace(/\\/g, '/'))
+      ? 'the Node.js path has characters a shell line cannot hold safely: `$` or a backtick. Install Node.js at a path without them, then run setup again'
+      : !safeNode(hook)
+        ? 'the home folder path has characters a shell line cannot hold safely: `$` or a backtick. Use a home folder path without them, then run setup again'
+        : undefined;
+    manual.push(why ? gitManual(why) : gitManual('Windows', `${line(true)} || true`), ignoreManual(repo.root)); // never block a commit
+  }
   return { changes: [], manual };
 }
 
@@ -181,7 +190,9 @@ export async function planSharing(node: string, repo: Repo): Promise<Plan> {
       plan.changes.push({ label: `${name}: add ${text}`, file, before, after: addLine(before, text), commit: true, root: repo.root });
     }
     if (!safeNode(node)) {
-      plan.manual.push(gitManual('the Node.js path has characters a shell line cannot hold safely', line));
+      plan.manual.push(
+        gitManual('the Node.js path has characters a shell line cannot hold safely: `"`, `$`, a backtick, `\\` or a line break. Install Node.js at a path without them, then run setup again'),
+      );
       return plan;
     }
     const script = join(await gitPath(repo.root, 'hooks'), 'pre-commit');
