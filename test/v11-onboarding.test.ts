@@ -204,10 +204,12 @@ describe('consent: nothing is written until Apply (#53 AC1, AC4)', () => {
       reset();
       mkdirSync(join(HOME, '.claude'), { recursive: true });
       mkdirSync(join(HOME, '.codex'), { recursive: true });
+      mkdirSync(OFFERED, { recursive: true });
+      writeFileSync(join(OFFERED, 'claude-code'), ''); // Claude Code was offered; the machine is not on its first run (ADR 0039)
       workspace.workspaceFolders = [{ uri: Uri.file(root) }];
       const before = await settled(HOME, root);
       respond(reply(/can now capture edits/, answer)); // the agents list, when "Set up" opens it, is not answered: cancelled
-      registerOnboarding(mkCtx({ [K_OFFERED]: true }) as never);
+      registerOnboarding(mkCtx() as never);
       await until(() => asked(/can now capture edits/), 'the notice');
       await sleep(200);
       assert.deepEqual(changed(before, await settled(HOME, root)), [], String(answer));
@@ -391,21 +393,22 @@ describe('Remove all data (#115 AC2 to AC8, ADR 0031)', () => {
 describe('the new-agent notice (#18, ADR 0030)', () => {
   const named = () => (ui.log.find((c) => c.type === 'info' && /can now capture edits/.test(c.message)) as Extract<UiCall, { message: string }> | undefined)?.message;
 
-  test('a 1.0 user is not told about Claude Code again, but is told about an installed agent it was never offered; a second start is quiet', async () => {
+  test('Claude Code is no longer claimed for a 1.0 flag (ADR 0039 removes ADR 0030 decision 4): the machine is on its first run and gets the one offer; a second start is quiet', async () => {
     resetHome();
     reset();
     mkdirSync(join(HOME, '.claude'), { recursive: true });
     mkdirSync(join(HOME, '.codex'), { recursive: true });
-    respond(reply(/can now capture edits/, "Don't ask again"));
-    registerOnboarding(mkCtx({ [K_OFFERED]: true }) as never); // offered by 1.0.x: the flag is set, there is no offered folder
-    await until(() => named(), 'the notice');
-    assert.ok(named()!.includes('Codex CLI'));
-    assert.ok(!named()!.includes('Claude Code'));
-    assert.ok(existsSync(join(OFFERED, 'claude-code')) && existsSync(join(OFFERED, 'codex')), 'closing it counts: claimed before it shows');
+    respond(reply(/set up capture for your AI coding agents/, 'Not now'));
+    registerOnboarding(mkCtx({ [K_OFFERED]: true }) as never); // offered by 1.0.x on another machine: the flag no longer decides anything
+    await until(() => asked(/set up capture for your AI/), 'the offer');
+    await sleep(200);
+    assert.equal(named(), undefined, 'the offer and the notice never both appear');
+    assert.ok(existsSync(join(OFFERED, 'claude-code')) && existsSync(join(OFFERED, 'codex')) && existsSync(join(OFFERED, '.setup')));
     ui.log.length = 0;
     registerOnboarding(mkCtx({ [K_OFFERED]: true }) as never);
     await sleep(400);
-    assert.equal(named(), undefined, 'once per agent per user');
+    assert.equal(named(), undefined, 'once per agent per machine');
+    assert.equal(asked(/set up capture for your AI/), false);
   });
 
   test('an agent whose hook is already set up is claimed silently, so a later Remove stays quiet', async () => {
@@ -429,14 +432,16 @@ describe('the new-agent notice (#18, ADR 0030)', () => {
     reset();
     mkdirSync(join(HOME, '.claude'), { recursive: true });
     mkdirSync(join(HOME, '.codex'), { recursive: true });
+    mkdirSync(OFFERED, { recursive: true });
+    writeFileSync(join(OFFERED, 'claude-code'), '');
     workspace.workspaceFolders = [{ uri: Uri.file(root) }];
     respond(reply(/can now capture edits/, 'Set up'));
-    registerOnboarding(mkCtx({ [K_OFFERED]: true }) as never);
+    registerOnboarding(mkCtx() as never);
     await until(() => asked(AGENTS_LIST), 'the agents list');
     const list = ui.log.find((c) => c.type === 'pick' && AGENTS_LIST.test(c.title)) as Extract<UiCall, { type: 'pick' }>;
     const slugs = list.items.map((i: any) => i.agent?.slug).filter(Boolean);
     assert.ok(slugs.includes('codex'));
-    assert.ok(!slugs.includes('claude-code'), 'Claude Code was claimed by 1.0, not named');
+    assert.ok(!slugs.includes('claude-code'), 'Claude Code was already offered here, not named');
     await sleep(200);
     assert.equal(asked(SHARING), false);
   });
