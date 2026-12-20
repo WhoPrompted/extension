@@ -213,7 +213,10 @@ describe('a record follows a rename git recognises in the same commit (#56)', ()
   });
 
   // The old name's parent folder is replaced by a link to a folder outside the repository (a junction on Windows, so no skip is needed).
-  for (const [label, outsideHasFile] of [['holds the same name', true], ['does not hold the name', false]] as const) {
+  for (const [label, outsideHasFile] of [
+    ['holds the same name', true],
+    ['does not hold the name', false],
+  ] as const) {
     test(`the parent folder of the old name becomes a link to an outside folder that ${label}: the records follow the rename (#151)`, () => {
       const root = renameRepo({ 'dir/file.ts': 'one\ntwo\n' });
       edit(root, 'dir/file.ts', 'one\ntwo\nagent\n');
