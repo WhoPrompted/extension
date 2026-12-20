@@ -219,7 +219,8 @@ describe('Claude Code on Windows (#96, ADR 0032)', () => {
     assert.deepEqual(n.manual, [], 'a missing index is not an error');
     assert.equal(n.changes.length, 2);
     // The same reason for the other agents that offer repository scope on Windows (AC4). Copilot goes through its own plan.
-    const copilot = await agentFor('copilot')!.setup!.plan(NODE, 'repo', winRepo(withIndex(4, {})));
+    // A host-absolute Node path, as in the Copilot cases below: Copilot refuses one the host does not see as absolute.
+    const copilot = await agentFor('copilot')!.setup!.plan(join(HOME, 'Program Files', 'nodejs', 'node.exe'), 'repo', winRepo(withIndex(4, {})));
     assert.match(copilot.manual.join('\n'), unsure, 'copilot');
     assert.deepEqual(copilot.changes, []);
     // Codex's plan refuses earlier on a POSIX host (its Windows line needs drive-letter paths for SystemRoot and the hook copy, and
