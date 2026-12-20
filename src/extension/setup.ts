@@ -156,7 +156,6 @@ export function nodeGone(command: string): boolean {
 }
 const unsureWhy =
   'setup could not check whether this file is tracked by git: the git index is version 4, or unreadable, or in a format it does not know. Nothing is written; add the hook by hand or choose "All projects"';
-('setup could not check whether git tracks this file (the git index is version 4, or unreadable, or not a format it knows), so it writes nothing; add the hook by hand or choose "All projects"');
 // Keeps a repository-only hook file out of git, for every agent that offers that scope (ADR 0032 decision 7). `rel` is the file's path from the repository root.
 // Windows runs no git (docs/security.md): "tracked" is a byte search of the index (versions 2 and 3 only; version 4, an unreadable or unknown index refuses, #147), and a false positive only refuses. On Windows Repo.commonDir is the
 // git dir itself (no git process to ask for the common one); a linked worktree's `commondir` file names the folder that holds info/exclude.
