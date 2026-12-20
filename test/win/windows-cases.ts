@@ -12,7 +12,7 @@ import { COPILOT_PS_LINE, LAUNCHER, launcher } from '../../src/extension/agents/
 import { findNode, launchOf, searchDirs } from '../../src/extension/node';
 import { OPEN_COMMAND, registerOpenSession } from '../../src/extension/session';
 import { reset, state } from '../vscode-stub';
-import { fileThere, hasFile } from '../../src/extension/setup';
+import { fileThere, hasFile, keepOutOfGit } from '../../src/extension/setup';
 import { applyChanges, HOOK_HOME, hookLine, planClaude, planRemove, status, syncLauncher, windowsPlan, type Repo } from '../../src/extension/install';
 import { claudeFiles } from '../../src/extension/agents/claude-code';
 import { git, put, repo, resetHome, tmp } from '../helpers';
@@ -209,12 +209,15 @@ describe('Claude Code on Windows (#96, ADR 0032)', () => {
     const n = await run(none);
     assert.deepEqual(n.manual, [], 'a missing index is not an error');
     assert.equal(n.changes.length, 2);
-    // The same reason for the other agents that offer repository scope on Windows.
-    for (const agent of ['codex', 'copilot'] as const) {
-      const plan = await agentFor(agent)!.setup!.plan(NODE, 'repo', winRepo(withIndex(4, {})));
-      assert.match(plan.manual.join('\n'), unsure, agent);
-      assert.deepEqual(plan.changes, []);
-    }
+    // The same reason for the other agents that offer repository scope on Windows (AC4). Copilot goes through its own plan.
+    const copilot = await agentFor('copilot')!.setup!.plan(NODE, 'repo', winRepo(withIndex(4, {})));
+    assert.match(copilot.manual.join('\n'), unsure, 'copilot');
+    assert.deepEqual(copilot.changes, []);
+    // Codex's plan refuses earlier on a POSIX host (its Windows line needs drive-letter paths for SystemRoot and the hook copy, and
+    // HOOK_HOME is the host's), so it never reaches the index check there: check the shared function it calls, with Codex's own file.
+    const codex = await keepOutOfGit(winRepo(withIndex(4, {})), '.codex/hooks.json', 'git tracks this file');
+    assert.ok('why' in codex, 'codex');
+    assert.match(codex.why, unsure, 'codex');
   });
 
   test('a repository whose git folder is a network or device path is refused before anything is read (AC3)', async () => {
