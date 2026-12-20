@@ -31,7 +31,7 @@ import {
   outside,
 } from './install';
 import { AGENTS, supported } from './agents';
-import { type EditorAgent, readHook } from './setup';
+import { type EditorAgent, mergeAdds, readHook } from './setup';
 import { find, findNode, MIN_NODE, type NodeInfo } from './node';
 import { claim, hasOfferedFolder } from './offered';
 
@@ -183,6 +183,7 @@ async function runOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo, only?
       plan.changes.push(...p.changes);
       plan.manual.push(...p.manual);
     }
+    plan.changes = mergeAdds(plan.changes);
     await execute(ctx, plan);
     return;
   }
@@ -190,6 +191,7 @@ async function runOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo, only?
   const plan: Plan = { changes: [], manual: [] };
   // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- comma expression, kept as written
   for (const p of plans) if (p) (plan.changes.push(...p.changes), plan.manual.push(...p.manual));
+  plan.changes = mergeAdds(plan.changes);
   await execute(ctx, plan);
 }
 
