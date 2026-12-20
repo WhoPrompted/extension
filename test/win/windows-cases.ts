@@ -3,7 +3,7 @@
 // Windows-only branches that need a drive letter (Codex's `commandWindows`) are covered by a pure-function test in the parent instead.
 import '../setup';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { basename, dirname, join } from 'node:path';
 import { beforeEach, describe, test } from 'node:test';
@@ -12,7 +12,9 @@ import { claudeHasHook, stripClaude } from '../../src/extension/agents/claude-co
 import { COPILOT_PS_LINE, LAUNCHER, launcher } from '../../src/extension/agents/copilot';
 import { findNode, launchOf, searchDirs } from '../../src/extension/node';
 import { OPEN_COMMAND, registerOpenSession } from '../../src/extension/session';
-import { reset, state } from '../vscode-stub';
+import { reset, state, ui, Uri, workspace, type UiCall } from '../vscode-stub';
+import { OFFERED } from '../../src/extension/offered';
+import { registerOnboarding } from '../../src/extension/onboarding';
 import { fileThere, hasFile, keepOutOfGit, mergeAdds } from '../../src/extension/setup';
 import { applyChanges, HOOK_HOME, hookLine, planClaude, planRemove, status, syncLauncher, windowsPlan, type Repo } from '../../src/extension/install';
 import { claudeFiles } from '../../src/extension/agents/claude-code';
@@ -779,5 +781,67 @@ describe('two repository-only agents in one Windows run share one edit of info/e
     assert.equal(refused.failed.length, 3, 'the exclude file, and both hook files that depend on it');
     assert.equal(existsSync(join(other, '.claude', 'settings.local.json')), false);
     assert.equal(existsSync(join(other, '.github', 'hooks', 'whoprompted.local.json')), false);
+  });
+});
+
+// The same through the real onboarding flow and the editor stub: the call that combines the plans on the Windows branch of onboarding.ts is covered only here.
+describe('onboarding on Windows shows and writes one combined edit of info/exclude (#136 AC8)', () => {
+  const savedPath = process.env.PATH;
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn: () => unknown, what: string) => {
+    for (let t = 0; t < 5000 && !fn(); t += 10) await sleep(10);
+    assert.ok(fn(), `timed out waiting for ${what}`);
+  };
+
+  test('Claude Code + Copilot, "this repository only", Apply: both hook files and lines written, the file is one diff tab, no "changed since the preview"', async () => {
+    try {
+      resetHome();
+      reset();
+      claudeVersion('2.1.150');
+      const root = repo({ 'a.txt': 'a\n' }); // before PATH is narrowed: it needs git
+      const bin = tmp('bin');
+      if (process.execPath.endsWith('.exe'))
+        copyFileSync(process.execPath, join(bin, 'node.exe')); // a real Windows host
+      else {
+        writeFileSync(join(bin, 'node.exe'), '#!/bin/sh\necho v22.0.0\n');
+        chmodSync(join(bin, 'node.exe'), 0o755);
+      }
+      process.env.PATH = bin;
+      mkdirSync(join(HOME, '.claude'), { recursive: true }); // Claude Code is detected by its folder, Copilot by a program on PATH
+      writeFileSync(join(bin, 'copilot.exe'), '');
+      mkdirSync(OFFERED, { recursive: true }); // no new-agent notice
+      for (const a of ['claude-code', 'copilot']) writeFileSync(join(OFFERED, a), '');
+      workspace.workspaceFolders = [{ uri: Uri.file(root) }];
+      const store = new Map<string, unknown>([['whoprompted.onboardingOffered', true]]);
+      const ctx = {
+        subscriptions: [] as unknown[],
+        globalState: { get: (k: string, d?: unknown) => (store.has(k) ? store.get(k) : d), update: async (k: string, v: unknown) => void store.set(k, v) },
+        extension: { extensionPath: join(__dirname, '..'), packageJSON: { version: '1.1.0' } },
+      };
+      registerOnboarding(ctx as never);
+      await until(() => ctx.subscriptions.length >= 3, 'start-up to find Node.js');
+      await sleep(150);
+      ui.answer = (c: UiCall) => {
+        const key = c.type === 'pick' ? c.title : 'message' in c ? c.message : '';
+        if (c.type !== 'pick') return /apply \d+ change\(s\)/.test(key) ? 'Apply' : undefined;
+        if (/agent hooks/.test(key)) return c.items.find((i: any) => i.act === 'install');
+        if (/set up capture for which agents/.test(key)) return c.items.filter((i: any) => ['claude-code', 'copilot'].includes(i.agent?.slug));
+        if (/where should capture run/.test(key)) return c.items.find((i: any) => i.scope === 'repo');
+        if (/Share captured records/.test(key)) return c.items.find((i: any) => i.value === false);
+      };
+      await state.commands.get('whoprompted.manageHooks')!();
+      const diffs = ui.log.filter((c): c is Extract<UiCall, { type: 'diff' }> => c.type === 'diff');
+      assert.equal(diffs.filter((d) => /info\/exclude/.test(d.title)).length, 1, diffs.map((d) => d.title).join(' | '));
+      assert.ok(!ui.log.some((c) => 'message' in c && /changed since the preview|not changed:/.test(c.message)), 'no warning');
+      const lines = readFileSync(join(root, '.git', 'info', 'exclude'), 'utf8').split('\n');
+      for (const f of ['.claude/settings.local.json', '.github/hooks/whoprompted.local.json']) {
+        assert.ok(existsSync(join(root, f)), f);
+        assert.equal(lines.filter((l) => l === '/' + f).length, 1, f);
+      }
+      process.env.PATH = savedPath;
+      assert.equal(git(root, 'status', '--porcelain'), '');
+    } finally {
+      process.env.PATH = savedPath;
+    }
   });
 });

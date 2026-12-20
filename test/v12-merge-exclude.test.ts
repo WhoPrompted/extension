@@ -1,13 +1,17 @@
 // #136: several repository-only agents in one run share one edit of info/exclude. The merge step on its own, then real applies on a real repository.
 import './setup';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { beforeEach, describe, test } from 'node:test';
 import { agentFor } from '../src/extension/agents';
 import { applyChanges, repoInfo, type Change, type Plan, type Repo } from '../src/extension/install';
+import { OFFERED } from '../src/extension/offered';
+import { registerOnboarding } from '../src/extension/onboarding';
 import { mergeAdds } from '../src/extension/setup';
 import { git, repo, resetHome } from './helpers';
+import { HOME } from './setup';
+import { reset, state, ui, Uri, workspace, type UiCall } from './vscode-stub';
 
 const NODE = process.execPath;
 const SLUGS = ['claude-code', 'codex', 'copilot', 'opencode', 'pi'] as const;
@@ -122,5 +126,50 @@ describe('one edit of info/exclude for every repository-only agent in a run (#13
     const [p] = await plansOf(root, ['codex']);
     assert.equal(mergeAdds(p.changes).length, 2);
     assert.deepEqual(mergeAdds(p.changes), p.changes);
+  });
+});
+
+// The real flow through the editor stub: the call in onboarding.ts that combines the plans is covered only here.
+describe('onboarding shows and writes the one combined edit (#136 AC1, AC3, AC4)', () => {
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn: () => unknown, what: string) => {
+    for (let t = 0; t < 5000 && !fn(); t += 10) await sleep(10);
+    assert.ok(fn(), `timed out waiting for ${what}`);
+  };
+
+  test('two agents, "this repository only", Apply: both hook files and both lines are written, the file is one diff tab, no "changed since the preview"', async () => {
+    resetHome();
+    reset();
+    const root = repo();
+    mkdirSync(join(HOME, '.claude'), { recursive: true }); // detected
+    mkdirSync(join(HOME, '.codex'), { recursive: true });
+    mkdirSync(OFFERED, { recursive: true }); // no new-agent notice
+    for (const a of ['claude-code', 'codex']) writeFileSync(join(OFFERED, a), '');
+    workspace.workspaceFolders = [{ uri: Uri.file(root) }];
+    const store = new Map<string, unknown>([['whoprompted.onboardingOffered', true]]);
+    const ctx = {
+      subscriptions: [] as unknown[],
+      globalState: { get: (k: string, d?: unknown) => (store.has(k) ? store.get(k) : d), update: async (k: string, v: unknown) => void store.set(k, v) },
+      extension: { extensionPath: resolve(__dirname, '..'), packageJSON: { version: '1.1.0' } },
+    };
+    registerOnboarding(ctx as never);
+    await until(() => ctx.subscriptions.length >= 3, 'start-up to find Node.js');
+    await sleep(150);
+    ui.answer = (c: UiCall) => {
+      const key = c.type === 'pick' ? c.title : 'message' in c ? c.message : '';
+      if (/agent hooks/.test(key) && c.type === 'pick') return c.items.find((i: any) => i.act === 'install');
+      if (/set up capture for which agents/.test(key) && c.type === 'pick') return c.items.filter((i: any) => ['claude-code', 'codex'].includes(i.agent?.slug));
+      if (/where should capture run/.test(key) && c.type === 'pick') return c.items.find((i: any) => i.scope === 'repo');
+      if (/Share captured records/.test(key) && c.type === 'pick') return c.items.find((i: any) => i.value === false);
+      if (/apply \d+ change\(s\)/.test(key)) return 'Apply';
+    };
+    await state.commands.get('whoprompted.manageHooks')!();
+    const diffs = ui.log.filter((c): c is Extract<UiCall, { type: 'diff' }> => c.type === 'diff');
+    assert.equal(diffs.filter((d) => /info\/exclude/.test(d.title)).length, 1, diffs.map((d) => d.title).join(' | '));
+    assert.ok(!ui.log.some((c) => 'message' in c && /changed since the preview|not changed:/.test(c.message)), 'no warning');
+    assert.ok(existsSync(join(root, '.claude', 'settings.local.json')) && existsSync(join(root, '.codex', 'hooks.json')));
+    const lines = readFileSync(join(root, '.git', 'info', 'exclude'), 'utf8').split('\n');
+    for (const f of ['/.claude/settings.local.json', '/.codex/hooks.json']) assert.equal(lines.filter((l) => l === f).length, 1, f);
+    assert.equal(git(root, 'status', '--porcelain'), '');
   });
 });
