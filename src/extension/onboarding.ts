@@ -296,7 +296,7 @@ export function mayRun(repo: Repo | undefined) {
 }
 
 async function removeFlow(ctx: vscode.ExtensionContext, repo: Repo | undefined): Promise<void> {
-  const found = (await status(repo, mayRun(repo))).filter((s) => s.state === 'installed' || s.state === 'broken');
+  const found = (await status(repo, mayRun(repo))).filter((s) => s.state === 'installed' || s.state === 'broken' || (s.state === 'check by hand' && s.id.endsWith('-repo'))); // a repository entry with a Node path that is not checked (#150) can still be removed
   if (!found.length) {
     if (isWindows) return execute(ctx, await planRemove([], repo), false); // the manual steps; no hook was found to pick from
     return void vscode.window.showInformationMessage('WhoPrompted: nothing to remove here.');
