@@ -40,3 +40,4 @@ One file per decision: `NNNN-kebab-title.md`. Write them with the `adr` skill. A
 | [0035](0035-open-session-for-every-agent.md) | Open a session with each agent's own resume command, started without a shell after a local check that the session exists; a Windows `.cmd` shim is never started (amends 0010, 0017) | accepted |
 | [0036](0036-git-config-preview-from-git.md) | Every git config preview is what git itself writes to a copy of the file (amends 0007) | accepted |
 | [0037](0037-one-capped-reader-for-hook-files.md) | Setup, status and detection read hook and settings files through one capped reader that accepts only regular files (4 MB); a refusal is an error, never "absent" | accepted |
+| [0038](0038-split-wide-edits-into-bounded-records.md) | Capture splits a wide edit into several records, each under 500,000 bytes of ranges and line hashes; a range is never split (amends 0008) | accepted |

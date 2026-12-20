@@ -84,7 +84,7 @@ Open issues:
 
 - #33 residual (low, macOS): a `/.vol/<device>/<inode>` path can name a folder below the clone's top folder by its own inode and skip the top folder. That inode exists only after the clone, so a committed file cannot name it (ADR 0018). Linux case-folding folders are covered by design but not tested.
 - #147 residual (low, Windows): the git-free "is it tracked" check still misses split-index and sparse-index repositories (version 4, an unreadable or an unknown-version index now refuse). The preview still shows the file.
-- #26 (low, from QA): a record longer than the pack line cap is dropped whole.
+- #26 resolved (ADR 0038): capture splits a wide edit into records of at most 500,000 bytes of ranges and line hashes, so none reaches the 1,000,000-character line cap. What remains is the readers' own caps (ADR 0021): more than 50,000 separate ranges in one file, or a pack over 16 MB, still drops part of the edit (accepted known limit).
 
 Accepted:
 
