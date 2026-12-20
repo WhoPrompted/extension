@@ -103,8 +103,16 @@ export async function planClaude(node: string, scope: Scope, repo?: Repo): Promi
   const exec = win && execFormOk();
   const hook = fwd(join(HOOK_HOME, 'hook.js'));
   const mine = win ? (exec ? entry(fwd(node), [hook]) : entry(hookLine(fwd(node), false, hook))) : entry(hookLine(node, false));
-  const refuse = (why: string) => (plan.manual.push(claudeManual(file, why, mine)), plan);
+  const refuse = (why: string, e: object = mine) => (plan.manual.push(claudeManual(file, why, e)), plan);
   try {
+    // The Git Bash line holds the home folder path in double quotes; a `$` or backtick there would be expanded and capture would silently do nothing (#146).
+    // So that one manual step never shows that line (it would fail the same way): it shows the exec form, which has no shell, and says which Claude Code takes it.
+    if (win && !exec && !safeNode(hook)) {
+      return refuse(
+        'the home folder path has characters a shell line cannot hold safely. Update Claude Code to 2.1.139 or later and run setup again. The entry below has no shell line, and works only with Claude Code 2.1.139 or later',
+        entry(fwd(node), [hook]),
+      );
+    }
     if (!exec && !safeNode(win ? fwd(node) : node)) return refuse('the Node.js path has characters a shell line cannot hold safely');
     let exclude: Change | undefined; // offered only once the settings file itself passes every check below
     if (scope === 'repo') {
