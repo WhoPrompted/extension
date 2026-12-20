@@ -42,6 +42,13 @@ function snapshot(...roots: string[]): Map<string, string> {
   for (const r of roots) if (existsSync(r)) walk(r);
   return out;
 }
+// A snapshot once no git config preview copy is in flight. Start-up and a fired workspace event can each still be building the sharing
+// preview, whose private copy lives in ~/.whoprompted/preview-* until git returns and is always removed then (gitConfigOnCopy, ADR 0036):
+// a snapshot taken mid-copy saw that folder as a write and failed on slow runners.
+async function settled(...roots: string[]): Promise<Map<string, string>> {
+  await until(() => !existsSync(HOOK_HOME) || !readdirSync(HOOK_HOME).some((n) => n.startsWith('preview-')), 'the git config preview copy to be removed');
+  return snapshot(...roots);
+}
 const changed = (a: Map<string, string>, b: Map<string, string>) => [...new Set([...a.keys(), ...b.keys()])].filter((k) => a.get(k) !== b.get(k)).sort();
 
 // ---- the person's answers ----
@@ -163,12 +170,12 @@ describe('consent: nothing is written until Apply (#53 AC1, AC4)', () => {
       const root = repo();
       const { manage } = await boot({ folder: root, pre: () => mkdirSync(join(HOME, '.codex'), { recursive: true }) });
       await s.setup?.(root);
-      const before = snapshot(HOME, root);
+      const before = await settled(HOME, root);
       respond(...s.rules);
       await manage();
       assert.ok(asked(s.reached), `the scenario never reached ${s.reached}`);
       for (const n of s.never ?? []) assert.equal(asked(n), false, `${n} was asked after the person stopped`);
-      assert.deepEqual(changed(before, snapshot(HOME, root)), []);
+      assert.deepEqual(changed(before, await settled(HOME, root)), []);
     });
 
   test('the first-run offer: "Not now" and closing it write nothing but the extension own files and the offered claims (#53 AC1)', async () => {
@@ -178,13 +185,13 @@ describe('consent: nothing is written until Apply (#53 AC1, AC4)', () => {
       mkdirSync(join(HOME, '.claude'), { recursive: true });
       const root = repo();
       workspace.workspaceFolders = [{ uri: Uri.file(root) }];
-      const before = snapshot(HOME, root);
+      const before = await settled(HOME, root);
       respond(reply(/set up capture for your AI coding agents/, answer));
       const ctx = mkCtx();
       registerOnboarding(ctx as never);
       await until(() => asked(/set up capture for your AI/), 'the first-run offer');
       await sleep(150);
-      assert.deepEqual(changed(before, snapshot(HOME, root)), []);
+      assert.deepEqual(changed(before, await settled(HOME, root)), []);
       assert.ok(existsSync(join(OFFERED, 'claude-code')), 'the claim is the extension own note, allowed (ADR 0030)');
       assert.equal(asked(AGENTS_LIST), false);
     }
@@ -198,12 +205,12 @@ describe('consent: nothing is written until Apply (#53 AC1, AC4)', () => {
       mkdirSync(join(HOME, '.claude'), { recursive: true });
       mkdirSync(join(HOME, '.codex'), { recursive: true });
       workspace.workspaceFolders = [{ uri: Uri.file(root) }];
-      const before = snapshot(HOME, root);
+      const before = await settled(HOME, root);
       respond(reply(/can now capture edits/, answer)); // the agents list, when "Set up" opens it, is not answered: cancelled
       registerOnboarding(mkCtx({ [K_OFFERED]: true }) as never);
       await until(() => asked(/can now capture edits/), 'the notice');
       await sleep(200);
-      assert.deepEqual(changed(before, snapshot(HOME, root)), [], String(answer));
+      assert.deepEqual(changed(before, await settled(HOME, root)), [], String(answer));
       if (answer === 'Set up') assert.ok(asked(AGENTS_LIST));
     }
   });
@@ -212,12 +219,12 @@ describe('consent: nothing is written until Apply (#53 AC1, AC4)', () => {
     for (const answer of ['No', undefined]) {
       const root = repo();
       const { ctx } = await boot({ folder: root });
-      const before = snapshot(HOME, root);
+      const before = await settled(HOME, root);
       respond(reply(/share which agent wrote what/, answer));
       events.workspaceFolders.fire();
       await until(() => asked(/share which agent wrote what/), 'the sharing offer');
       await sleep(100);
-      assert.deepEqual(changed(before, snapshot(HOME, root)), [], String(answer));
+      assert.deepEqual(changed(before, await settled(HOME, root)), [], String(answer));
       assert.equal((ctx.store.get('whoprompted.sharingOfferedRepos') as string[]).length, 1);
       const n = ui.log.length;
       events.workspaceFolders.fire();
@@ -233,7 +240,7 @@ describe('what Apply writes (#53 AC2, AC3)', () => {
     const settings = join(HOME, '.claude', 'settings.json');
     const original = JSON.stringify({ theme: 'dark', hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo done' }] }] } }, null, 2) + '\n';
     const { manage } = await boot({ folder: root, pre: () => put(join(HOME, '.claude', 'settings.json'), original) });
-    const before = snapshot(HOME, root);
+    const before = await settled(HOME, root);
     respond(act('install'), claudeOnly, allProjects, sharing(true), reply(APPLY, 'Apply'));
     await manage();
     const diffs = ui.log.filter((c): c is Extract<UiCall, { type: 'diff' }> => c.type === 'diff');
@@ -262,12 +269,12 @@ describe('what Apply writes (#53 AC2, AC3)', () => {
     assert.equal(git(root, 'status', '--porcelain'), '?? .gitattributes\n?? .gitignore');
 
     // second run: nothing to change, no Apply prompt, nothing written
-    const mid = snapshot(HOME, root);
+    const mid = await settled(HOME, root);
     ui.log.length = 0;
     await manage();
     assert.ok(asked(/already set up here\. Nothing to change/));
     assert.equal(asked(APPLY), false);
-    assert.deepEqual(changed(mid, snapshot(HOME, root)), []);
+    assert.deepEqual(changed(mid, await settled(HOME, root)), []);
   });
 });
 
