@@ -161,6 +161,62 @@ describe('Claude Code on Windows (#96, ADR 0032)', () => {
     assert.ok(!linked.changes.some((c) => c.file.includes('worktrees')), "nothing inside the worktree's own git folder");
   });
 
+  test('the index check refuses when it cannot tell: version 4, a short or foreign header and an unreadable index refuse; versions 2 and 3 and no index behave as before (#147)', async () => {
+    claudeVersion('2.1.150');
+    // Real git builds the indexes, so version 4's prefix compression is real: files that share a long prefix with their neighbours.
+    const withIndex = (version: number, files: Record<string, string>) => {
+      const root = repo({ 'a.txt': 'a\n', ...files });
+      git(root, 'update-index', '--index-version', String(version));
+      return root;
+    };
+    const tracked = { '.claude/settings.json': '{}\n', '.claude/settings.local.json': '{}\n' };
+    const run = async (root: string) => planClaude(NODE, 'repo', winRepo(root));
+    const unsure = /could not check whether this file is tracked by git/;
+    for (const v of [2, 3]) {
+      const t = await run(withIndex(v, tracked));
+      assert.match(t.manual.join('\n'), /git tracks this file/, `version ${v} tracked`);
+      assert.deepEqual(t.changes, []);
+      const u = await run(withIndex(v, {}));
+      assert.deepEqual(u.manual, [], `version ${v} untracked`);
+      assert.equal(u.changes.length, 2);
+    }
+    for (const files of [tracked, {}]) {
+      const r = await run(withIndex(4, files));
+      assert.match(r.manual.join('\n'), unsure, 'version 4 refuses whether or not the file is tracked');
+      assert.doesNotMatch(r.manual.join('\n'), /git tracks this file/);
+      assert.deepEqual(r.changes, []);
+    }
+    const bad = (bytes: (index: Buffer) => Buffer) => {
+      const root = withIndex(2, {});
+      const file = join(root, '.git', 'index');
+      writeFileSync(file, bytes(readFileSync(file)));
+      return root;
+    };
+    const header = (index: Buffer, version: number, sig = 'DIRC') => {
+      const copy = Buffer.from(index);
+      copy.write(sig, 0, 'latin1');
+      copy.writeUInt32BE(version, 4);
+      return copy;
+    };
+    for (const root of [bad((i) => i.subarray(0, 8)), bad((i) => header(i, 2, 'XXXX')), bad((i) => header(i, 5)), bad((i) => header(i, 1)), bad(() => Buffer.alloc(0))])
+      assert.match((await run(root)).manual.join('\n'), unsure);
+    const dir = withIndex(2, {});
+    rmSync(join(dir, '.git', 'index'));
+    mkdirSync(join(dir, '.git', 'index')); // unreadable as a file (EISDIR)
+    assert.match((await run(dir)).manual.join('\n'), unsure);
+    const none = withIndex(2, {});
+    rmSync(join(none, '.git', 'index'));
+    const n = await run(none);
+    assert.deepEqual(n.manual, [], 'a missing index is not an error');
+    assert.equal(n.changes.length, 2);
+    // The same reason for the other agents that offer repository scope on Windows.
+    for (const agent of ['codex', 'copilot'] as const) {
+      const plan = await agentFor(agent)!.setup!.plan(NODE, 'repo', winRepo(withIndex(4, {})));
+      assert.match(plan.manual.join('\n'), unsure, agent);
+      assert.deepEqual(plan.changes, []);
+    }
+  });
+
   test('a repository whose git folder is a network or device path is refused before anything is read (AC3)', async () => {
     claudeVersion('2.1.150');
     for (const commonDir of ['//evil-host/share/.git', '\\\\evil-host\\share\\.git', '\\\\?\\UNC\\evil\\share']) {
