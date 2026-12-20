@@ -6,6 +6,7 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSy
 import { join } from 'node:path';
 import { find } from '../extension/node';
 import { agentOf, hookAgent } from './agents';
+import { safePath } from './repo';
 import { META_KEY, PACK_DIR, type Pending } from './spool';
 
 // Windows resolves a bare program name from the current folder (the repo root in a hook) before PATH (#36), so there git
@@ -124,7 +125,9 @@ export function share(): void {
     // A case-insensitive disk finds the new file under the old name, so that test is skipped for a case-only rename.
     if (to.toLowerCase() !== old.toLowerCase()) {
       try {
-        if (lstatSync(join(root, old)).isFile()) return; // the old name exists again: its records stay with it
+        // A path through a linked folder leads outside the repository: it counts as gone, and is never looked at.
+        const at = join(root, old);
+        if (safePath(at, [root]) && lstatSync(at).isFile()) return; // the old name exists again: its records stay with it
       } catch {
         // not on disk
       }
