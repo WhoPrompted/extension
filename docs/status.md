@@ -2,33 +2,31 @@
 
 > Owned by the `release-train-engineer`. Updated as work lands. The GitHub `stage:` labels are the source of truth; this is the readable summary.
 
-- **Phase:** release (since 2026-12-22, for 1.2.0; harden 2026-12-19 to 2026-12-22; build ran 2026-12-13 to 2026-12-19)
+- **Phase:** build (since 2026-12-22, after 1.2.0; release 2026-12-22; harden 2026-12-19 to 2026-12-22)
 - **Stack:** TypeScript VS Code extension + Node hook ([ADR 0002](decisions/0002-stack.md))
 - **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
-**Releasing 1.2.0** (`minor`; milestone v1.2). Every v1.2 issue except #127 is merged into `dev` and closed, and stays `stage:hardening` or `stage:review` until the release is live: #26, #50, #56, #58, #59, #69, #70, #72, #83, #96, #97, #123, #131, #132, #136, #142, #146, #147, #149, #150, #151 and #153.
+**1.2.0 is released** (2026-12-22, `minor`; PR #163 version and changelog into `dev`, PR #164 `dev` to `main` as a merge commit `2459d4e`, GitHub release `v1.2.0`, `publish.yml` run 51089520770 green: package, Marketplace, Open VSX). The Marketplace and Open VSX both serve 1.2.0, and both files match the CI artifact (sha256). All 22 shipped issues are `stage:released`: #26, #50, #56, #58, #59, #69, #70, #72, #83, #96, #97, #123, #131, #132, #136, #142, #146, #147, #149, #150, #151 and #153.
 
-**Not verified at release:** the hands-on checks of [#127](https://github.com/WhoPrompted/extension/issues/127) are **not done** when 1.2.0 is released. The owner decided on 2026-12-22 to run them afterwards, on the installed 1.2.0: publish 1.2.0 to both stores, then publish the security advisory, then run the checks. A problem they find is fixed in a 1.2.1 patch. So nothing has run on a real Windows machine, and Open session has not been checked by hand. #127 stays open. No harden pass (QA, Security, Docs) covered the ten commits after `ec3e147` (#146, #147, #149, #150, #151, #153, #26, #136, #59 and a test fix): they have their own tests, review and CI only.
+**Not verified at release:** the hands-on checks of [#127](https://github.com/WhoPrompted/extension/issues/127) are **not done**. The owner decided on 2026-12-22 to run them on the published 1.2.0, after publishing the security advisory. A problem they find is fixed in a 1.2.1 patch. So nothing has run on a real Windows machine, and Open session has not been checked by hand. #127 and milestone v1.2 stay open until then. No harden pass (QA, Security, Docs) covered the ten commits after `ec3e147` (#146, #147, #149, #150, #151, #153, #26, #136, #59 and a test fix): they have their own tests, review and CI only.
 
 **1.1.0 is released** (2026-12-13, `minor`; PR #121 version and changelog into `dev`, PR #122 `dev` to `main` as a merge commit `53f288f`, GitHub release `v1.1.0`, `publish.yml` run 49128443342 green: package, Marketplace, Open VSX). The Marketplace shows 1.1.0 as the public version and its vspackage sha256 matches the CI artifact; Open VSX lists 1.1.0 as current. All 19 shipped issues are `stage:released` (#54, #88, #89, #90, #92, #113, #15, #18, #80, #115, #55, #57, #32, #33, #34, #107, #7, #53, #119); milestone v1.1 is closed. The owner hands-on verified the v1.1 manual checks on 2026-12-13; Copilot with Copilot Fusion (automatic model choice, see the #92 comment); opencode was run by the owner; pi and Codex CLI were not run by hand.
 
 **1.0.1 is released** (2026-12-11, `patch`; PR #76, GitHub release `v1.0.1`, `publish.yml` run 48817446312 green). Branch protection on `main` is on: `checks` and `hook-node18` required, no admin bypass (ADR 0014). 1.0.0: 2026-12-10, `major`. #9 (website, separate repo) is built, live and closed (reported by the owner on 2026-12-15).
 
 ## Queue (ordered)
-Empty for 1.2. In v2 (since 2026-12-19 every open issue but #127 has a later milestone, owner's decision): #30, #39, #40, #98, #82, #17, #23, #79, #31 (parked), #84 (waits for a stable `@vscode/vsce` that declares minimatch 11) and #95 (parked for votes).
+Empty. WIP 0 of 2 in `stage:building`. In v2 (since 2026-12-19 every open issue but #127 has a later milestone, owner's decision): #30, #39, #40, #98, #82, #17, #23, #79, #31 (parked), #84 (waits for a stable `@vscode/vsce` that declares minimatch 11) and #95 (parked for votes).
 
 ## Blocked
-- Nothing is `blocked`. The release waits for the owner's merges.
+- Nothing is `blocked`.
 
 ## Handoff
-Next, in order:
-1. Merge the 1.2.0 version PR into `dev`, then the `dev` to `main` promotion PR with a **merge commit**.
-2. Create the GitHub release `v1.2.0` and verify that both stores list 1.2.0 (`release-procedure` skill, steps 5 and 6).
-3. Publish the security advisory, once 1.2.0 is live in both stores.
-4. Install the published 1.2.0 and run the owner's checks, [#127](https://github.com/WhoPrompted/extension/issues/127). The Windows support for Claude Code, Copilot and Codex was built from the agents' documentation and tested only with a simulated platform; the unconfirmed points are #131 A1 to A3 and #132 A1 to A3. A problem found is fixed in 1.2.1.
-5. Then move the shipped issues to `stage:released`, close milestone v1.2 when #127 is closed, and set the phase back to `build`.
-6. Also pending, by the owner: one look at the live store page (title, icon, banner, links, tags); optionally verify `main` protection with a failing test PR into `main` (close it unmerged).
+Next, in order, by the owner:
+1. Publish the security advisory (1.2.0 is live in both stores).
+2. Install the published 1.2.0 and run [#127](https://github.com/WhoPrompted/extension/issues/127), the private Windows check first. The Windows support for Claude Code, Copilot and Codex was built from the agents' documentation and tested only with a simulated platform; the unconfirmed points are #131 A1 to A3 and #132 A1 to A3. A problem found is fixed in 1.2.1.
+3. Close #127, then milestone v1.2.
+4. Also pending: one look at the live store page (title, icon, banner, links, tags); optionally verify `main` protection with a failing test PR into `main` (close it unmerged).
 
 Manual checks with no automated test (ADR 0012), once against the published build:
 - #3: a new edit shows within about 1 s in a repo whose `.git/whoprompted` did not exist yet, and in a worktree.
