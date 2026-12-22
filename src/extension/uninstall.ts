@@ -28,10 +28,10 @@ async function main(): Promise<void> {
   await writeFile(EDITORS, JSON.stringify(still, null, 2) + '\n', { mode: 0o600 }).catch(() => {});
   if (still.length) return; // last editor out does the clean-up
 
-  // First, so that if the clock runs out every entry left behind (also hand-added ones) is already inert (ADR 0007 guard).
-  await Promise.all(['hook.js', 'version', 'package.json', 'plugin.cjs', 'copilot.sh'].map((f) => rm(`${HOOK_HOME}/${f}`, { force: true })));
+  // First, so that if the clock runs out every entry left behind (also hand-added ones) is already inert (ADR 0007 guard; a Windows exec-form entry shows a hook error until it is removed, ADR 0032).
+  await Promise.all(['hook.js', 'version', 'package.json', 'plugin.cjs', 'copilot.sh', 'copilot.node'].map((f) => rm(`${HOOK_HOME}/${f}`, { force: true })));
 
-  await applyChanges((await planRemoveRecorded()).changes); // backs up each file first; one failure does not stop the rest
+  await applyChanges((await planRemoveRecorded(false)).changes); // backs up each file first; one failure does not stop the rest
 }
 
 setTimeout(() => process.exit(0), 4500).unref(); // stay under VS Code's 5 s kill

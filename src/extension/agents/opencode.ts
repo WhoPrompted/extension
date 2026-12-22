@@ -1,10 +1,30 @@
 // opencode's editor part (ADR 0017, 0028): display name, detection, setup of one small loader file in opencode's plugins folder, status and Remove.
 // The capture code is ~/.whoprompted/plugin.cjs (kept current by the extension); the loader never changes. Runs on Windows too: no shell, no git, no Node.
-// No vscode import (dist/uninstall.js uses it). opencode keeps Copy session ID: no openCommand.
+// No vscode import (dist/uninstall.js uses it). Its session is resumed with `opencode --session <id>`, after asking opencode itself whether it has it (ADR 0035).
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { addLine, type Change, type EditorAgent, escapesRepo, fence, git, gitPath, HOOK_HOME, type Item, read, type Plan, type Repo, type Scope, type Status, symlinkWhy, win } from '../setup';
+import { runTool } from '../node';
+import {
+  addLine,
+  type Change,
+  type EditorAgent,
+  escapesRepo,
+  fence,
+  git,
+  gitPath,
+  HOOK_HOME,
+  type Item,
+  read,
+  readHook,
+  type Plan,
+  type Repo,
+  type Scope,
+  type Status,
+  symlinkWhy,
+  utf8Only,
+  win,
+} from '../setup';
 
 export const LOADER_MARK = 'Written by WhoPrompted';
 // Imports the bundle if it is there and returns its plugin; any failure leaves opencode with no WhoPrompted plugin and nothing else changed.
@@ -41,8 +61,9 @@ async function planOpencode(_node: string, scope: Scope, repo?: Repo): Promise<P
       }
       if (!(await git(repo!.root, 'check-ignore', '-q', '--', REPO_FILE)).ok) {
         const ex = await gitPath(repo!.root, 'info/exclude');
+        await utf8Only(ex);
         const exBefore = await read(ex);
-        exclude = { label: `Keep ${REPO_FILE} out of git (info/exclude, not committed)`, file: ex, before: exBefore, after: addLine(exBefore, '/' + REPO_FILE) };
+        exclude = { label: `Keep ${REPO_FILE} out of git (info/exclude, not committed)`, file: ex, before: exBefore, after: addLine(exBefore, '/' + REPO_FILE), adds: '/' + REPO_FILE };
       }
       if (await escapesRepo(repo!.root, file)) return refuse(symlinkWhy);
     }
@@ -50,7 +71,7 @@ async function planOpencode(_node: string, scope: Scope, repo?: Repo): Promise<P
     if (before !== undefined && !before.includes(LOADER_MARK)) return refuse('a file with this name is already there and WhoPrompted did not write it');
     if (exclude) plan.changes.push(exclude);
     if (before === LOADER) return plan; // already set up
-    plan.changes.push({ label: `opencode plugin loader ${file}`, file, before, after: LOADER, mode: 0o644, root: scope === 'repo' ? repo!.root : undefined });
+    plan.changes.push({ label: `opencode plugin loader ${file}`, file, before, after: LOADER, mode: 0o644, root: scope === 'repo' ? repo!.root : undefined, needs: exclude });
   } catch (e: any) {
     plan.changes = [];
     plan.manual = [];
@@ -67,7 +88,7 @@ async function status(repo: Repo | undefined): Promise<Status[]> {
     ...(repo ? [['opencode-repo', 'opencode: this repository', opencodeFiles(repo)[1]] as [Item, string, string]] : []),
   ];
   for (const [id, label, file] of files) {
-    const ours = !!(await read(file).catch(() => undefined))?.includes(LOADER_MARK);
+    const ours = !!(await readHook(file, id.endsWith('-user') ? undefined : repo?.root).catch(() => undefined))?.includes(LOADER_MARK);
     if (!ours && !(id === 'opencode-user' && existsSync(dirname(dirname(file))))) continue;
     const bundle = join(HOOK_HOME, 'plugin.cjs');
     out.push(
@@ -86,6 +107,21 @@ export const opencode: EditorAgent = {
   slug: 'opencode',
   cli: 'opencode',
   dir: join('.config', 'opencode'),
+  resume: {
+    id: /^ses_[0-9A-Za-z]{1,64}$/, // case-sensitive: never lower-cased
+    args: (id) => ['--session', id], // opencode starts a new session with this ID if it has none
+    pkg: '@opencode/cli',
+    where: () => "opencode's own session store",
+    // opencode keeps sessions in one database, so it is asked (2.x only; checked on 2.5.1): exit 0 is found, `HTTP 404` is not found, anything else could not check.
+    // Run from the home folder, so no repository file is read; the output is only tested, never kept.
+    async exists(id, tool) {
+      if (!tool) return;
+      const v = await runTool(tool, ['--version'], homedir(), 5000);
+      if (v.code !== 0 || !(parseInt(/(\d+)\.\d+\.\d+/.exec(v.out)?.[1] ?? '', 10) >= 2)) return;
+      const r = await runTool(tool, ['api', 'GET', `/api/session/${id}`], homedir(), 15_000);
+      return r.code === 0 ? true : r.code === 1 && /\bHTTP 404\b/.test(r.out) ? false : undefined;
+    },
+  },
   setup: {
     files: opencodeFiles,
     hasHook: (text) => !!text?.includes(LOADER_MARK),

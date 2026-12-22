@@ -4,6 +4,7 @@ import * as vscode from 'vscode';
 import { hash, isShort, lineHash } from '../hooks/spool';
 import { hookAgent } from '../hooks/agents';
 import { agentFor } from './agents';
+import { OPEN_COMMAND } from './agents/claude-code';
 import type { Entry, Store } from './store';
 
 export const COPY_COMMAND = 'whoprompted.copySessionId';
@@ -262,19 +263,20 @@ function ago(ms: number): string {
 }
 
 // Record text is untrusted: appendText escapes it, the link label is fixed, and exactly one command is enabled:
-// the agent's own session action (Open session for Claude Code with a UUID session) or Copy session ID (ADR 0006, 0010).
+// Open session when the agent has a resume command and the ID has its format, else Copy session ID (ADR 0006, 0010, 0035).
 function hoverFor(e: Entry, changed: boolean): vscode.MarkdownString {
   const md = new vscode.MarkdownString();
   md.supportHtml = false;
   if (e.person) return md.appendText(`${PERSON} · rewrote it ${ago(e.ms)}`); // names nobody, no session action (ADR 0023)
   if (changed) md.appendText(`changed since ${agentName(e.tool)} wrote it\n\n`);
-  const opens = e.session ? agentFor(e.tool)?.openCommand?.(e.session) : undefined;
-  const open = !!opens;
+  const agent = e.session ? agentFor(e.tool) : undefined;
+  const open = !!(e.session && agent?.resume?.id.test(e.session));
   md.appendText([agentName(e.tool), model(e), ...(e.session ? [`session ${open ? e.session : e.session.slice(0, 8)}`] : []), ago(e.ms)].join(' · '));
-  const command = opens ?? COPY_COMMAND;
+  const command = open ? OPEN_COMMAND : COPY_COMMAND;
   if (e.session && (open || SESSION_ID.test(e.session))) {
     md.isTrusted = { enabledCommands: [command] };
-    md.appendMarkdown(`\n\n[${open ? 'Open session' : 'Copy session ID'}](command:${command}?${encodeURIComponent(JSON.stringify([e.session]))})`);
+    // The slug is the fixed list's own (agent.slug), never the record's text; the command checks both again.
+    md.appendMarkdown(`\n\n[${open ? 'Open session' : 'Copy session ID'}](command:${command}?${encodeURIComponent(JSON.stringify(open ? [e.session, agent!.slug] : [e.session]))})`);
   }
   return md;
 }

@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { changedSpans, toLines } from '../lines';
 import { patchSpans } from '../patch';
-import { isRegular, projectRoots, safePath } from '../repo';
+import { isRegular, projectRoots, safePath, tooBig } from '../repo';
 import type { Pending } from '../spool';
 import type { Draft, HookAgent, Span } from './index';
 
@@ -102,7 +102,11 @@ function replaceSpans(file: string, oldText: string, newText: string): Span[] {
 function drafts(name: string, args: any, cwd: string, session: string, key: string): Draft[] {
   const out: Draft[] = [];
   const roots = projectRoots(cwd);
-  const ok = (p: string) => safePath(isAbsolute(p) ? p : resolve(cwd, p), roots); // model-supplied path: checked before any read (#119)
+  // model-supplied path: checked before any read (#119); then not over 4 MB (#123), `safePath` first so a path outside the project is never stat'ed
+  const ok = (p: string) => {
+    const f = isAbsolute(p) ? p : resolve(cwd, p);
+    return safePath(f, roots) && !tooBig(f);
+  };
   const add = (path: string | undefined, spans: Span[]) => {
     if (path && spans.length) out.push({ file: isAbsolute(path) ? path : resolve(cwd, path), spans, session_id: session, key });
   };

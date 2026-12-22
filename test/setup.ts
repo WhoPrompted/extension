@@ -7,15 +7,16 @@ import { join } from 'node:path';
 
 export const SANDBOX = realpathSync(mkdtempSync(join(tmpdir(), 'whoprompted-test-')));
 process.on('exit', () => rmSync(SANDBOX, { recursive: true, force: true }));
-export const HOME = join(SANDBOX, 'home');
+export const HOME = join(SANDBOX, process.env.WP_TEST_HOME_NAME ?? 'home'); // a name with `$` lets a test cover an unusual home folder (#146)
 mkdirSync(HOME, { recursive: true });
-writeFileSync(join(SANDBOX, 'empty-gitconfig'), '');
+// No background maintenance: git starts it detached after a commit, and it adds a lock file or prunes a half-made worktree while a test looks.
+writeFileSync(join(SANDBOX, 'gitconfig'), '[maintenance]\n\tauto = false\n');
 
 Object.assign(process.env, {
   HOME,
   USERPROFILE: HOME,
   XDG_CONFIG_HOME: join(SANDBOX, 'xdg'),
-  GIT_CONFIG_GLOBAL: join(SANDBOX, 'empty-gitconfig'),
+  GIT_CONFIG_GLOBAL: join(SANDBOX, 'gitconfig'),
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_AUTHOR_NAME: 'Test',
   GIT_AUTHOR_EMAIL: 'test@example.invalid',

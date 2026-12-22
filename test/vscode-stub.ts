@@ -142,6 +142,7 @@ export const reset = () => {
   config.reads.clear();
   config.values = {};
   workspace.isTrusted = true;
+  env.remoteName = undefined;
   workspace.workspaceFolders = undefined;
   window.activeTextEditor = undefined;
 };
@@ -225,6 +226,7 @@ export const languages = {
 };
 export const env = {
   language: 'en',
+  remoteName: undefined as string | undefined, // set in a remote window (SSH, container, WSL); ADR 0039
   openExternal: async (u: Uri) => void (await ask({ type: 'open', url: u.toString() })),
   clipboard: {
     writeText: async (s: string) => {

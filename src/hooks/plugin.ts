@@ -5,12 +5,11 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { capture } from './capture';
 import { toLines } from './lines';
-import { findRepo, safePath } from './repo';
+import { findRepo, MAX_BYTES, safePath } from './repo';
 
 export const id = 'whoprompted';
 
-// Not snapshotted above these: the edit is then not recorded (a missing record, never a wrong one).
-const MAX_BYTES = 4_000_000;
+// Not snapshotted above MAX_BYTES (repo.ts) or these: the edit is then not recorded (a missing record, never a wrong one).
 const MAX_CALLS = 64; // snapshots waiting for their `after`; the oldest is dropped
 const MAX_SESSIONS = 256;
 

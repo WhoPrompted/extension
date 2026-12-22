@@ -1,6 +1,6 @@
 # 0002. Build a TypeScript VS Code extension with a single-file Node capture hook
 
-- Status: accepted; the no-Node fallback and the spike gate are amended by [ADR 0007](0007-onboarding-install-locations.md) (accepted); the spike result is recorded in the section dated 2026-12-12 below
+- Status: accepted; the no-Node fallback and the spike gate are amended by [ADR 0007](0007-onboarding-install-locations.md) (accepted); the spike result is recorded in the section dated 2026-12-12 below; the 50 ms budget and the compiled-binary rule are withdrawn by [ADR 0032](0032-windows-claude-code-hook-and-no-capture-budget.md) (accepted)
 - Date: 2026-12-09
 - Issue: none (bootstrap)
 
@@ -77,3 +77,6 @@ The type surface passes down to about 1.73, and Node 22 needs 1.101 or newer, so
 
 ## Confirmation
 Confirmed by Prakash Sewani in the `/bootstrap` session, 2026-12-09 ("Sure"), including Open VSX publishing.
+
+## Note, 2026-12-14 (from #96)
+The 50 ms capture budget (Context, and "To watch" under Consequences) and the rule "If either fails, a new ADR moves the hook to a compiled binary" are withdrawn by [ADR 0032](0032-windows-claude-code-hook-and-no-capture-budget.md). Capture runs only in the agent's own hook call after the edit, never in the background; no timing work until users report a problem. The stack decision above is unchanged; this is not a supersede.

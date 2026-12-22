@@ -74,13 +74,20 @@ describe('attribution', () => {
     assert.match(v, /^some\\-agent · model unknown · session abc123de · /);
   });
 
-  test('hover offers exactly one action; Open session only for a Claude Code UUID; links are enabled by exact command (#11 AC1, AC6, AC7)', () => {
+  test("hover offers exactly one action; Open session only for an ID in its own agent's resume format; links are enabled by exact command (#11 AC1, AC6, AC7, #97 AC1, AC9)", () => {
     const text = ['const longValueName = 1;'];
-    const cases: { e: Partial<Entry>; label?: string; command?: string }[] = [
-      { e: {}, label: 'Open session', command: OPEN_COMMAND },
-      { e: { session: UUID.toUpperCase() }, label: 'Open session', command: OPEN_COMMAND },
+    const cases: { e: Partial<Entry>; label?: string; command?: string; slug?: string }[] = [
+      { e: {}, label: 'Open session', command: OPEN_COMMAND, slug: 'claude-code' },
+      { e: { session: UUID.toUpperCase() }, label: 'Open session', command: OPEN_COMMAND, slug: 'claude-code' },
       { e: { session: 'abc.def:1_2-3' }, label: 'Copy session ID', command: COPY_COMMAND }, // valid for copy, not a UUID
-      { e: { tool: 'other-agent' }, label: 'Copy session ID', command: COPY_COMMAND }, // another agent keeps copy even with a UUID
+      { e: { tool: 'other-agent' }, label: 'Copy session ID', command: COPY_COMMAND }, // an agent with no resume command keeps copy even with a UUID
+      // every agent with a resume command opens its own ID format, and passes its own slug (#97 AC1)
+      { e: { tool: 'codex' }, label: 'Open session', command: OPEN_COMMAND, slug: 'codex' },
+      { e: { tool: 'copilot' }, label: 'Open session', command: OPEN_COMMAND, slug: 'copilot' },
+      { e: { tool: 'pi' }, label: 'Open session', command: OPEN_COMMAND, slug: 'pi' },
+      { e: { tool: 'opencode', session: 'ses_01HXyz' }, label: 'Open session', command: OPEN_COMMAND, slug: 'opencode' },
+      { e: { tool: 'opencode' }, label: 'Copy session ID', command: COPY_COMMAND }, // a UUID is not an opencode ID
+      { e: { tool: 'claude-code', session: 'ses_01HXyz' }, label: 'Copy session ID', command: COPY_COMMAND }, // nor is an opencode ID a Claude Code one
       { e: { session: 'has space' } }, // malformed: no action
       { e: { session: 'x]'.repeat(5) } },
       { e: { session: undefined } },
@@ -100,7 +107,7 @@ describe('attribution', () => {
       assert.ok(v.value.includes(`[${c.label}](command:${c.command}?`));
       assert.deepEqual(v.isTrusted, { enabledCommands: [c.command] });
       const arg = JSON.parse(decodeURIComponent(v.value.split('?')[1].replace(/\)$/, '')));
-      assert.deepEqual(arg, [c.e.session ?? UUID]);
+      assert.deepEqual(arg, c.slug ? [c.e.session ?? UUID, c.slug] : [c.e.session ?? UUID]); // Open session also carries the agent's fixed slug
     }
   });
 

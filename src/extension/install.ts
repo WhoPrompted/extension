@@ -3,9 +3,9 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { constants } from 'node:fs';
-import { chmod, copyFile, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { supported } from './agents';
 import {
   addLine,
@@ -20,15 +20,23 @@ import {
   hookLine,
   type Item,
   type Kind,
+  local,
   type MayRun,
   nodeGone,
+  notUtf8,
+  isRefusal,
+  NotUtf8,
+  RefusedFile,
+  outside,
   type Plan,
   read,
+  readBytes,
   type Repo,
   safeNode,
   type Scope,
   type Status,
   symlinkWhy,
+  utf8Only,
   MARK,
   win,
 } from './setup';
@@ -100,20 +108,59 @@ export async function recordEditor(extensionPath: string): Promise<void> {
   }
 }
 
-const gitManual = (why: string, command: string) =>
-  `### Git hook (this clone)\n\nNot changed automatically (${why}).\n\nAdd this line to your pre-commit hook, after the commands already there. Keep \`|| true\`; do not use \`exit 0\`:\n\n` +
-  fence('sh', command);
+// Thrown by `gitConfigOnCopy` when git refuses the change (for example the key is set twice: exit code 5); the message says why.
+export class GitCopyFailed extends Error {}
+// Runs `git config` on a private copy of a config file and returns the copy's text: git's own write, so a preview is never our guess at its format (ADR 0036).
+// The copy can hold tokens (remote URLs), so it lives in a 700 folder under ~/.whoprompted and is deleted before this returns. The home folder is the cwd: --file needs no repository.
+export async function gitConfigOnCopy(bytes: Buffer | undefined, argLists: string[][]): Promise<string> {
+  await mkdir(HOOK_HOME, { recursive: true, mode: 0o700 });
+  const dir = await mkdtemp(join(HOOK_HOME, 'preview-'));
+  try {
+    const copy = join(dir, 'config');
+    await writeFile(copy, bytes ?? '', { mode: 0o600 });
+    for (const args of argLists) {
+      if (!(await git(homedir(), 'config', '--file', copy, ...args)).ok) throw new GitCopyFailed(`git could not change a copy of the git config (${args[0]})`);
+    }
+    return await readFile(copy, 'utf8');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+// No command (#153): the refusal is a path the line would hold, so the step names the reason and the fix and shows nothing to paste.
+const gitManual = (why: string, command?: string) =>
+  `### Git hook (this clone)\n\nNot changed automatically (${why}).` +
+  (command === undefined ? '' : `\n\nAdd this line to your pre-commit hook, after the commands already there. Keep \`|| true\`; do not use \`exit 0\`:\n\n` + fence('sh', command));
+// True if the clone's pre-commit hook file may not be written (#72). `gitPath` resolves links, so a committed hooks folder linked elsewhere would look like
+// any outside folder: judge git's unresolved path. Inside the worktree's folder (as text) the repository decides the file, so it gets the repository rule;
+// outside it (the clone's own .git/hooks, a shared worktree hooks folder, a core.hooksPath of the user's) only the file's own links count.
+// `escapesRepo` must never run on a path outside `root`: it would call a worktree's shared hooks an escape.
+async function hookRefused(root: string, script: string): Promise<boolean> {
+  const raw = join(resolve(root, (await git(root, 'rev-parse', '--git-path', 'hooks')).out), 'pre-commit');
+  return outside(relative(root, raw)) ? behindSymlink(script) : escapesRepo(root, raw);
+}
 const ignoreManual = (root: string) =>
   `### Ignore and attribute lines\n\nAdd to \`${join(root, '.gitignore')}\`:\n\n${fence('', IGNORE)}\n\nAdd to \`${join(root, '.gitattributes')}\`:\n\n${fence('', ATTR)}`;
 
-// Windows (until #7): manual steps only, nothing written (opencode's plugin is the exception: its setup writes by itself). Hooks point at the extension's own copy of hook.js.
+// Windows: manual steps for what has no automatic setup there (the git step); Claude Code, Codex CLI, Copilot, opencode and pi write by themselves (ADR 0032).
+// The hook path is the stable copy in ~/.whoprompted, so it survives extension updates.
 export function windowsPlan(node: string, hookPath: string, scope: Scope | undefined, repo: Repo | undefined): Plan {
   const hook = hookPath.replace(/\\/g, '/');
   const line = (share: boolean) => `"${node.replace(/\\/g, '/')}" "${hook}"${share ? ' share' : ''}`;
-  if (!scope && !repo) return { changes: [], manual: [] }; // only agents that set up by themselves on Windows (opencode) were chosen
-  const manual = ['> Automatic setup on Windows is not built yet. These steps are manual, and the path to `hook.js` changes when the extension updates.'];
+  if (!scope && !repo) return { changes: [], manual: [] }; // only agents that set up by themselves on Windows were chosen
+  const manual = [
+    '> WhoPrompted does not set these up automatically on Windows. Copy them by hand. They point at the stable copy of `hook.js` in your home folder, so an extension update does not break them.',
+  ];
   if (scope) for (const a of supported()) manual.push(...[a.setup!.manual(scope, repo, line(false))].filter(Boolean));
-  if (repo) manual.push(gitManual('Windows', `${line(true)} || true`), ignoreManual(repo.root)); // never block a commit
+  if (repo) {
+    // The line holds both paths in double quotes (forward slashes, so only `$` and a backtick can remain): refuse rather than show a line that silently records nothing (#153).
+    const why = !safeNode(node.replace(/\\/g, '/'))
+      ? 'the Node.js path has characters a shell line cannot hold safely: `$` or a backtick. Install Node.js at a path without them, then run setup again'
+      : !safeNode(hook)
+        ? 'the home folder path has characters a shell line cannot hold safely: `$` or a backtick. Use a home folder path without them, then run setup again'
+        : undefined;
+    manual.push(why ? gitManual(why) : gitManual('Windows', `${line(true)} || true`), ignoreManual(repo.root)); // never block a commit
+  }
   return { changes: [], manual };
 }
 
@@ -130,11 +177,22 @@ export async function planSharing(node: string, repo: Repo): Promise<Plan> {
         plan.manual.push(`### ${name}\n\nNot changed automatically (${symlinkWhy}).\n\nAdd to \`${file}\` yourself:\n\n${fence('', text)}`);
         continue;
       }
-      const before = await read(file);
-      if (!hasLine(before, text)) plan.changes.push({ label: `${name}: add ${text}`, file, before, after: addLine(before, text), commit: true, root: repo.root });
+      let before: string | undefined;
+      try {
+        before = await read(file);
+        if (hasLine(before, text)) continue;
+        await utf8Only(file);
+      } catch (e: any) {
+        if (!isRefusal(e)) throw e;
+        plan.manual.push(`### ${name}\n\nNot changed automatically (${e.message}).\n\nAdd to \`${file}\` yourself:\n\n${fence('', text)}`);
+        continue;
+      }
+      plan.changes.push({ label: `${name}: add ${text}`, file, before, after: addLine(before, text), commit: true, root: repo.root });
     }
     if (!safeNode(node)) {
-      plan.manual.push(gitManual('the Node.js path has characters a shell line cannot hold safely', line));
+      plan.manual.push(
+        gitManual('the Node.js path has characters a shell line cannot hold safely: `"`, `$`, a backtick, `\\` or a line break. Install Node.js at a path without them, then run setup again'),
+      );
       return plan;
     }
     const script = join(await gitPath(repo.root, 'hooks'), 'pre-commit');
@@ -151,27 +209,47 @@ export async function planSharing(node: string, repo: Repo): Promise<Plan> {
     if (inCfg.ok || (b < 0 && v && (+v[1] > 2 || (+v[1] === 2 && +v[2] >= 54)))) {
       // Config hook: runs next to husky, lefthook, pre-commit and core.hooksPath without touching them.
       const cfg = await gitPath(repo.root, 'config');
-      const before = (await read(cfg)) ?? '';
-      const quoted = '"' + line.replace(/[\\"]/g, '\\$&') + '"';
-      const section = `[hook "whoprompted"]\n\tcommand = ${quoted}\n\tevent = pre-commit`;
+      const raw = await readBytes(cfg); // git writes this file, so its encoding does not matter; only the bytes are compared at Apply
+      const before = raw?.toString() ?? '';
+      // Both the preview (on a copy) and Apply run these, so what is shown is what git writes (ADR 0036).
+      const pairs = [
+        ['hook.whoprompted.command', line],
+        ['hook.whoprompted.event', 'pre-commit'],
+      ];
+      let after: string;
+      try {
+        after = await gitConfigOnCopy(raw, pairs);
+      } catch (err: any) {
+        if (!(err instanceof GitCopyFailed)) throw err;
+        plan.manual.push(gitManual(err.message, line));
+        return plan;
+      }
       plan.changes.push({
         label: `Git config: run the share step at commit (this clone only)${inCfg.ok ? ', with the current Node.js' : ''}`,
         file: cfg,
         before,
-        // `git config` below replaces the value; this text is the preview, and the new command is the only line that differs.
-        after: inCfg.ok ? replaceCommand(before, quoted) : addLine(before, section),
+        beforeBytes: raw,
+        after,
         run: async () => {
-          for (const args of [
-            ['hook.whoprompted.command', line],
-            ['hook.whoprompted.event', 'pre-commit'],
-          ]) {
+          for (const args of pairs) {
             if (!(await git(repo.root, 'config', '--local', ...args)).ok) throw new Error('git config failed');
           }
         },
       });
     } else if (b >= 0) {
-      lines.splice(b, e - b + 1, BEGIN, line, END);
-      plan.changes.push({ label: 'Git pre-commit hook (this clone only), with the current Node.js', file: script, before: existing, after: lines.join('\n') });
+      try {
+        if (await hookRefused(repo.root, script)) {
+          plan.manual.push(gitManual(symlinkWhy, line));
+          return plan;
+        }
+        await utf8Only(script);
+        lines.splice(b, e - b + 1, BEGIN, line, END);
+        // No `root`: `script` is git's resolved form, `root` the workspace's, so escapesRepo would refuse ordinary hooks. noLinks rechecks it at Apply.
+        plan.changes.push({ label: 'Git pre-commit hook (this clone only), with the current Node.js', file: script, before: existing, after: lines.join('\n'), noLinks: true });
+      } catch (err: any) {
+        if (!isRefusal(err)) throw err;
+        plan.manual.push(gitManual(err.message, line));
+      }
     } else if (!(await git(repo.root, 'config', '--get', 'core.hooksPath')).ok && existing === undefined) {
       plan.changes.push({ label: 'Git pre-commit hook (this clone only)', file: script, before: undefined, after: `#!/bin/sh\n${BEGIN}\n${line}\n${END}\n`, mode: 0o755 });
     } else {
@@ -186,7 +264,7 @@ export async function planSharing(node: string, repo: Repo): Promise<Plan> {
 // ---- writing ----
 
 // Temp file in the same folder, then rename: a reader never sees a half-written file. Follows a symlink (dotfile managers).
-async function writeAtomic(file: string, data: string, mode = 0o644): Promise<void> {
+async function writeAtomic(file: string, data: string | Buffer, mode = 0o644): Promise<void> {
   const target = await realpath(file).catch(() => file);
   await mkdir(dirname(target), { recursive: true });
   const m = await stat(target).then(
@@ -237,11 +315,14 @@ export async function applyChanges(changes: Change[]): Promise<Applied> {
     try {
       if (c.root && (await escapesRepo(c.root, c.file))) throw new Error(symlinkWhy);
       if (c.noLinks && (await behindSymlink(c.file))) throw new Error('it, or a folder above it, is a symlink');
-      const now = await read(c.file);
-      if (now !== c.before) throw new Error('it changed since the preview, nothing was written');
+      if (c.needs && !out.done.includes(c.needs)) throw new Error('the line that keeps it out of git was not written, so this was not either');
+      // Bytes, not text: different bytes can read as the same text (Latin-1, a byte order mark, UTF-16), and none of them may be rewritten unseen.
+      const now = await readBytes(c.file);
+      const want = c.beforeBytes ?? (c.before === undefined ? undefined : Buffer.from(c.before));
+      if (now === undefined ? want !== undefined : !want?.equals(now)) throw new Error('it changed since the preview, nothing was written');
       const copy = await backup(c.file, now !== undefined);
       if (copy) out.backups.push(copy);
-      await (c.run ? c.run() : writeAtomic(c.file, c.after, c.mode));
+      await (c.run ? c.run() : writeAtomic(c.file, c.afterBytes ?? c.after, c.mode));
       out.done.push(c);
     } catch (e: any) {
       out.failed.push({ change: c, error: e?.message ?? String(e) });
@@ -288,34 +369,33 @@ export function stripBlock(text: string): string | undefined {
   return lines.join('\n');
 }
 const SECTION = '[hook "whoprompted"]';
-// The text of a git config with the `command` line of our section replaced (the preview of what `git config` will write).
-function replaceCommand(text: string, quoted: string): string {
-  const lines = text.split('\n');
-  const i = lines.findIndex((l) => l.trim() === SECTION);
-  for (let j = i + 1; i >= 0 && j < lines.length && !lines[j].trim().startsWith('['); j++) {
-    if (/^\s*command\s*=/.test(lines[j])) lines[j] = `\tcommand = ${quoted}`;
-  }
-  return lines.join('\n');
-}
-function dropSection(text: string): string | undefined {
-  const lines = text.split('\n');
-  const i = lines.findIndex((l) => l.trim() === SECTION);
-  if (i < 0) return;
-  let j = i + 1;
-  while (j < lines.length && !lines[j].trim().startsWith('[')) j++;
-  lines.splice(i, j - i);
-  return lines.join('\n');
-}
 
 // What Remove would change in one file, or undefined if our part is not in it. Shared by the Manage view and the uninstall script.
-export async function removeChange(file: string, kind: Kind, root?: string): Promise<Change | undefined> {
-  const before = await read(file);
-  if (before === undefined) return;
+// `preview` false (the uninstall script): no diff is shown and `run` does the write, so no copy of the file is made (ADR 0036 decision 5).
+export async function removeChange(file: string, kind: Kind, root?: string, preview = true): Promise<Change | undefined> {
+  const raw = await readBytes(file);
+  if (raw === undefined) return;
+  const before = raw.toString();
+  // A file we cannot read without damage is never rewritten. Git config is exempt: git itself edits it. If our part may be in it, say so rather than "nothing to remove".
+  if (kind !== 'gitconfig' && notUtf8(raw)) {
+    if (/whoprompted/i.test(before.replace(/\0/g, '')))
+      throw new NotUtf8(`${file} is not UTF-8 text and may hold WhoPrompted's part, so it was left unchanged; remove it by hand, or save it as UTF-8 and use Remove again`);
+    return;
+  }
   const part = supported().find((a) => a.setup!.kind === kind)?.setup; // the agent whose file format this is
-  const after = (part ? part.strip : kind === 'script' ? stripBlock : dropSection)(before);
-  if (after === undefined || after === before) return;
+  // Git config: we only decide by our exact header; the file after Remove is git's own output on a copy (ADR 0036). The uninstall shows no diff, so `after` is not read there.
+  const after =
+    kind === 'gitconfig'
+      ? hasLine(before, SECTION)
+        ? preview
+          ? await gitConfigOnCopy(raw, [['--remove-section', 'hook.whoprompted']])
+          : before
+        : undefined
+      : (part ? part.strip : stripBlock)(before);
+  if (after === undefined || (kind !== 'gitconfig' && after === before)) return;
   const change: Change = { label: `Remove WhoPrompted from ${file}`, file, before, after, root };
   if (kind === 'gitconfig') {
+    change.beforeBytes = raw;
     // git owns this file format: let it remove the section. Home as cwd: no repository is involved with --file.
     change.run = () =>
       new Promise((resolve, reject) =>
@@ -332,7 +412,7 @@ export async function removeChange(file: string, kind: Kind, root?: string): Pro
 // Every hook the backup index records, in every clone: each distinct `original`, typed by `kindOf` (which skips the committed Copilot file and
 // the ignore lines). Shared by the uninstall script and Remove all data (ADR 0011 decision 3, ADR 0031).
 // `skipped`: recorded files left alone, named with why (behind a symlink, or unreadable). The uninstall script ignores them; Remove all data names them.
-export async function planRemoveRecorded(): Promise<{ changes: Change[]; skipped: { file: string; why: string }[] }> {
+export async function planRemoveRecorded(preview = true): Promise<{ changes: Change[]; skipped: { file: string; why: string }[] }> {
   const files = [...new Set((await readIndex()).map((e) => e.original))];
   const out = { changes: [] as Change[], skipped: [] as { file: string; why: string }[] };
   await Promise.all(
@@ -342,13 +422,27 @@ export async function planRemoveRecorded(): Promise<{ changes: Change[]; skipped
       // A symlinked file or any symlinked folder above it (a clone could swap in one) is skipped.
       if (await behindSymlink(file)) return void out.skipped.push({ file, why: 'a symlink is, or is above, the file' });
       try {
-        const c = await removeChange(file, kind);
+        const c = await removeChange(file, kind, undefined, preview);
         if (c) out.changes.push(c);
       } catch (e: any) {
-        out.skipped.push({ file, why: `could not be read: ${e?.message ?? e}` });
+        out.skipped.push({
+          file,
+          why:
+            e instanceof NotUtf8
+              ? "not UTF-8 text, and it may hold WhoPrompted's part; remove it by hand"
+              : e instanceof RefusedFile
+                ? `${e.message}; if WhoPrompted's part is in it, remove it by hand`
+                : e instanceof GitCopyFailed
+                  ? `${e.message}; remove the [hook "whoprompted"] section by hand`
+                  : `could not be read: ${e?.message ?? e}`,
+        });
       }
     }),
   );
+  // The checks above finish in any order; sort so the preview and the document list the same hooks the same way every run.
+  const byFile = (a: { file: string }, b: { file: string }) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0);
+  out.changes.sort(byFile);
+  out.skipped.sort(byFile);
   return out;
 }
 
@@ -356,7 +450,7 @@ export async function planRemoveRecorded(): Promise<{ changes: Change[]; skipped
 // derived from the index paths, plus the open repository. No git process, no disk scan. A git dir counts only if it holds HEAD.
 // `skipped`: spools that exist but are, or sit under, a symlink. They are named, never deleted.
 export async function findSpools(repo?: Repo): Promise<{ spools: string[]; skipped: string[] }> {
-  const dirs = new Set<string>(repo ? [repo.commonDir] : []);
+  const dirs = new Set<string>(repo && local(repo.commonDir) ? [repo.commonDir] : []); // a `gitdir:` naming a UNC or device path is never read (Windows: NTLM leak)
   for (const { original: f } of await readIndex()) {
     const kind = kindOf(f);
     if (kind === 'gitconfig') dirs.add(dirname(f));
@@ -386,13 +480,22 @@ export async function findSpools(repo?: Repo): Promise<{ spools: string[]; skipp
   return out;
 }
 
+// Windows: only an agent whose setup is automatic there (Claude Code, Copilot, opencode, pi) is removed by Remove; the rest stays manual. The list, without Remove's lead-in.
+export const windowsManual = (): string =>
+  [...supported().map((a) => a.setup!.removeManual()), '- in the pre-commit hook of each clone: the line that runs `hook.js share`'].filter(Boolean).join('\n');
+
 export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
   const plan: Plan = { changes: [], manual: [] };
-  let winManual = '';
-  if (win) {
-    // Windows: only an agent whose setup is automatic there (opencode) is removed here; the rest stays manual.
-    winManual = [...supported().map((a) => a.setup!.removeManual()), '- in the pre-commit hook of each clone: the line that runs `hook.js share`'].filter(Boolean).join('\n');
-  }
+  const winManual = win ? windowsManual() : '';
+  // One file that is not UTF-8 gets its manual step; every other removal still goes ahead.
+  const tryRemove = async (file: string, kind: Kind, root?: string) => {
+    try {
+      return await removeChange(file, kind, root);
+    } catch (e: any) {
+      if (!(isRefusal(e) || e instanceof GitCopyFailed)) throw e;
+      plan.manual.push(`### ${file}\n\nNot changed automatically (${e.message}).`);
+    }
+  };
   try {
     for (const item of items) {
       const t = supported()
@@ -402,7 +505,7 @@ export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
       if (t) {
         if (t.root && (await escapesRepo(t.root, t.file))) plan.manual.push(`### ${t.file}\n\nNot changed automatically (${symlinkWhy}). Remove the WhoPrompted hook entry by hand.`);
         else {
-          const c = await removeChange(t.file, t.kind, t.root);
+          const c = await tryRemove(t.file, t.kind, t.root);
           if (c) plan.changes.push(t.commit ? { ...c, commit: true } : c); // a committed file: the preview says the user will commit this
         }
       } else if (item === 'git' && repo && !win) {
@@ -410,8 +513,11 @@ export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
           [await gitPath(repo.root, 'config'), 'gitconfig'],
           [join(await gitPath(repo.root, 'hooks'), 'pre-commit'), 'script'],
         ] as const) {
-          const c = await removeChange(file, kind);
-          if (c) plan.changes.push(c);
+          const c = await tryRemove(file, kind);
+          if (!c) continue;
+          if (kind !== 'script') plan.changes.push(c);
+          else if (await hookRefused(repo.root, file)) plan.manual.push(`### ${file}\n\nNot changed automatically (${symlinkWhy}). Remove the WhoPrompted block by hand.`);
+          else plan.changes.push({ ...c, noLinks: true });
         }
       }
     }
@@ -433,12 +539,15 @@ export async function planRemove(items: Item[], repo?: Repo): Promise<Plan> {
 export async function planRestore(e: BackupEntry): Promise<Change | undefined> {
   if (await behindSymlink(e.original))
     throw new Error(`${e.original}: it, or a folder above it, is a symlink, so it is not restored automatically. Copy it back by hand${e.backup ? ` from ${e.backup}` : ''}.`);
-  const before = await read(e.original);
-  const label = `Restore ${e.original} from ${e.time}`;
-  if (!e.backup) return before === undefined ? undefined : { label, file: e.original, before, after: '', noLinks: true, run: () => rm(e.original) };
-  const after = await readFile(e.backup, 'utf8');
-  if (after === before) return;
-  return { label, file: e.original, before, after, noLinks: true, mode: basename(e.original) === 'pre-commit' ? 0o755 : 0o600 };
+  const beforeBytes = await readBytes(e.original);
+  const afterBytes = e.backup ? await readFile(e.backup) : undefined;
+  // The diff is text, so a file that is not UTF-8 may not show correctly; what is written is the backup's bytes.
+  const warn = (beforeBytes && notUtf8(beforeBytes)) || (afterBytes && notUtf8(afterBytes)) ? ' (not UTF-8: the diff may not show it correctly; the exact backup is written)' : '';
+  const label = `Restore ${e.original} from ${e.time}${warn}`;
+  const before = beforeBytes?.toString();
+  if (!afterBytes) return before === undefined ? undefined : { label, file: e.original, before, beforeBytes, after: '', noLinks: true, run: () => rm(e.original) };
+  if (beforeBytes?.equals(afterBytes)) return;
+  return { label, file: e.original, before, beforeBytes, after: afterBytes.toString(), afterBytes, noLinks: true, mode: basename(e.original) === 'pre-commit' ? 0o755 : 0o600 };
 }
 
 // `mayRun`: whether a Node path read from a hook command may be executed to check its version. The default runs nothing.
@@ -450,7 +559,7 @@ export async function status(repo?: Repo, mayRun: MayRun = () => false): Promise
     if (win) out.push({ id: 'git', label, state: 'check by hand', detail: 'WhoPrompted does not run git on Windows' });
     else {
       const cfg = await git(repo.root, 'config', '--local', '--get', 'hook.whoprompted.command');
-      const script = await read(join(await gitPath(repo.root, 'hooks'), 'pre-commit'));
+      const script = await read(join(await gitPath(repo.root, 'hooks'), 'pre-commit')).catch(() => undefined); // refused or unreadable: no script
       const inScript = script && stripBlock(script) !== undefined ? script.split('\n').find((l) => l.includes(MARK)) : undefined;
       out.push(cfg.ok ? await entryStatus('git', label, cfg.out, 'git config hook', mayRun) : await entryStatus('git', label, inScript, 'hook script', mayRun));
     }
@@ -458,5 +567,4 @@ export async function status(repo?: Repo, mayRun: MayRun = () => false): Promise
   return out;
 }
 
-export const readText = read;
 export const isWindows = win;

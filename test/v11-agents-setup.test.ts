@@ -6,7 +6,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, symli
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, test } from 'node:test';
 import { AGENTS, agentFor, supported } from '../src/extension/agents';
-import { LAUNCHER, launcher, COPILOT_LINE, personalFile } from '../src/extension/agents/copilot';
+import { LAUNCHER, launcher, COPILOT_LINE, COPILOT_PS_LINE, personalFile } from '../src/extension/agents/copilot';
 import { LOADER as OPENCODE_LOADER } from '../src/extension/agents/opencode';
 import { LOADER as PI_LOADER } from '../src/extension/agents/pi';
 import {
@@ -70,18 +70,18 @@ describe('1.1 editor parts', () => {
       assert.equal(hookLine('/n/node', false, undefined, 'codex'), '[ -f "$HOME/.whoprompted/hook.js" ] && [ -x "/n/node" ] && "/n/node" "$HOME/.whoprompted/hook.js" codex || true');
     });
 
-    test('only Claude Code has a session action; the others keep Copy session ID (#54 AC4, #88 AC3)', () => {
+    test('every agent has a session action (#97)', () => {
       const uuid = '3f9a1c2e-1111-4222-8333-444455556666';
-      assert.equal(agentFor('claude-code')!.openCommand?.(uuid), 'whoprompted.openSession');
-      for (const a of AGENTS.filter((x) => x.slug !== 'claude-code')) assert.equal(a.openCommand, undefined, a.slug);
+      assert.ok(agentFor('claude-code')!.resume?.id.test(uuid));
+      for (const a of AGENTS) assert.ok(a.resume, a.slug);
     });
 
-    test('opencode and pi set up without a shell, git or Node, so they also run on Windows; Codex and Copilot do not (#89 AC2, #90)', () => {
+    test('every agent sets up without a shell or git on Windows: Claude Code (#96), Codex (#132), Copilot (#131), opencode (#89) and pi (#90)', () => {
       assert.deepEqual(
         supported()
           .filter((a) => a.setup!.windows)
           .map((a) => a.slug),
-        ['opencode', 'pi'],
+        ['claude-code', 'codex', 'opencode', 'copilot', 'pi'],
       );
     });
   });
@@ -316,7 +316,8 @@ describe('1.1 editor parts', () => {
       assert.deepEqual(files(plan), [LAUNCHER, join(HOME, '.copilot', 'hooks', 'whoprompted.json')]);
       assert.equal(plan.changes[0].mode, 0o755);
       assert.equal(plan.changes[0].after, launcherFor());
-      assert.deepEqual(JSON.parse(plan.changes[1].after), { version: 1, hooks: { postToolUse: [{ type: 'command', bash: COPILOT_LINE, timeoutSec: 10 }] } });
+      // both commands on every system, so a file written anywhere works for teammates on Windows, macOS and Linux (#131 AC5, ADR 0033)
+      assert.deepEqual(JSON.parse(plan.changes[1].after), { version: 1, hooks: { postToolUse: [{ type: 'command', bash: COPILOT_LINE, powershell: COPILOT_PS_LINE, timeoutSec: 10 }] } });
       assert.match(COPILOT_LINE, /\|\| true$/);
       const dir = tmp('copilot-home');
       process.env.COPILOT_HOME = dir;
@@ -490,7 +491,7 @@ describe('1.1 editor parts', () => {
       put(join(real, 'hooks.json'), (await planRemove(['codex-user'])).changes[0].before!);
       mkdirSync(join(HOME, 'linked', '.codex'), { recursive: true });
       symlinkSync(join(real, 'hooks.json'), join(HOME, 'linked', '.codex', 'hooks.json'));
-      mkdirSync(join(root, 'dir', 'hooks.json'), { recursive: true }); // reading it fails with EISDIR
+      mkdirSync(join(root, 'dir', 'hooks.json'), { recursive: true }); // not a regular file: refused before any read (#149)
       const committed = join(root, '.github', 'hooks', 'whoprompted.json');
       put(committed, '{}');
       put(
@@ -510,7 +511,7 @@ describe('1.1 editor parts', () => {
       );
       const why = Object.fromEntries(skipped.map((s) => [s.file, s.why]));
       assert.match(why[join(HOME, 'linked', '.codex', 'hooks.json')], /symlink/);
-      assert.match(why[join(root, 'dir', 'hooks.json')], /could not be read/);
+      assert.match(why[join(root, 'dir', 'hooks.json')], /not a regular file, so it was not read/);
       assert.equal(Object.keys(why).length, 2);
       assert.equal(text(committed), '{}', 'a committed file is never planned');
     });

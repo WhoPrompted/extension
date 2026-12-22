@@ -1,0 +1,54 @@
+name: Agent or harness support request
+description: Ask WhoPrompted to record edits from another AI coding agent or harness. Requests are public; add a 👍 to vote for one that already exists.
+title: "[Agent request] "
+labels: ["agent-request", "stage:idea"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search the [open agent requests](https://github.com/WhoPrompted/extension/issues?q=is%3Aissue+label%3Aagent-request) first. If yours is there, add a 👍 to it instead.
+  - type: input
+    id: agent
+    attributes:
+      label: Agent or harness
+      description: Its name, as people know it.
+      placeholder: e.g. Aider, Cline, Gemini CLI
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Link
+      description: Its website or repository.
+      placeholder: https://
+    validations:
+      required: false
+  - type: dropdown
+    id: extension-point
+    attributes:
+      label: How could WhoPrompted capture its edits?
+      description: Pick what you know. "Not sure" is fine.
+      options:
+        - Not sure
+        - It has hooks that run after a file edit
+        - It has a plugin or extension API
+        - It writes a session log we could read
+        - It runs inside VS Code as an extension
+        - Something else (explain below)
+    validations:
+      required: true
+  - type: checkboxes
+    id: platforms
+    attributes:
+      label: Platforms you use it on
+      options:
+        - label: macOS
+        - label: Linux
+        - label: Windows
+  - type: textarea
+    id: details
+    attributes:
+      label: Anything else
+      description: How you use it, links to its hook or plugin docs, whether you could help test.
+    validations:
+      required: false

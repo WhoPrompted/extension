@@ -15,11 +15,11 @@ import {
   type Item,
   planRemove,
   planRemoveRecorded,
+  windowsManual,
   planRestore,
   planSharing,
   type Plan,
   readIndex,
-  readText,
   recordEditor,
   type Repo,
   repoInfo,
@@ -31,24 +31,23 @@ import {
   outside,
 } from './install';
 import { AGENTS, supported } from './agents';
-import type { EditorAgent } from './setup';
+import { type EditorAgent, mergeAdds, readHook } from './setup';
 import { find, findNode, MIN_NODE, type NodeInfo } from './node';
-import { claim, hasOfferedFolder } from './offered';
+import { claim, hasOfferedFolder, hasSetupMarker, SETUP } from './offered';
 
 const K = {
   offered: 'whoprompted.onboardingOffered',
   nodeMissing: 'whoprompted.nodeMissing',
-  nodeHidden: 'whoprompted.nodeMessageHidden',
   sharing: 'whoprompted.sharingOfferedRepos', // keyed by git common dir
 };
 const SCHEME = 'whoprompted-preview';
 const NODE_URL = 'https://nodejs.org/en/download';
 const tilde = (p: string) => p.replace(homedir(), '~');
 
-// P0 agents (docs/product.md) are listed in ./agents. Only ones with a complete part can be selected; the rest are listed when detected (#6 adds them; Codex CLI is selectable on macOS and Linux only).
+// P0 agents (docs/product.md) are listed in ./agents. Only ones with a complete part can be selected; the rest are listed when detected (#6 adds them).
 // Files and PATH only: no agent process is started.
 export const detect = () =>
-  AGENTS.filter((a) => (a.cli && find(a.cli)) || (a.dir && existsSync(isAbsolute(a.dir) ? a.dir : join(homedir(), a.dir))) || (a.ext && vscode.extensions.getExtension(a.ext)));
+  AGENTS.filter((a) => (a.cli && find(a.cli, true)) || (a.dir && existsSync(isAbsolute(a.dir) ? a.dir : join(homedir(), a.dir))) || (a.ext && vscode.extensions.getExtension(a.ext)));
 
 // ---- preview ----
 
@@ -176,14 +175,15 @@ async function runOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo, only?
   if (!scopes.size && !sharing) return;
 
   if (isWindows) {
-    // Windows: what has no automatic setup there stays a manual step; opencode's plugin is written (user scope, no shell, no git).
-    const plan = windowsPlan(node.path, join(ctx.extension.extensionPath, 'dist', 'hook.js'), [...scopes].find(([a]) => !a.setup!.windows)?.[1], sharing ? repo : undefined);
+    // Windows: what has no automatic setup there stays a manual step; Claude Code, Copilot, opencode and pi are written (no shell, no git).
+    const plan = windowsPlan(node.path, join(HOOK_HOME, 'hook.js'), [...scopes].find(([a]) => !a.setup!.windows)?.[1], sharing ? repo : undefined);
     for (const [a, s] of scopes) {
       if (!a.setup!.windows) continue;
       const p = await a.setup!.plan(node.path, s, repo);
       plan.changes.push(...p.changes);
       plan.manual.push(...p.manual);
     }
+    plan.changes = mergeAdds(plan.changes);
     await execute(ctx, plan);
     return;
   }
@@ -191,6 +191,7 @@ async function runOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo, only?
   const plan: Plan = { changes: [], manual: [] };
   // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- comma expression, kept as written
   for (const p of plans) if (p) (plan.changes.push(...p.changes), plan.manual.push(...p.manual));
+  plan.changes = mergeAdds(plan.changes);
   await execute(ctx, plan);
 }
 
@@ -210,20 +211,26 @@ async function offerSharing(ctx: vscode.ExtensionContext, node: NodeInfo): Promi
 }
 
 async function offerOnboarding(ctx: vscode.ExtensionContext, node: NodeInfo): Promise<void> {
+  await claim(SETUP); // also the Node-returned re-offer: a later window is not a first run (ADR 0039)
   for (const a of detect()) if (a.setup && a.slug) await claim(a.slug); // the first-run offer covers what is found now (ADR 0030, decision 3)
   const a = await vscode.window.showInformationMessage('WhoPrompted can set up capture for your AI coding agents. Every change is shown and backed up before it is applied.', 'Set up', 'Not now');
   if (a === 'Set up') await runOnboarding(ctx, node);
 }
 
-// #18, ADR 0030: one notice for supported agents that are installed, not set up, and never offered to this user. Claimed before it shows, so closing it counts.
-async function offerNewAgents(ctx: vscode.ExtensionContext, node: NodeInfo, v1Offered: boolean): Promise<void> {
-  if (v1Offered && !hasOfferedFolder()) await claim('claude-code'); // v1.0 offered Claude Code only
+// The user's own files first, then the repository's, which are read only through `readHook`'s symlink check.
+async function hasHookIn(a: EditorAgent, repo?: Repo): Promise<boolean> {
+  const own = a.setup!.files().length;
+  for (const [i, f] of a.setup!.files(repo).entries()) if (a.setup!.hasHook(await readHook(f, i < own ? undefined : repo?.root).catch(() => undefined))) return true;
+  return false;
+}
+
+// #18, ADR 0030: one notice for supported agents that are installed, not set up, and never offered on this machine. Claimed before it shows, so closing it counts.
+async function offerNewAgents(ctx: vscode.ExtensionContext, node: NodeInfo): Promise<void> {
   const repo = await currentRepo();
   const fresh: EditorAgent[] = [];
   for (const a of detect()) {
     if (!a.setup || !a.slug) continue;
-    let set = false;
-    for (const f of a.setup.files(repo)) if (a.setup.hasHook(await readText(f).catch(() => undefined))) set = true;
+    const set = await hasHookIn(a, repo);
     const got = await claim(a.slug); // an agent already set up is claimed silently, so a later Remove stays quiet
     if (got && !set) fresh.push(a);
   }
@@ -245,11 +252,10 @@ async function offerNewAgents(ctx: vscode.ExtensionContext, node: NodeInfo, v1Of
 
 // ---- Node.js (AC2) ----
 
-async function nodeMessage(ctx: vscode.ExtensionContext, canHide: boolean): Promise<void> {
-  const buttons = ['Install Node.js', ...(canHide ? ["Don't show again"] : [])];
-  const a = await vscode.window.showWarningMessage(`WhoPrompted needs Node.js ${MIN_NODE}+ to capture edits.`, ...buttons);
+// An error, not a warning, and no way to hide it: without Node.js nothing is captured.
+async function nodeMessage(): Promise<void> {
+  const a = await vscode.window.showErrorMessage(`WhoPrompted needs Node.js ${MIN_NODE}+ to capture edits. Install it, then reload the window.`, 'Install Node.js');
   if (a === 'Install Node.js') vscode.env.openExternal(vscode.Uri.parse(NODE_URL));
-  else if (a) await ctx.globalState.update(K.nodeHidden, true);
 }
 
 // ---- Manage agent hooks (#13) ----
@@ -292,7 +298,7 @@ export function mayRun(repo: Repo | undefined) {
 }
 
 async function removeFlow(ctx: vscode.ExtensionContext, repo: Repo | undefined): Promise<void> {
-  const found = (await status(repo, mayRun(repo))).filter((s) => s.state === 'installed' || s.state === 'broken');
+  const found = (await status(repo, mayRun(repo))).filter((s) => s.state === 'installed' || s.state === 'broken' || (s.state === 'check by hand' && s.id.endsWith('-repo'))); // a repository entry with a Node path that is not checked (#150) can still be removed
   if (!found.length) {
     if (isWindows) return execute(ctx, await planRemove([], repo), false); // the manual steps; no hook was found to pick from
     return void vscode.window.showInformationMessage('WhoPrompted: nothing to remove here.');
@@ -338,9 +344,9 @@ async function restoreFlow(ctx: vscode.ExtensionContext): Promise<void> {
 
 // #115, ADR 0031: every recorded hook, the uncommitted records (spools) it can find, ~/.whoprompted and this editor's saved state. Never a committed file.
 async function removeAllFlow(ctx: vscode.ExtensionContext, repo: Repo | undefined): Promise<void> {
-  const [{ changes, skipped: skippedHooks }, { spools, skipped }, winManual] = await Promise.all([planRemoveRecorded(), findSpools(repo), isWindows ? planRemove([], repo).then((p) => p.manual) : []]);
-  // Drop planRemove's "nothing was changed" lead-in: it describes a Remove, not this action, which does delete the loader files listed above.
-  const manual = winManual.length ? [`### Windows: delete these by hand\n\n${winManual.join('\n\n').replace(/^> (?:The changes listed above|Automatic removal on Windows)[^\n]*\n\n/, '')}`] : [];
+  const [{ changes, skipped: skippedHooks }, { spools, skipped }] = await Promise.all([planRemoveRecorded(), findSpools(repo)]);
+  // Not planRemove's output: its lead-in ("nothing was changed") describes a Remove, not this action, which does delete the loader files listed above.
+  const manual = isWindows ? [`### Windows: delete these by hand\n\n${windowsManual()}`] : [];
   const skipList = [...skippedHooks.map((s) => `${s.file} (${s.why})`), ...skipped];
   const list = (items: string[]) => (items.length ? items.map((i) => `- \`${i}\``).join('\n') : '- none found');
   await openManual([
@@ -371,7 +377,7 @@ async function removeAllFlow(ctx: vscode.ExtensionContext, repo: Repo | undefine
     }
   };
   for (const s of spools) await wipe(s);
-  // Last, after the hooks: a hook left behind is already inert once hook.js is gone (ADR 0007 guard). `rm -r` on a symlink removes only the link, so a link is never "removed".
+  // Last, after the hooks: a hook left behind is already inert once hook.js is gone (ADR 0007 guard; a Windows exec-form entry shows a hook error instead, ADR 0032). `rm -r` on a symlink removes only the link, so a link is never "removed".
   const home = await lstat(HOOK_HOME).catch(() => undefined);
   if (home?.isSymbolicLink()) skippedNow.push(`${HOOK_HOME} (a symlink)`);
   else if (home) await wipe(HOOK_HOME);
@@ -383,15 +389,19 @@ async function removeAllFlow(ctx: vscode.ExtensionContext, repo: Repo | undefine
   }
   // Names go in the document (it can be long); the notification stays short.
   const names = (items: string[]) => items.map((i) => `- \`${i}\``).join('\n');
-  await openManual(
+  // If the document cannot open, the deletions already ran: the notification must still appear, and must not point at it.
+  const opened = await openManual(
     [
       removed.length ? `**Removed**\n\n${names(removed)}` : '',
       skippedNow.length ? `**Skipped (left in place)**\n\n${names(skippedNow)}` : '',
       failed.length ? `**NOT removed (failed)**\n\n${names(failed)}` : '',
     ].filter(Boolean),
     'Remove all data: result',
+  ).then(
+    () => true,
+    () => false,
   );
-  const text = `WhoPrompted: removed ${removed.length} item(s)${skippedNow.length ? `, skipped ${skippedNow.length}` : ''}${failed.length ? `, ${failed.length} NOT removed` : ''} (names in the open document). Uninstall the extension now, before reloading: a reload, or another editor with WhoPrompted starting, recreates ${tilde(HOOK_HOME)}/ and offers setup again.`;
+  const text = `WhoPrompted: removed ${removed.length} item(s)${skippedNow.length ? `, skipped ${skippedNow.length}` : ''}${failed.length ? `, ${failed.length} NOT removed` : ''}${opened ? ' (names in the open document)' : ''}. Uninstall the extension now, before reloading: a reload, or another editor with WhoPrompted starting, recreates ${tilde(HOOK_HOME)}/ and offers setup again.`;
   if (skippedNow.length || failed.length) vscode.window.showWarningMessage(text);
   else vscode.window.showInformationMessage(text);
 }
@@ -422,42 +432,68 @@ async function manageHooks(ctx: vscode.ExtensionContext): Promise<void> {
   if (a?.act === 'wipe') return removeAllFlow(ctx, repo);
   if (a?.act === 'install') {
     const node = await findNode();
-    return node ? runOnboarding(ctx, node) : nodeMessage(ctx, false);
+    return node ? runOnboarding(ctx, node) : nodeMessage();
   }
 }
 
 async function hooksInstalled(repo?: Repo): Promise<boolean> {
-  for (const a of supported()) for (const f of a.setup!.files(repo)) if (a.setup!.hasHook(await readText(f).catch(() => undefined))) return true;
+  for (const a of supported()) if (await hasHookIn(a, repo)) return true;
   return false;
+}
+
+const lacksHook = async (repo?: Repo) => {
+  for (const a of detect()) if (a.setup && a.slug && !(await hasHookIn(a, repo))) return true;
+  return false;
+};
+
+// ADR 0039: the first-run offer is made once per machine. Agents already set up are claimed silently; with none left, nothing is shown
+// and no marker is spent. Only the window that creates `.setup` shows the offer. Returns true when this load is done (the offer ran or could not be claimed).
+async function firstRun(ctx: vscode.ExtensionContext, node: NodeInfo): Promise<boolean> {
+  const repo = await currentRepo();
+  let lacking = false;
+  for (const a of detect()) {
+    if (!a.setup || !a.slug) continue;
+    if (await hasHookIn(a, repo)) await claim(a.slug);
+    else lacking = true;
+  }
+  if (!lacking) return false;
+  const won = await claim(SETUP);
+  if (won === undefined) return true; // the home cannot be written: show nothing this load
+  if (!won) return false; // another window made the offer: carry on to the notice
+  await offerOnboarding(ctx, node);
+  return true;
 }
 
 async function startup(ctx: vscode.ExtensionContext): Promise<void> {
   const g = ctx.globalState;
-  // Keep the stable hook copy current (ADR 0007, decision 1). Windows writes nothing until #7, except once opencode's plugin bundle is there.
-  if (!isWindows || existsSync(join(HOOK_HOME, 'plugin.cjs'))) {
-    await syncHook(ctx.extension.extensionPath, ctx.extension.packageJSON.version).catch(() => {});
-    await recordEditor(ctx.extension.extensionPath).catch(() => {}); // ADR 0011: lets the uninstall script find the last editor
-  }
+  const offeredAtStart = hasOfferedFolder();
+  // Keep the stable hook copy current (ADR 0007, decision 1), on every OS: Windows hooks point at it too (ADR 0032).
+  await syncHook(ctx.extension.extensionPath, ctx.extension.packageJSON.version).catch(() => {});
+  await recordEditor(ctx.extension.extensionPath).catch(() => {}); // ADR 0011: lets the uninstall script find the last editor
   const node = await findNode();
-  if (node && !isWindows) await syncLauncher(node.path).catch(() => {}); // Copilot's launcher follows the current Node.js, only if a setup made it
+  if (node) await syncLauncher(node.path).catch(() => {}); // Copilot's launcher follows the current Node.js, only if a setup made it
   if (!node) {
     await g.update(K.nodeMissing, true);
-    if (!g.get(K.nodeHidden)) void nodeMessage(ctx, true); // every start until "Don't show again"
+    void nodeMessage(); // an error on every window load, never hidden (AC12, #96)
     return;
   }
   ctx.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => void offerSharing(ctx, node)));
   const wasMissing = g.get<boolean>(K.nodeMissing, false);
-  const v1Offered = g.get<boolean>(K.offered, false);
-  if (!g.get<boolean>(K.offered, false) || wasMissing) {
-    await g.update(K.offered, true);
-    await g.update(K.nodeMissing, false);
+  // Read before anything here can create ~/.whoprompted/offered (ADR 0039). The home folder is the machine's, unlike `globalState`, which belongs to the editor on the user's computer.
+  const first = !offeredAtStart || (!!vscode.env.remoteName && !hasSetupMarker());
+  if (wasMissing) {
     // AC2c: Node is back and hooks are already there: they resume on their own, no re-offer.
-    if (!wasMissing || !(await hooksInstalled(await currentRepo()))) {
+    const repo = await currentRepo();
+    if (await hooksInstalled(repo)) await g.update(K.nodeMissing, false);
+    else if (await lacksHook(repo)) {
+      await g.update(K.nodeMissing, false);
       await offerOnboarding(ctx, node); // the onboarding flow itself asks about this repository's sharing
       return;
-    }
-  }
-  await offerNewAgents(ctx, node, v1Offered).catch(() => {}); // a failure here must not hide the sharing offer
+    } // else no supported agent is detected: nothing to offer, no .setup spent. The flag stays set, so the load where an agent appears offers (AC8, AC7)
+  } else if (first) {
+    if (await firstRun(ctx, node)) return;
+  } else if (!hasSetupMarker() && hasOfferedFolder()) await claim(SETUP); // a local 1.1 machine: already offered, written silently
+  await offerNewAgents(ctx, node).catch(() => {}); // a failure here must not hide the sharing offer
   await offerSharing(ctx, node);
 }
 
