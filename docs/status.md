@@ -2,35 +2,33 @@
 
 > Owned by the `release-train-engineer`. Updated as work lands. The GitHub `stage:` labels are the source of truth; this is the readable summary.
 
-- **Phase:** harden (since 2026-12-19, for 1.2; build ran 2026-12-13 to 2026-12-19; 1.1.0 was released 2026-12-13)
+- **Phase:** release (since 2026-12-22, for 1.2.0; harden 2026-12-19 to 2026-12-22; build ran 2026-12-13 to 2026-12-19)
 - **Stack:** TypeScript VS Code extension + Node hook ([ADR 0002](decisions/0002-stack.md))
 - **Bootstrapped:** yes (2026-12-09)
 
 ## Current focus
-**v1.2** (milestone v1.2; #82, #17 and #23 left it on 2026-12-15 and are in v2 since 2026-12-19; #26 and #59 left it then too, and the owner added them back on 2026-12-19 with #136, #146 and #147: all five are `sev:low`, `stage:idea` and not planned yet). Everything else in it is built, merged into `dev` and closed, `stage:hardening` until release: #70 (PR #126), #69 (PR #128), #96 (Claude Code on Windows, ADR 0032; PR #129), #131 (Copilot on Windows, ADR 0033; PR #133), #132 (Codex on Windows, ADR 0034; PR #134), #97 (Open session for every agent, ADR 0035; PR #135; it absorbed #87), #50 (sparse-checkout sharing; PR #137), #58 (files that are not UTF-8; PR #138), #56 (record rename fix; PRs #139 and #140), #123 (leftovers from the 1.1.0 reviews; PR #141), #83 (PR #143, ADR 0036), #72 (PR #144) and #142 (PR #145, `0155df6`). Owner decisions: #50, documenting the sparse-checkout side effect is enough; #56, local records are never expired, only the rename problem is fixed; #123 item 3, Codex and Copilot get the 4 MB per-file limit, Claude Code none. #127 is the owner checklist for v1.2 (assigned to the owner; every hands-on task). #136 (two agents set up in one run leave the second hook file visible to git) is `stage:idea`, no milestone. #95 stays parked (community vote). Claude runs `/plan`, `/build` and `/review`, the human keeps `/approve`, merging, `/harden` and `/release` (ADR 0016).
+**Releasing 1.2.0** (`minor`; milestone v1.2). Every v1.2 issue except #127 is merged into `dev` and closed, and stays `stage:hardening` or `stage:review` until the release is live: #26, #50, #56, #58, #59, #69, #70, #72, #83, #96, #97, #123, #131, #132, #136, #142, #146, #147, #149, #150, #151 and #153.
+
+**Not verified at release:** the hands-on checks of [#127](https://github.com/WhoPrompted/extension/issues/127) are **not done** when 1.2.0 is released. The owner decided on 2026-12-22 to run them afterwards, on the installed 1.2.0: publish 1.2.0 to both stores, then publish the security advisory, then run the checks. A problem they find is fixed in a 1.2.1 patch. So nothing has run on a real Windows machine, and Open session has not been checked by hand. #127 stays open. No harden pass (QA, Security, Docs) covered the ten commits after `ec3e147` (#146, #147, #149, #150, #151, #153, #26, #136, #59 and a test fix): they have their own tests, review and CI only.
 
 **1.1.0 is released** (2026-12-13, `minor`; PR #121 version and changelog into `dev`, PR #122 `dev` to `main` as a merge commit `53f288f`, GitHub release `v1.1.0`, `publish.yml` run 49128443342 green: package, Marketplace, Open VSX). The Marketplace shows 1.1.0 as the public version and its vspackage sha256 matches the CI artifact; Open VSX lists 1.1.0 as current. All 19 shipped issues are `stage:released` (#54, #88, #89, #90, #92, #113, #15, #18, #80, #115, #55, #57, #32, #33, #34, #107, #7, #53, #119); milestone v1.1 is closed. The owner hands-on verified the v1.1 manual checks on 2026-12-13; Copilot with Copilot Fusion (automatic model choice, see the #92 comment); opencode was run by the owner; pi and Codex CLI were not run by hand.
 
 **1.0.1 is released** (2026-12-11, `patch`; PR #76, GitHub release `v1.0.1`, `publish.yml` run 48817446312 green). Branch protection on `main` is on: `checks` and `hook-node18` required, no admin bypass (ADR 0014). 1.0.0: 2026-12-10, `major`. #9 (website, separate repo) is built, live and closed (reported by the owner on 2026-12-15).
 
 ## Queue (ordered)
-1. [#146](https://github.com/WhoPrompted/extension/issues/146) Windows: the Git Bash hook line does not check the home folder path for shell characters (`type:security`, `sev:low`, v1.2; approved 2026-12-20; value 2, size S; touches `src/extension/agents/claude-code.ts`, `docs/security.md`). No dependencies. #153 must merge after it (same Claude Code refusal).
-2. [#147](https://github.com/WhoPrompted/extension/issues/147) Windows: the tracked-file check misses a file in a version 4 index (`type:security`, `sev:low`, v1.2; approved 2026-12-20; value 3, size S; touches `keepOutOfGit` in `src/extension/setup.ts`, ADR 0032, `docs/architecture.md`, `docs/security.md`, README line 60). No dependencies.
-
-Both can be built in parallel: different source files (the three callers of `keepOutOfGit` are unchanged); the only overlap is `docs/security.md` (different lines: #146 line 50, #147 the Processes bullet), so the second PR to merge may need a trivial rebase. WIP 0 of 2 in `stage:building`; #149 is merged and closed (its `stage:review` label stays until release).
-
-Not queued, in v2 (since 2026-12-19 every open issue has a milestone, owner's decision): #30, #39, #40, #98, #82, #17, #23, #79, #31 (parked), #84 (waits for a stable `@vscode/vsce` that declares minimatch 11) and #95 (parked for votes). In v1.2, `stage:planned` and waiting for `/approve`: #150, #151, #136, #59, #26, #153 (#153 depends on #146).
+Empty for 1.2. In v2 (since 2026-12-19 every open issue but #127 has a later milestone, owner's decision): #30, #39, #40, #98, #82, #17, #23, #79, #31 (parked), #84 (waits for a stable `@vscode/vsce` that declares minimatch 11) and #95 (parked for votes).
 
 ## Blocked
-- Nothing is `blocked`. `/release` for 1.2 waits for the owner's #127 checks on the final build (they never block a PR merge) and for #149 (the one blocking finding of this pass) to be fixed and merged.
-- Open VSX and the Marketplace list 1.1.0 (verified 2026-12-13).
+- Nothing is `blocked`. The release waits for the owner's merges.
 
 ## Handoff
-The 1.2 hardening pass (QA, Security, Docs) is done on `chore/harden-1.2`; see the report below. Next, by order:
-1. Build #146 and #147 (`/build 146`, `/build 147`; WIP limit 2). Review and merge them; #153 waits for #146. ADRs 0038 to 0040 and their index rows are uncommitted on `dev` and ship in the #26, #59 and #150 PRs. Then approve #150, #151, #136, #59, #26 and #153.
-2. The owner's checks on the final build, [#127](https://github.com/WhoPrompted/extension/issues/127) (assigned to the owner; close it when every item is ticked, before `/release`): the Windows checks for #96 (AC2 to AC9 and AC12, with Claude Code installed on Windows), #131 (Copilot) and #132 (Codex), and the Open session checks for #97 (every agent, on Windows and on macOS or Linux). Windows support for Claude Code, Copilot and Codex was built from the agents' documentation and tested only with a simulated platform; nothing has run on a real Windows machine. The unconfirmed points are #131 A1 to A3 (how Copilot and Windows PowerShell 5.1 treat the `powershell` command and an older `bash`-only entry) and #132 A1 to A3 (the `commandWindows` line in PowerShell 7, Windows PowerShell and cmd; silence when a file is missing; an empty hook environment).
-3. `/release` (G4), when the above is done.
-4. Also pending, by the owner: one look at the live store page (title, icon, banner, links, tags); optionally verify `main` protection with a failing test PR into `main` (close it unmerged).
+Next, in order:
+1. Merge the 1.2.0 version PR into `dev`, then the `dev` to `main` promotion PR with a **merge commit**.
+2. Create the GitHub release `v1.2.0` and verify that both stores list 1.2.0 (`release-procedure` skill, steps 5 and 6).
+3. Publish the security advisory, once 1.2.0 is live in both stores.
+4. Install the published 1.2.0 and run the owner's checks, [#127](https://github.com/WhoPrompted/extension/issues/127). The Windows support for Claude Code, Copilot and Codex was built from the agents' documentation and tested only with a simulated platform; the unconfirmed points are #131 A1 to A3 and #132 A1 to A3. A problem found is fixed in 1.2.1.
+5. Then move the shipped issues to `stage:released`, close milestone v1.2 when #127 is closed, and set the phase back to `build`.
+6. Also pending, by the owner: one look at the live store page (title, icon, banner, links, tags); optionally verify `main` protection with a failing test PR into `main` (close it unmerged).
 
 Manual checks with no automated test (ADR 0012), once against the published build:
 - #3: a new edit shows within about 1 s in a repo whose `.git/whoprompted` did not exist yet, and in a worktree.
